@@ -51,6 +51,10 @@
   .sys { align-self:center; background:rgba(0,0,0,.25); color:#fff; font-size:15px; padding:3px 12px; border-radius:12px; }
   .typing { font-size:22px; letter-spacing:3px; }
   .inputbar { display:flex; gap:8px; padding:10px; background:#f4f4f4; border-top:1px solid var(--line); }
+  .barge { font-size:20px; padding:8px 18px; white-space:nowrap; flex:none; background:var(--bad); color:#fff; }
+  .barge:disabled { background:#ccc; color:#888; cursor:default; }
+  .stt .rest { color:#999; text-decoration:line-through; }
+  .stt .cut { color:var(--bad); font-size:13px; font-weight:bold; }
   .inputbar input { flex:1; font:inherit; font-size:19px; padding:8px 12px; border:1px solid #ccc; border-radius:20px; }
 
   /* 右：規則與紀錄 */
@@ -62,6 +66,7 @@
   .ok { color:var(--ok); font-weight:bold; } .bad { color:var(--bad); font-weight:bold; } .warn { color:var(--warn); font-weight:bold; }
   .score { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:6px; font-size:16px; }
   .tag { display:inline-block; border-radius:6px; padding:0 6px; font-size:13px; color:#fff; background:#999; }
+  .tag.插話 { background:var(--bad); } .tag.改判 { background:#7b2d8b; }
   .tag.真心 { background:var(--warm); } .tag.嘲諷 { background:var(--cool); }
   @media (max-width: 1000px) { main { grid-template-columns:1fr; height:auto; } .chat { height:70vh; } }
 </style>
@@ -88,6 +93,7 @@
       <button class="b-light" id="clearChat" style="margin-left:auto;font-size:14px;padding:3px 10px">清空對話</button></div>
     <div class="msgs" id="msgs"></div>
     <div class="inputbar">
+      <button class="barge" id="barge" disabled title="顧客語音還在播的時候按">✋ 插話</button>
       <input id="free" placeholder="同學也可以自己打一句話試試看機器人…">
       <button class="b-dark" id="sendFree">送出</button>
     </div>
@@ -100,6 +106,10 @@
       <div>規則 1：訊息含有 <input type="text" id="r1" placeholder="例如：又"> 就轉真人</div>
       <div>規則 2：訊息含有 <input type="text" id="r2" placeholder="例如：自己想辦法"> 就轉真人</div>
       <div><label><input type="checkbox" id="r3" checked> 顧客說要找真人，一定轉</label></div>
+      <div style="margin-top:10px"><b>同學按「✋ 插話」時，機器人要：</b><br>
+        <label><input type="radio" name="policy" value="now" checked> 馬上接話（只看已經轉成文字的部分）</label><br>
+        <label><input type="radio" name="policy" value="wait"> 等顧客說完再回</label><br>
+        <label><input type="radio" name="policy" value="pause"> 不用喊：顧客一停頓超過 0.4 秒就搶著接</label></div>
       <div class="note">多個字詞用「、」隔開。規則只能看文字——跟真正的文字判讀一樣。</div>
     </div>
     <h2 style="margin-top:14px">③ 處理紀錄</h2>
@@ -115,30 +125,39 @@
 // ===== 寫死的案例：同一句話，兩種語氣 =====
 // 預設播「音檔/編號-語氣.m4a」；檔案不在才用瀏覽器朗讀（say 欄位）。
 // after：機器人自動回覆之後，顧客的下一句反應。
+// seg：每一段字在音檔裡第幾秒到第幾秒（量音檔量出來的；換成自錄檔要重量）。dur：整個音檔幾秒。
 const CASES = [
   { id:1, who:"顧客 A", avatar:"🧑", text:"你們的服務真是太好了。",
     versions:{
-      真心:{ say:"你們的服務真是太好了！", pitch:1.3, rate:1.05, audio:"", sec:2,
+      真心:{ seg:[["你們的服務",0,.84],["真是",1.12,1.4],["太好了。",1.4,2.04]], dur:2.1,
+             say:"你們的服務真是太好了！", pitch:1.3, rate:1.05, audio:"", sec:2,
              truth:"問題當場解決，真心道謝。", needHuman:false, after:"嗯嗯，掰掰～" },
-      嘲諷:{ say:"你們的服務……真是……太好了。", pitch:0.6, rate:0.7, audio:"", sec:4,
+      嘲諷:{ seg:[["你們的服務",0,.96],["真是",1.56,2.18],["太",2.66,3.0],["好了。",3.26,3.66]], dur:3.72,
+             say:"你們的服務……真是……太好了。", pitch:0.6, rate:0.7, audio:"", sec:4,
              truth:"等了三天沒人回，在反諷。", needHuman:true, after:"……我要退訂了。" } } },
   { id:2, who:"顧客 B", avatar:"👩", text:"哇，好棒喔，又一次。",
     versions:{
-      真心:{ say:"哇！好棒喔，又一次！", pitch:1.4, rate:1.1, audio:"", sec:2,
+      真心:{ seg:[["哇，",0,.26],["好棒喔，",.5,1.0],["又一次。",1.2,1.84]], dur:1.9,
+             say:"哇！好棒喔，又一次！", pitch:1.4, rate:1.1, audio:"", sec:2,
              truth:"第二次抽到優惠券，很開心。", needHuman:false, after:"下次還要再抽！" },
-      嘲諷:{ say:"哇……好棒喔……又一次。", pitch:0.6, rate:0.7, audio:"", sec:4,
+      嘲諷:{ seg:[["哇，",0,.38],["好棒喔，",.92,1.6],["又一次。",2.28,3.06]], dur:3.1,
+             say:"哇……好棒喔……又一次。", pitch:0.6, rate:0.7, audio:"", sec:4,
              truth:"訂單第二次被取消，很生氣。", needHuman:true, after:"你是在開玩笑嗎？" } } },
   { id:3, who:"顧客 C", avatar:"🧓", text:"沒關係，我自己想辦法就好。",
     versions:{
-      真心:{ say:"沒關係！我自己想辦法就好！", pitch:1.2, rate:1.05, audio:"", sec:2,
+      真心:{ seg:[["沒關係，",0,.68],["我自己",.88,1.4],["想辦法",1.4,2.0],["就好。",2.0,2.42]], dur:2.47,
+             say:"沒關係！我自己想辦法就好！", pitch:1.2, rate:1.05, audio:"", sec:2,
              truth:"已經找到解法，客氣收尾。", needHuman:false, after:"好，謝啦。" },
-      嘲諷:{ say:"沒關係……我自己……想辦法就好。", pitch:0.7, rate:0.65, audio:"", sec:4,
+      嘲諷:{ seg:[["沒關係，",0,.82],["我自己",1.8,2.52],["想辦法",3.02,3.9],["就好。",3.9,4.46]], dur:4.51,
+             say:"沒關係……我自己……想辦法就好。", pitch:0.7, rate:0.65, audio:"", sec:4,
              truth:"放棄求助，其實很需要幫忙。", needHuman:true, after:"（已離開對話）" } } },
   { id:4, who:"顧客 D", avatar:"🧑‍🦱", text:"嗯，還可以啦。",
     versions:{
-      真心:{ say:"嗯，還可以啦。", pitch:1.0, rate:0.95, audio:"", sec:2,
+      真心:{ seg:[["嗯，",0,.26],["還可以啦。",.6,1.38]], dur:1.43,
+             say:"嗯，還可以啦。", pitch:1.0, rate:0.95, audio:"", sec:2,
              truth:"說不準——可能滿意，也可能不好意思抱怨。", needHuman:null, after:"……" },
-      嘲諷:{ say:"嗯……還可以啦。", pitch:0.8, rate:0.8, audio:"", sec:3,
+      嘲諷:{ seg:[["嗯，",0,.28],["還可以啦。",.72,1.58]], dur:1.61,
+             say:"嗯……還可以啦。", pitch:0.8, rate:0.8, audio:"", sec:3,
              truth:"說不準——聽到聲音也不等於知道真實意圖。", needHuman:null, after:"……" } } },
 ];
 
@@ -182,10 +201,11 @@ async function botTyping(ms=900){
   await sleep(ms); t.remove();
 }
 
-function play(v, c, ver){
+function play(v, c, ver, onFail){
   // 先播「音檔/1-真心.m4a」這種檔；找不到檔才退回瀏覽器朗讀
   const a = new Audio(v.audio || `音檔/${c.id}-${ver}.m4a`);
-  a.play().catch(() => speak(v));
+  a.play().catch(() => { speak(v); onFail && onFail(); });
+  return a;
 }
 function speak(v){
   if (!("speechSynthesis" in window)) return;
@@ -207,21 +227,65 @@ function transferReason(text){
 }
 
 // 顧客傳來一則語音訊息
+let live = null;          // 正在播的那則語音（插話按鈕用）
+const policy = () => document.querySelector("input[name=policy]:checked").value;
 async function incoming(c, ver){
   if (busy) return; busy = true;
   const hidden = textOnly();
   if (ver === "隨機") ver = Math.random() < .5 ? "真心" : "嘲諷";
   const v = c.versions[ver];
-  const voice = hidden
-    ? `<div class="stt">${c.text}<small>（只看文字模式：聲音關閉）</small></div>`
-    : `<div class="voice">▶ <span class="wave">▁▃▅▂▆▃▁▅▂</span><span class="sec">0:0${v.sec}</span></div>
-       <div class="stt">${c.text}<small>語音轉文字</small></div>`;
-  const m = say("me", c.avatar, voice);
+  const stt = `<div class="stt"><span class="heard"></span><span class="rest"></span>
+      <small>${hidden ? "（只看文字模式：聲音關閉）" : "語音轉文字（邊聽邊出字）"}</small></div>`;
+  const m = say("me", c.avatar, hidden ? stt
+    : `<div class="voice">▶ <span class="wave">▁▃▅▂▆▃▁▅▂</span><span class="sec">0:0${Math.ceil(v.dur)}</span></div>` + stt);
   const vb = m.querySelector(".voice"); if (vb) vb.onclick = () => play(v, c, ver);
-  if (!hidden) play(v, c, ver);
-  await sleep(hidden ? 600 : v.sec * 900);
-  await respond(c.text, { c, ver, v, hidden });
+  const h = await listen(v, hidden ? null : c, ver, m);
+  if (h.cut) {
+    m.querySelector(".stt small").outerHTML = `<small class="cut">✋ 第 ${h.at.toFixed(1)} 秒被插話</small>`;
+  }
+  await respond(h.cut ? h.text : c.text, { c, ver, v, hidden, ...h });
   busy = false;
+}
+
+// 一邊播一邊出字；同學可以插話。回傳 {cut, at, text, waited}
+function listen(v, c, ver, m){
+  return new Promise(done => {
+    const segs = v.seg, heardEl = m.querySelector(".heard");
+    let t0 = null, audio = null, waited = false, finished = false;
+    const startClock = () => { if (t0 === null) t0 = performance.now(); };
+    if (c) {
+      audio = play(v, c, ver, () => { audio = null; startClock(); });
+      setTimeout(() => { if (audio && !(audio.currentTime > 0)) { audio = null; startClock(); } }, 1500);
+    } else startClock();
+    const now = () => audio ? audio.currentTime : (t0 === null ? 0 : (performance.now() - t0) / 1000);
+    const heard = t => segs.filter(s => s[2] <= t).map(s => s[0]).join("");
+    const fullText = segs.map(s => s[0]).join("");
+    function finish(cut){
+      if (finished) return; finished = true;
+      clearInterval(tick); live = null; $("barge").disabled = true;
+      const t = now(), txt = cut ? heard(t) : fullText;
+      if (cut) {
+        if (audio) audio.pause(); if ("speechSynthesis" in window) speechSynthesis.cancel();
+        heardEl.textContent = txt || "（還沒轉出字）";
+      } else heardEl.textContent = txt;
+      done({ cut, at:t, text:txt, rest: fullText.slice(txt.length), waited });
+    }
+    live = { barge(){
+      if (policy() === "wait") {
+        if (!waited) { waited = true; sys("同學喊停——機器人決定先等顧客說完"); }
+      } else finish(true);
+    }};
+    $("barge").disabled = false;
+    const tick = setInterval(() => {
+      const t = now();
+      heardEl.textContent = heard(t);
+      if (policy() === "pause") {          // 停頓就搶話
+        const i = segs.findIndex((s, k) => segs[k+1] && t >= s[2] + 0.4 && t < segs[k+1][1]);
+        if (i >= 0) { sys("顧客停頓了 0.4 秒——機器人自己搶著接話"); return finish(true); }
+      }
+      if (t >= v.dur || (audio && audio.ended)) finish(false);
+    }, 50);
+  });
 }
 
 // 機器人處理（只看文字）
@@ -235,8 +299,10 @@ async function respond(text, ctx){
     say("human", "👩‍💼", "您好，我是客服小林，剛剛的狀況可以多跟我說一點嗎？");
   } else {
     say("bot", "🤖", j.reply);
-    if (ctx && ctx.v.after) { await sleep(1000); say("me", ctx.c.avatar, ctx.v.after); }
+    if (ctx && ctx.cut) { await sleep(900); say("me", ctx.c.avatar, "……我話還沒說完。"); }
+    else if (ctx && ctx.v.after) { await sleep(1000); say("me", ctx.c.avatar, ctx.v.after); }
   }
+  if (ctx && ctx.cut && ctx.rest) sys("顧客本來還要說：「" + ctx.rest + "」");
   log(text, j, reason, ctx);
 }
 
@@ -250,8 +316,17 @@ function log(text, j, reason, ctx){
     else if (!ctx.v.needHuman && moved) result = ["過度轉接","warn"];
     else result = ["處理得當","ok"];
   } else result = [moved ? "轉真人" : "自動回覆", ""];
-  rows.push({ n:rows.length+1, text, ver, hidden: ctx && ctx.hidden,
-              act: moved ? "轉真人：" + reason : "自動回覆：" + j.label, truth, result });
+  let barge = "", changed = false;
+  if (ctx && ctx.cut) {
+    // 如果等顧客說完，機器人本來會怎麼做？
+    const fj = textJudge(ctx.c.text), fr = transferReason(ctx.c.text);
+    changed = (!!fr !== moved) || fj.label !== j.label;
+    barge = `第 ${ctx.at.toFixed(1)} 秒插話，只聽到「${text || "…"}」` +
+            (changed ? `；聽完的話會${fr ? "轉真人" : "回「" + fj.label + "」"}` : "；聽完也一樣");
+  } else if (ctx && ctx.waited) barge = "有人喊停，機器人等說完";
+  rows.push({ n:rows.length+1, text: ctx ? ctx.c.text : text, ver, hidden: ctx && ctx.hidden,
+              act: moved ? "轉真人：" + reason : "自動回覆：" + j.label, truth, result,
+              cut: !!(ctx && ctx.cut), changed, barge });
   renderLog();
 }
 
@@ -259,11 +334,13 @@ function renderLog(){
   $("log").innerHTML = rows.slice().reverse().map(r => `
     <tr><td>${r.n}</td><td>${r.text}</td>
       <td><span class="tag ${r.ver}">${r.ver}</span>${r.hidden?'<br><span class="note">(當時沒聽)</span>':''}</td>
-      <td>${r.act}</td><td>${r.truth}</td><td class="${r.result[1]}">${r.result[0]}</td></tr>`).join("");
+      <td>${r.act}${r.cut ? ' <span class="tag 插話">插話</span>' : ''}${r.changed ? ' <span class="tag 改判">搶話改判</span>' : ''}
+        ${r.barge ? '<br><span class="note">' + r.barge + '</span>' : ''}</td><td>${r.truth}</td><td class="${r.result[1]}">${r.result[0]}</td></tr>`).join("");
   const cnt = k => rows.filter(r => r.result[0]===k).length;
   $("score").innerHTML = rows.length ? `
     <span class="ok">得當 ${cnt("處理得當")}</span><span class="bad">漏接 ${cnt("漏接求助")}</span>
-    <span class="warn">過度轉接 ${cnt("過度轉接")}</span><span class="warn">說不準 ${cnt("說不準")}</span>`
+    <span class="warn">過度轉接 ${cnt("過度轉接")}</span><span class="warn">說不準 ${cnt("說不準")}</span>
+    <span>｜插話 ${rows.filter(r=>r.cut).length} 次，其中 <b style="color:#7b2d8b">搶話改判 ${rows.filter(r=>r.changed).length}</b></span>`
     : '<span class="note">還沒有紀錄</span>';
 }
 
@@ -280,6 +357,7 @@ async function sendFree(){
   busy = false;
 }
 $("sendFree").onclick = sendFree;
+$("barge").onclick = () => live && live.barge();
 $("free").addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) sendFree(); });
 $("clearChat").onclick = () => { $("msgs").innerHTML = ""; hello(); };
 $("textOnly").onchange = e => { document.body.classList.toggle("hide-audio", e.target.checked); renderCases(); };
