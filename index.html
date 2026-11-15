@@ -78,7 +78,7 @@
   <section>
     <h2>① 顧客傳來語音訊息</h2>
     <div id="cases"></div>
-    <p class="note audio-only">聲音目前是瀏覽器朗讀的暫代版，之後可換成老師自錄的音檔。</p>
+    <p class="note audio-only">聲音是 Mac 內建「美佳」調過語調的暫代版（在「音檔」資料夾），老師自錄後用同樣檔名蓋過去即可。</p>
     <p class="note">只看文字模式下，按「傳來」會隨機抽真心或嘲諷，處理完才在紀錄揭曉。</p>
   </section>
 
@@ -113,7 +113,7 @@
 
 <script>
 // ===== 寫死的案例：同一句話，兩種語氣 =====
-// audio 欄位留空 = 用瀏覽器朗讀；之後放自錄檔路徑（例如 "audio/1-真心.m4a"）就改播檔案。
+// 預設播「音檔/編號-語氣.m4a」；檔案不在才用瀏覽器朗讀（say 欄位）。
 // after：機器人自動回覆之後，顧客的下一句反應。
 const CASES = [
   { id:1, who:"顧客 A", avatar:"🧑", text:"你們的服務真是太好了。",
@@ -182,8 +182,12 @@ async function botTyping(ms=900){
   await sleep(ms); t.remove();
 }
 
-function play(v){
-  if (v.audio) { new Audio(v.audio).play(); return; }
+function play(v, c, ver){
+  // 先播「音檔/1-真心.m4a」這種檔；找不到檔才退回瀏覽器朗讀
+  const a = new Audio(v.audio || `音檔/${c.id}-${ver}.m4a`);
+  a.play().catch(() => speak(v));
+}
+function speak(v){
   if (!("speechSynthesis" in window)) return;
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(v.say);
@@ -213,8 +217,8 @@ async function incoming(c, ver){
     : `<div class="voice">▶ <span class="wave">▁▃▅▂▆▃▁▅▂</span><span class="sec">0:0${v.sec}</span></div>
        <div class="stt">${c.text}<small>語音轉文字</small></div>`;
   const m = say("me", c.avatar, voice);
-  const vb = m.querySelector(".voice"); if (vb) vb.onclick = () => play(v);
-  if (!hidden) play(v);
+  const vb = m.querySelector(".voice"); if (vb) vb.onclick = () => play(v, c, ver);
+  if (!hidden) play(v, c, ver);
   await sleep(hidden ? 600 : v.sec * 900);
   await respond(c.text, { c, ver, v, hidden });
   busy = false;
