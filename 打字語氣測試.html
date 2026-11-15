@@ -59,7 +59,11 @@
 <header class="top">
   <h1>打字語氣測試</h1>
   <nav class="tabs" aria-label="頁面"><a href="index.html">反話客服台</a><a href="打字語氣測試.html" aria-current="page">打字語氣測試</a></nav>
-  <span class="sub">同學，同一句話用不同的心情打，鍵盤上留下的節奏會不一樣嗎？機器人只看節奏，猜得出語氣嗎？</span>
+  <ol class="steps" id="steps" aria-label="怎麼玩">
+    <li><span class="n">1</span>先打兩題，量你平常的速度</li>
+    <li><span class="n">2</span>選一題，照指定心情打</li>
+    <li><span class="n">3</span>看機器人猜的對不對</li>
+  </ol>
 </header>
 
 <main class="cols">
@@ -70,7 +74,7 @@
 
   <section class="card" aria-labelledby="hB">
     <h2 id="hB">② 照指示打字</h2>
-    <div id="stage"><p class="note">先從左邊選一題。每位同學先做「原理 1」的兩題，機器人才有你平常的速度可以比。</p></div>
+    <div id="stage"><div class="hint"><i data-ic="alert"></i><span>同學：先從左邊點 <b>1-1</b>，照平常速度打完；再做 <b>1-2</b>。機器人要先知道你平常多快，才能猜你的心情。</span></div></div>
     <div id="result" aria-live="polite"></div>
   </section>
 
@@ -79,18 +83,25 @@
       <label><input type="checkbox" id="blind"> 盲猜模式（先藏住真實語氣）</label></div>
     <div id="base" class="base none"></div>
 
-    <h2 id="hC">③ 機器人的判斷條件（固定，只看節奏）</h2>
-    <div class="rulebox" id="rulebox"></div>
-
-    <h2>④ 打字紀錄 <button class="btn btn-sm" id="clear" style="margin-left:auto">全部清掉</button></h2>
-    <table id="log">
-      <thead><tr><th>#</th><th>誰</th><th>題</th><th>每字秒</th><th>長停頓</th><th>刪除</th><th>機器人讀到</th><th>真實語氣</th></tr></thead>
-      <tbody></tbody>
-    </table>
-
-    <h2>⑤ 機器人讀到的 vs. 真實語氣</h2>
+    <h2 id="hC">③ 機器人猜的 vs. 真實語氣</h2>
     <div id="grid"></div>
     <ul class="find" id="find"></ul>
+
+    <details class="fold">
+      <summary>機器人怎麼猜<span class="val">只看節奏，固定</span></summary>
+      <div class="body"><div class="rulebox" id="rulebox"></div></div>
+    </details>
+    <details class="fold" id="logFold">
+      <summary>打字紀錄<span class="val" id="logVal">0 筆</span></summary>
+      <div class="body">
+        <table id="log">
+          <thead><tr><th>#</th><th>誰</th><th>題</th><th>機器人讀到</th><th>真實語氣</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <p class="note" style="margin:6px 0">點一列可以回看那一次的時間軸。</p>
+        <button class="btn btn-sm" id="clear">全部清掉</button>
+      </div>
+    </details>
   </section>
 </main>
 
@@ -165,10 +176,11 @@ function evalRow(r){
 
 // ===== 左：題目清單 =====
 let curId = null;
+const curGroup = () => curId ? TESTS.find(t => t.id === curId).g : (baseline(whoNow()) ? 0 : 1);
 function renderTests(){
   const done = new Set(rows.filter(r => r.who === whoNow()).map(r => r.id));
   $("tests").innerHTML = Object.entries(GROUPS).map(([g, G]) => `
-    <div class="grp"><div class="gname">${G.name}</div><div class="why">${G.why}</div>
+    <div class="grp"><div class="gname">${G.name}</div>${g == curGroup() ? `<div class="why">${G.why}</div>` : ""}
       ${TESTS.filter(t => t.g == g).map(t => `
         <button class="test" data-id="${t.id}" aria-pressed="${curId === t.id}">
           <span class="no">${t.id}</span><span class="tx">${t.text}</span>
@@ -241,11 +253,12 @@ function showResult(r){
   const hes = r.first > 0.15 ? `<rect x="10" y="32" width="${X(r.first) - 10}" height="22" fill="#9aa1ab" opacity=".3"/>
       <text x="${(10 + X(r.first)) / 2}" y="48" font-size="13" text-anchor="middle" fill="#3a3f47">起手 ${r.first.toFixed(1)} 秒</text>` : "";
   const chk = e.isBase ? `<p class="note" style="margin:6px 0 0">這一題用來量基準，機器人不猜，直接記成「平常」。</p>` : `
+    <p style="margin:6px 0 0">${e.because}</p>
+    <details class="fold"><summary>看四個條件怎麼比的</summary><div class="body">
     <table class="chk"><thead><tr><th>條件</th><th>門檻</th><th>你的數字</th><th>符合嗎</th></tr></thead><tbody>
       ${e.checks.map(c => `<tr class="${c.hit ? "hit" : ""}"><td>${c.k}<span class="note">（→${c.to}）</span></td><td>${c.rule}</td><td>${c.got}</td>
         <td>${c.na ? '<span class="no">無法比較</span>' : c.hit ? `<span class="yes">${icon("check")}符合</span>` : '<span class="no">不符合</span>'}</td></tr>`).join("")}
-    </tbody></table>
-    <p style="margin:8px 0 0">${e.because}</p>
+    </tbody></table></div></details>
     ${r.marks.length ? `<p class="note" style="margin:4px 0 0">你用了符號「${esc(r.marks.join(" "))}」——人一看就懂，但機器人的節奏規則沒有用到它。</p>` : ""}`;
   $("result").innerHTML = `
     <div class="tiles metrics">
@@ -285,17 +298,17 @@ function renderLog(){
   const blind = $("blind").checked, seen = r => !blind || r.shown;
   const E = new Map(rows.map(r => [r.n, evalRow(r)]));
   $("log").tBodies[0].innerHTML = rows.slice().reverse().map(r => `
-    <tr data-n="${r.n}"><td class="num">${r.n}</td><td>${esc(r.who)}</td><td>${r.id}</td><td class="num">${r.perChar.toFixed(2)}</td>
-      <td class="num">${r.pauses.length}</td><td class="num">${r.dels}</td><td><b>${E.get(r.n).read}</b>${r.g === 1 ? '<span class="note">（基準）</span>' : ""}</td>
+    <tr data-n="${r.n}"><td class="num">${r.n}</td><td>${esc(r.who)}</td><td>${r.id}</td><td><b>${E.get(r.n).read}</b>${r.g === 1 ? '<span class="note">（基準）</span>' : ""}</td>
       <td>${seen(r) ? `<span class="tag ${r.tone}">${r.tone}</span>` : '<button class="btn btn-sm" data-reveal>揭曉</button>'}</td></tr>`).join("")
-    || '<tr><td colspan="8" class="note">還沒有紀錄。點一列可以回看那一次的時間軸。</td></tr>';
+    || '<tr><td colspan="5" class="note">還沒有紀錄。</td></tr>';
 
   const vis = rows.filter(seen), used = TONES.filter(t => vis.some(r => r.tone === t));
   const count = (t, x) => vis.filter(r => r.tone === t && E.get(r.n).read === x).length;
   $("grid").innerHTML = used.length ? `<table class="grid"><thead><tr><th>真實語氣</th>${READS.map(x => `<th>讀成${x}</th>`).join("")}</tr></thead><tbody>
     ${used.map(t => `<tr><td><span class="tag ${t}">${t}</span></td>${READS.map(x => {
       const c = count(t, x); return `<td class="${c ? "hot" : ""}">${c ? c + " 筆" : "—"}</td>`; }).join("")}</tr>`).join("")}</tbody></table>`
-    : '<p class="note">還沒有可以對照的紀錄。</p>';
+    : '<p class="note">打完幾題後，這裡會整理出機器人猜對、猜錯了哪些。</p>';
+  $("logVal").textContent = rows.length + " 筆";
 
   // 從對照表自動整理出「看得出什麼、看不出什麼」
   const major = {};
@@ -312,7 +325,13 @@ function renderLog(){
   if (sar.length) finds.push(`機器人沒有「嘲諷」這個選項：${sar.length} 筆嘲諷都只能落在平常、激動、猶豫其中一格。`);
   $("find").innerHTML = finds.map(f => `<li>${f}</li>`).join("");
 }
-function renderAll(){ renderTests(); renderBase(); renderLog(); }
+function renderAll(){ renderTests(); renderBase(); renderLog(); setStep(); }
+// 引導條：沒有基準 → 1；有基準但還沒打別題 → 2；都有 → 3
+function setStep(){
+  const me = rows.filter(r => r.who === whoNow());
+  const n = !baseline(whoNow()) ? 1 : me.some(r => r.g !== 1) ? 3 : 2;
+  [...$("steps").children].forEach((li, i) => li.className = i + 1 === n ? "now" : i + 1 < n ? "done" : "");
+}
 
 $("log").onclick = e => {
   const tr = e.target.closest("tr[data-n]"); if (!tr) return;
@@ -327,7 +346,7 @@ $("log").onclick = e => {
   showResult(r);
 };
 $("blind").onchange = renderLog;
-$("who").addEventListener("input", () => { renderTests(); renderBase(); });
+$("who").addEventListener("input", () => { renderTests(); renderBase(); setStep(); });
 $("clear").onclick = () => { if (confirm("確定清掉全部打字紀錄？")) { rows = []; save(); renderAll(); $("result").innerHTML = ""; } };
 
 renderAll();

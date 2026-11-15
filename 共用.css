@@ -86,6 +86,27 @@ th { color:var(--mute); font-weight:600; font-size:14px; }
 td.num { font-variant-numeric:tabular-nums; }
 
 details > summary { cursor:pointer; font-weight:600; font-size:16px; padding:6px 0; }
+
+/* 三步驟引導條：現在該做哪一步就亮哪一步 */
+.steps { display:flex; gap:6px; margin:0; padding:0; list-style:none; flex:1 1 520px; flex-wrap:wrap; }
+.steps li { display:flex; align-items:center; gap:8px; padding:6px 12px 6px 6px; border-radius:999px;
+            background:var(--surface-2); color:var(--mute); font-size:16px; transition:background-color .2s, color .2s; }
+.steps li .n { width:26px; height:26px; border-radius:50%; display:grid; place-items:center; font-weight:700;
+               background:#fff; border:1px solid var(--line); font-size:14px; flex:none; }
+.steps li.now { background:var(--accent); color:#fff; font-weight:600; }
+.steps li.now .n { background:#fff; color:var(--accent); border-color:#fff; }
+.steps li.done .n { background:var(--ok); color:#fff; border-color:var(--ok); }
+
+/* 收合區塊：細節預設收起，要看再打開 */
+details.fold { border:1px solid var(--line); border-radius:10px; margin:10px 0 0; background:var(--surface); }
+details.fold > summary { padding:8px 12px; list-style:none; display:flex; align-items:center; gap:8px; }
+details.fold > summary::-webkit-details-marker { display:none; }
+details.fold > summary::before { content:"▸"; color:var(--mute); transition:transform .15s; flex:none; }
+details.fold[open] > summary::before { transform:rotate(90deg); }
+details.fold > summary .val { margin-left:auto; font-weight:500; color:var(--mute); font-size:15px; }
+details.fold > .body { padding:0 12px 10px; }
+.hint { display:flex; gap:8px; align-items:flex-start; background:var(--accent-soft); color:#1b3f94;
+        border-radius:10px; padding:10px 12px; font-size:16px; }
 mark { background:#ffe27a; color:inherit; border-radius:3px; padding:0 2px; }
 
 @media (prefers-reduced-motion:reduce) { * { animation:none !important; transition:none !important; } }
