@@ -4,93 +4,93 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>打字語氣測試</title>
+<link rel="stylesheet" href="共用.css">
+<script src="共用.js"></script>
 <style>
-  :root { --bg:#eef0f3; --card:#fff; --ink:#222; --mute:#777; --line:#ddd;
-          --warm:#e07a3f; --cool:#3f6fe0; --ok:#2e8b57; --bad:#c0392b; --warn:#b8860b; --pur:#7b2d8b; }
-  * { box-sizing:border-box; }
-  body { margin:0; font-family:"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;
-         background:var(--bg); color:var(--ink); font-size:19px; line-height:1.5; }
-  header { padding:12px 24px; display:flex; align-items:center; gap:18px; flex-wrap:wrap;
-           border-bottom:1px solid var(--line); background:var(--card); }
-  header h1 { margin:0; font-size:26px; }
-  header .sub { color:var(--mute); font-size:16px; }
-  header a { margin-left:auto; font-size:16px; }
-  main { display:grid; grid-template-columns: 330px 1fr 460px; gap:16px; padding:16px 24px; height:calc(100vh - 70px); }
-  section { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; overflow:auto; }
-  section h2 { margin:0 0 10px; font-size:19px; }
-  button { font:inherit; font-size:17px; border:none; border-radius:8px; padding:6px 14px; cursor:pointer; }
-  .b-dark { background:var(--ink); color:#fff; } .b-light { background:#eee; }
-  .note { color:var(--mute); font-size:15px; }
+  .cols { grid-template-columns: 320px minmax(0,1fr) 480px; }
 
   /* 左：題組 */
-  .grp { margin-bottom:14px; }
-  .grp .gname { font-weight:bold; font-size:17px; }
-  .grp .why { font-size:14px; color:var(--mute); margin:2px 0 6px; }
-  .test { display:block; width:100%; text-align:left; background:#f6f7f9; border:1px solid var(--line);
-          margin-bottom:6px; padding:6px 10px; font-size:16px; }
-  .test.on { outline:3px solid var(--cool); background:#eef3ff; }
-  .test .tone { float:right; }
-  .tag { display:inline-block; border-radius:6px; padding:0 6px; font-size:13px; color:#fff; background:#999; white-space:nowrap; }
-  .tag.平常 { background:#888; } .tag.真心 { background:var(--warm); } .tag.嘲諷 { background:var(--cool); }
-  .tag.生氣 { background:var(--bad); } .tag.放棄 { background:#4b5d73; } .tag.模糊 { background:var(--warn); }
-  .tag.干擾 { background:var(--pur); }
+  .grp { margin-bottom:16px; }
+  .grp .gname { font-weight:700; font-size:17px; }
+  .grp .why { font-size:15px; color:var(--mute); margin:2px 0 6px; }
+  .test { display:flex; width:100%; align-items:center; gap:8px; text-align:left; background:var(--surface-2);
+          border:1px solid var(--line); border-radius:8px; margin-bottom:6px; padding:7px 10px; font-size:16px;
+          cursor:pointer; color:var(--ink); min-height:40px; }
+  .test:hover { background:#e9ecf1; }
+  .test[aria-pressed=true] { border-color:var(--accent); background:var(--accent-soft); box-shadow:inset 4px 0 0 var(--accent); }
+  .test .no { font-variant-numeric:tabular-nums; color:var(--mute); font-size:14px; flex:none; }
+  .test .tx { flex:1; }
+  .test .done { color:var(--ok); flex:none; }
 
   /* 中：作答 */
-  .prompt { font-size:34px; font-weight:bold; margin:6px 0; }
-  .instr { font-size:20px; margin-bottom:10px; }
+  .prompt { font-size:34px; font-weight:700; margin:4px 0; line-height:1.3; }
+  .instr { font-size:20px; margin-bottom:12px; }
   .typebox { display:flex; gap:8px; }
-  .typebox input { flex:1; font:inherit; font-size:30px; padding:10px 14px; border:2px solid #bbb; border-radius:10px; }
-  .metrics { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin:14px 0 8px; }
-  .m { background:#f6f7f9; border-radius:10px; padding:8px 10px; }
-  .m b { display:block; font-size:28px; }
-  .m span { font-size:14px; color:var(--mute); }
-  .read { font-size:22px; padding:8px 12px; border-radius:10px; background:#f3ecf7; margin:8px 0; }
-  .replay { font-size:30px; min-height:56px; border:1px dashed #bbb; border-radius:10px; padding:8px 14px; background:#fffdf5; }
-  .replay::after { content:"▏"; animation:blink 1s steps(1) infinite; color:var(--cool); }
+  .typebox input { flex:1; min-width:0; font-size:30px; padding:10px 14px; border-width:2px; border-radius:10px; }
+  .typebox .btn { font-size:19px; padding:8px 18px; }
+  .metrics { grid-template-columns:repeat(4,1fr); margin:16px 0 8px; }
+  .verdict { border:1px solid var(--line); border-left:5px solid #2f3b4a; border-radius:10px; padding:10px 14px; margin:12px 0; }
+  .verdict .h { font-weight:700; font-size:20px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .verdict .h b { font-size:24px; }
+  .chk td:nth-child(3) { font-variant-numeric:tabular-nums; }
+  .chk tr.hit td { background:var(--bad-soft); }
+  .chk .yes { color:var(--bad); font-weight:700; white-space:nowrap; } .chk .no { color:var(--mute); white-space:nowrap; }
+  .legend { display:flex; gap:16px; flex-wrap:wrap; font-size:14px; color:var(--mute); }
+  .legend i { display:inline-block; vertical-align:-2px; margin-right:4px; }
+  .replay { font-size:30px; min-height:60px; border:1px dashed #9aa1ab; border-radius:10px; padding:8px 14px; background:#fffdf5; margin-top:8px; }
+  .replay::after { content:"▏"; animation:blink 1s steps(1) infinite; color:var(--accent); }
   @keyframes blink { 50% { opacity:0; } }
   svg text { font-family:inherit; }
 
-  /* 右：紀錄 */
-  table { width:100%; border-collapse:collapse; font-size:15px; }
-  th, td { border-bottom:1px solid var(--line); padding:5px 3px; text-align:left; vertical-align:top; }
-  th { color:var(--mute); font-weight:normal; }
-  tbody tr { cursor:pointer; } tbody tr:hover { background:#f6f7f9; }
-  .who input { font:inherit; font-size:17px; width:6em; padding:3px 6px; border:1px solid #bbb; border-radius:6px; }
-  .grid td, .grid th { text-align:center; } .grid td:first-child { text-align:left; }
-  .grid td.hot { background:#efe3f5; font-weight:bold; }
-  @media (max-width: 1100px) { main { grid-template-columns:1fr; height:auto; } }
+  /* 右 */
+  .who { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:17px; }
+  .who input[type=text] { width:6.5em; }
+  .base { margin-top:8px; padding:8px 12px; border-radius:10px; font-size:16px; }
+  .base.has { background:var(--ok-soft); color:#14532d; } .base.none { background:var(--warn-soft); color:#5c4100; }
+  .rulebox { background:var(--surface-2); border-radius:10px; padding:10px 12px; font-size:16px; }
+  .rulebox ul { margin:4px 0; padding-left:1.2em; } .rulebox li { margin:2px 0; }
+  #log tbody tr { cursor:pointer; } #log tbody tr:hover { background:var(--surface-2); }
+  .grid td, .grid th { text-align:center; } .grid td:first-child, .grid th:first-child { text-align:left; }
+  .grid td.hot { background:var(--pur-soft); font-weight:700; color:var(--pur); }
+  .find { margin:8px 0 0; padding-left:1.2em; font-size:16px; } .find li { margin:4px 0; }
 </style>
 </head>
 <body>
-<header>
+<header class="top">
   <h1>打字語氣測試</h1>
-  <span class="sub">同學，同一句話用不同的心情打，鍵盤上留下的「節奏」會不一樣嗎？機器人只看節奏，猜得出語氣嗎？</span>
-  <a href="index.html">← 回反話客服台</a>
+  <nav class="tabs" aria-label="頁面"><a href="index.html">反話客服台</a><a href="打字語氣測試.html" aria-current="page">打字語氣測試</a></nav>
+  <span class="sub">同學，同一句話用不同的心情打，鍵盤上留下的節奏會不一樣嗎？機器人只看節奏，猜得出語氣嗎？</span>
 </header>
 
-<main>
-  <section>
-    <h2>① 選一題</h2>
+<main class="cols">
+  <section class="card" aria-labelledby="hA">
+    <h2 id="hA">① 選一題</h2>
     <div id="tests"></div>
   </section>
 
-  <section>
-    <h2>② 照指示打字</h2>
-    <div id="stage"><p class="note">先從左邊選一題。建議每位同學先做「原理 1」兩題，機器人才有你平常的速度可以比較。</p></div>
-    <div id="result"></div>
+  <section class="card" aria-labelledby="hB">
+    <h2 id="hB">② 照指示打字</h2>
+    <div id="stage"><p class="note">先從左邊選一題。每位同學先做「原理 1」的兩題，機器人才有你平常的速度可以比。</p></div>
+    <div id="result" aria-live="polite"></div>
   </section>
 
-  <section>
-    <div class="who">打字的人：<input id="who" value="同學甲">
-      <label style="margin-left:10px;font-size:16px"><input type="checkbox" id="blind"> 盲猜模式（先藏住真實語氣）</label></div>
-    <h2 style="margin-top:12px">③ 打字紀錄 <button class="b-light" id="clear" style="font-size:13px;padding:2px 8px">全部清掉</button></h2>
-    <table>
+  <section class="card" aria-labelledby="hC">
+    <div class="who"><label for="who">打字的人</label><input type="text" id="who" value="同學甲">
+      <label><input type="checkbox" id="blind"> 盲猜模式（先藏住真實語氣）</label></div>
+    <div id="base" class="base none"></div>
+
+    <h2 id="hC">③ 機器人的判斷條件（固定，只看節奏）</h2>
+    <div class="rulebox" id="rulebox"></div>
+
+    <h2>④ 打字紀錄 <button class="btn btn-sm" id="clear" style="margin-left:auto">全部清掉</button></h2>
+    <table id="log">
       <thead><tr><th>#</th><th>誰</th><th>題</th><th>每字秒</th><th>長停頓</th><th>刪除</th><th>機器人讀到</th><th>真實語氣</th></tr></thead>
-      <tbody id="log"></tbody>
+      <tbody></tbody>
     </table>
-    <h2 style="margin-top:16px">④ 機器人讀到的 vs. 真實語氣</h2>
+
+    <h2>⑤ 機器人讀到的 vs. 真實語氣</h2>
     <div id="grid"></div>
-    <p class="note">如果「嘲諷」和「放棄」都落在同一格、「真心」和「生氣」又在同一格，就代表節奏只看得出激不激動、猶不猶豫，看不出是不是反話。</p>
+    <ul class="find" id="find"></ul>
   </section>
 </main>
 
@@ -98,7 +98,7 @@
 // ===== 題組：每一組對應一個擊鍵動態的原理 =====
 const GROUPS = {
   1:{ name:"原理 1：先量你平常的速度", why:"每個人打字快慢差很多。沒有你自己的基準，就分不出「慢」是心情還是習慣。" },
-  2:{ name:"原理 2：快慢看得出激動，看不出方向", why:"開心和生氣都會打得快、打得用力；冷淡和反諷可能打得慢。速度只說「多激動」。" },
+  2:{ name:"原理 2：快慢看得出激動，看不出方向", why:"開心和生氣都可能打得快；冷淡和反諷可能打得慢。速度只說「多激動」。" },
   3:{ name:"原理 3：猶豫和改口會留下停頓與刪除", why:"想說又不敢說、說到一半改口，會出現長停頓、按刪除鍵、重新選字。" },
   4:{ name:"原理 4：打字版的語調記號", why:"說話靠拖長和停頓，打字就靠「……」「～」「！」和表情符號。這一組可以自己加符號。" },
   5:{ name:"原理 5：模糊的句子", why:"有些句子連打的人自己都說不清，節奏也不會給答案。" },
@@ -121,34 +121,81 @@ const TESTS = [
 ];
 const READS = ["平常","激動","猶豫"];
 const TONES = ["平常","真心","嘲諷","生氣","放棄","模糊","干擾"];
-const PAUSE = 0.8;      // 超過幾秒沒按鍵算「長停頓」
 
-const $ = id => document.getElementById(id);
+// ===== 機器人的判斷條件：全部寫在這裡，畫面上也照這裡顯示 =====
+const RULES = { pauseSec:0.8, pauseN:2, slow:1.5, dels:4, fast:0.8 };
+$("rulebox").innerHTML = `
+  <b>讀成「猶豫」</b>——下面任何一條成立：
+  <ul><li>停頓 ${RULES.pauseSec} 秒以上，達 ${RULES.pauseN} 次</li>
+      <li>每個字花的時間，是你基準的 ${RULES.slow} 倍以上</li>
+      <li>按刪除鍵 ${RULES.dels} 次以上</li></ul>
+  <b>讀成「激動」</b>——不是猶豫，而且每個字花的時間是你基準的 ${RULES.fast} 倍以下。<br>
+  <b>讀成「平常」</b>——以上都不成立。
+  <p class="note" style="margin:6px 0 0">「基準」＝這位同學做原理 1 兩題的平均。沒有基準，速度那兩條就不比。<br>
+  這些門檻是為了課堂討論訂的簡化規則，不是驗證過的情緒偵測。機器人猜的是「節奏像什麼」，不是真的知道心情。</p>`;
+
 let rows = [];
 try { rows = JSON.parse(localStorage.getItem("typing-rows") || "[]"); } catch (e) {}
 const save = () => { try { localStorage.setItem("typing-rows", JSON.stringify(rows)); } catch (e) {} };
+const whoNow = () => $("who").value.trim() || "同學";
+
+// ===== 基準與判斷 =====
+function baseline(who){
+  const b = rows.filter(r => r.who === who && r.g === 1);
+  return b.length ? { v: b.reduce((s, r) => s + r.perChar, 0) / b.length, n: b.length } : null;
+}
+function evalRow(r){
+  if (r.g === 1) return { read:"平常", isBase:true, checks:[] };
+  const base = baseline(r.who), ratio = base ? r.perChar / base.v : null;
+  const speed = ratio === null ? "沒有基準，無法比較"
+    : `${ratio.toFixed(1)} 倍（${r.perChar.toFixed(2)} 秒 ÷ 基準 ${base.v.toFixed(2)} 秒）`;
+  const checks = [
+    { k:"長停頓多", rule:`停 ${RULES.pauseSec} 秒以上，達 ${RULES.pauseN} 次`, got:`${r.pauses.length} 次`, hit: r.pauses.length >= RULES.pauseN, to:"猶豫" },
+    { k:"比平常慢", rule:`基準的 ${RULES.slow} 倍以上`, got:speed, hit: ratio !== null && ratio >= RULES.slow, na: ratio === null, to:"猶豫" },
+    { k:"刪除多", rule:`刪除 ${RULES.dels} 次以上`, got:`${r.dels} 次`, hit: r.dels >= RULES.dels, to:"猶豫" },
+    { k:"比平常快", rule:`基準的 ${RULES.fast} 倍以下`, got:speed, hit: ratio !== null && ratio <= RULES.fast, na: ratio === null, to:"激動" },
+  ];
+  const hes = checks.filter(c => c.to === "猶豫" && c.hit);
+  const read = hes.length ? "猶豫" : checks[3].hit ? "激動" : "平常";
+  const because = hes.length ? "符合" + hes.map(c => "「" + c.k + "」").join("、") + "，所以讀成「猶豫」。"
+    : checks[3].hit ? "猶豫的三條都不符合，但符合「比平常快」，所以讀成「激動」。"
+    : "四條都不符合，所以讀成「平常」。" + (base ? "" : "（沒有基準，速度沒辦法比。）");
+  return { read, checks, because, base };
+}
 
 // ===== 左：題目清單 =====
-function renderTests(cur){
+let curId = null;
+function renderTests(){
+  const done = new Set(rows.filter(r => r.who === whoNow()).map(r => r.id));
   $("tests").innerHTML = Object.entries(GROUPS).map(([g, G]) => `
     <div class="grp"><div class="gname">${G.name}</div><div class="why">${G.why}</div>
       ${TESTS.filter(t => t.g == g).map(t => `
-        <button class="test ${cur === t.id ? "on" : ""}" data-id="${t.id}">${t.id}　${t.text}
-          <span class="tone"><span class="tag ${t.tone}">${t.tone}</span></span></button>`).join("")}
+        <button class="test" data-id="${t.id}" aria-pressed="${curId === t.id}">
+          <span class="no">${t.id}</span><span class="tx">${t.text}</span>
+          ${done.has(t.id) ? `<span class="done" title="${esc(whoNow())}做過了">${icon("check")}</span>` : ""}
+          <span class="tag ${t.tone}">${t.tone}</span></button>`).join("")}
     </div>`).join("");
 }
 $("tests").onclick = e => { const b = e.target.closest(".test"); if (b) start(TESTS.find(t => t.id === b.dataset.id)); };
 
+function renderBase(){
+  const b = baseline(whoNow()), el = $("base");
+  el.className = "base " + (b ? "has" : "none");
+  el.innerHTML = b ? `${icon("check")} ${esc(whoNow())}的基準：每個字 <b>${b.v.toFixed(2)} 秒</b>（來自原理 1 的 ${b.n} 筆）`
+    : `${icon("alert")} ${esc(whoNow())}還沒有基準。先做 1-1、1-2，機器人才能比快慢。`;
+}
+
 // ===== 中：作答與記錄每一個按鍵 =====
 let S = null;   // 這一次作答的狀態
 function start(t){
-  renderTests(t.id);
+  curId = t.id; renderTests();
   $("result").innerHTML = "";
   $("stage").innerHTML = `
     <div class="prompt">${t.text}</div>
     <div class="instr"><span class="tag ${t.tone}">${t.tone}</span> ${t.instr}
       ${t.free ? "" : '<span class="note">（照著打，不要加別的符號）</span>'}</div>
-    <div class="typebox"><input id="inp" autocomplete="off" placeholder="看到題目就開始打…"><button class="b-dark" id="done">打完了</button></div>
+    <div class="typebox"><input id="inp" type="text" autocomplete="off" aria-label="在這裡打字" placeholder="看到題目就開始打…">
+      <button class="btn btn-primary" id="done">打完了</button></div>
     <p class="note">從題目出現就開始計時。打完按 Enter 或「打完了」。</p>`;
   S = { t, t0: performance.now(), keys: [], snaps: [], commits: 0 };
   const inp = $("inp"), now = () => (performance.now() - S.t0) / 1000;
@@ -171,68 +218,58 @@ function finish(){
   const pauses = [];
   for (let i = 1; i < k.length; i++) {
     const gap = k[i].t - k[i-1].t;
-    if (gap >= PAUSE) pauses.push({ from: k[i-1].t, len: gap, before: textAt(k[i-1].t) });
+    if (gap >= RULES.pauseSec) pauses.push({ from: k[i-1].t, len: gap, before: textAt(k[i-1].t) });
   }
   const marks = val.match(/…+|\.{2,}|。{2,}|～+|~+|！+|!+|？+|\?+|\p{Extended_Pictographic}/gu) || [];
-  const r = { n: rows.length + 1, who: $("who").value.trim() || "同學", id: S.t.id, g: S.t.g, tone: S.t.tone,
+  const r = { n: rows.length + 1, who: whoNow(), id: S.t.id, g: S.t.g, tone: S.t.tone,
     text: val, first, total: last - first, perChar: (last - first) / chars, pauses,
-    dels: k.filter(x => x.k === "del").length, commits: S.commits, marks,
-    keys: k, snaps: S.snaps, end: last };
-  Object.assign(r, machineRead(r));
+    dels: k.filter(x => x.k === "del").length, commits: S.commits, marks, keys: k, snaps: S.snaps, end: last };
   rows.push(r); save();
-  S = null;
-  renderLog(); showResult(r);
+  S = null; inp.disabled = true; $("done").disabled = true;
+  renderAll(); showResult(r);
 }
 const textAt = t => { let v = ""; for (const s of S.snaps) if (s.t <= t) v = s.v; return v; };
 
-// ===== 機器人：只看節奏猜語氣（故意很簡單）=====
-function baseline(who, exceptN){
-  const b = rows.filter(r => r.who === who && r.g === 1 && r.n !== exceptN);
-  if (!b.length) return null;
-  return b.reduce((s, r) => s + r.perChar, 0) / b.length;
-}
-function machineRead(r){
-  if (r.g === 1) return { read:"平常", why:"這一題是用來量你平常的速度，不猜", ratio:1 };
-  const base = baseline(r.who, r.n);
-  const ref = base || 0.6;                    // 沒有基準就假設每字 0.6 秒
-  const ratio = r.perChar / ref;
-  let read = "平常", why = [];
-  if (r.pauses.length >= 2 || ratio >= 1.5 || r.dels >= 4) {
-    read = "猶豫";
-    if (r.pauses.length >= 2) why.push(`長停頓 ${r.pauses.length} 次`);
-    if (ratio >= 1.5) why.push(`比平常慢 ${ratio.toFixed(1)} 倍`);
-    if (r.dels >= 4) why.push(`刪了 ${r.dels} 次`);
-  } else if (ratio <= 0.8) { read = "激動"; why.push(`比平常快（${ratio.toFixed(1)} 倍時間）`); }
-  else why.push(`速度接近平常（${ratio.toFixed(1)} 倍）`);
-  if (r.marks.some(m => /…|\.\.|。。|～|~/.test(m))) why.push("有拖長記號「" + r.marks.join("") + "」");
-  return { read, why: why.join("、") + (base ? "" : "（還沒有這位同學的基準，先用每字 0.6 秒比）"), ratio };
-}
-
 function showResult(r){
+  const e = evalRow(r), blind = $("blind").checked && !r.shown;
   const span = Math.max(r.end, 0.5) + 0.3, W = 640, X = t => 10 + t / span * (W - 20);
-  const ticks = r.keys.map(k => `<line x1="${X(k.t)}" x2="${X(k.t)}" y1="${k.k === "del" ? 18 : 26}" y2="56"
-      stroke="${k.k === "del" ? "#e07a3f" : "#555"}" stroke-width="${k.k === "del" ? 3 : 1.5}"/>`).join("");
-  const pz = r.pauses.map(p => `<rect x="${X(p.from)}" y="22" width="${X(p.from + p.len) - X(p.from)}" height="38" fill="#c0392b" opacity=".18"/>
-      <text x="${(X(p.from) + X(p.from + p.len)) / 2}" y="76" font-size="13" text-anchor="middle" fill="#c0392b">停 ${p.len.toFixed(1)} 秒</text>`).join("");
-  const hes = `<rect x="10" y="30" width="${X(r.first) - 10}" height="22" fill="#bbb" opacity=".35"/>
-      <text x="${(10 + X(r.first)) / 2}" y="46" font-size="13" text-anchor="middle" fill="#555">起手 ${r.first.toFixed(1)} 秒</text>`;
+  const ticks = r.keys.map(k => k.k === "del"
+    ? `<line x1="${X(k.t)}" x2="${X(k.t)}" y1="14" y2="56" stroke="#b4530f" stroke-width="3"/><text x="${X(k.t)}" y="11" font-size="11" text-anchor="middle" fill="#b4530f">刪</text>`
+    : `<line x1="${X(k.t)}" x2="${X(k.t)}" y1="30" y2="56" stroke="#3a3f47" stroke-width="1.5"/>`).join("");
+  const pz = r.pauses.map(p => `<rect x="${X(p.from)}" y="24" width="${X(p.from + p.len) - X(p.from)}" height="36" fill="#b3261e" opacity=".16"/>
+      <text x="${(X(p.from) + X(p.from + p.len)) / 2}" y="78" font-size="13" text-anchor="middle" fill="#b3261e">停 ${p.len.toFixed(1)} 秒</text>`).join("");
+  const hes = r.first > 0.15 ? `<rect x="10" y="32" width="${X(r.first) - 10}" height="22" fill="#9aa1ab" opacity=".3"/>
+      <text x="${(10 + X(r.first)) / 2}" y="48" font-size="13" text-anchor="middle" fill="#3a3f47">起手 ${r.first.toFixed(1)} 秒</text>` : "";
+  const chk = e.isBase ? `<p class="note" style="margin:6px 0 0">這一題用來量基準，機器人不猜，直接記成「平常」。</p>` : `
+    <table class="chk"><thead><tr><th>條件</th><th>門檻</th><th>你的數字</th><th>符合嗎</th></tr></thead><tbody>
+      ${e.checks.map(c => `<tr class="${c.hit ? "hit" : ""}"><td>${c.k}<span class="note">（→${c.to}）</span></td><td>${c.rule}</td><td>${c.got}</td>
+        <td>${c.na ? '<span class="no">無法比較</span>' : c.hit ? `<span class="yes">${icon("check")}符合</span>` : '<span class="no">不符合</span>'}</td></tr>`).join("")}
+    </tbody></table>
+    <p style="margin:8px 0 0">${e.because}</p>
+    ${r.marks.length ? `<p class="note" style="margin:4px 0 0">你用了符號「${esc(r.marks.join(" "))}」——人一看就懂，但機器人的節奏規則沒有用到它。</p>` : ""}`;
   $("result").innerHTML = `
-    <div class="metrics">
-      <div class="m"><b>${r.first.toFixed(1)}</b><span>起手猶豫（秒）</span></div>
-      <div class="m"><b>${r.perChar.toFixed(2)}</b><span>每個字花幾秒</span></div>
-      <div class="m"><b>${r.pauses.length}</b><span>長停頓（≥${PAUSE} 秒）</span></div>
-      <div class="m"><b>${r.dels}</b><span>按刪除鍵</span></div>
+    <div class="tiles metrics">
+      <div class="tile"><b>${r.first.toFixed(1)}</b><span>起手猶豫（秒）</span></div>
+      <div class="tile"><b>${r.perChar.toFixed(2)}</b><span>每個字花幾秒</span></div>
+      <div class="tile"><b>${r.pauses.length}</b><span>長停頓（${RULES.pauseSec} 秒以上）</span></div>
+      <div class="tile"><b>${r.dels}</b><span>按刪除鍵（次）</span></div>
     </div>
-    <div class="note">打了「${r.text}」｜總共 ${r.total.toFixed(1)} 秒｜選字送出 ${r.commits} 次｜符號：${r.marks.join(" ") || "沒有"}
-      ${r.pauses.length ? "｜停在：" + r.pauses.map(p => "「" + (p.before || "（開頭）") + "」之後").join("、") : ""}</div>
-    <svg viewBox="0 0 ${W} 84" width="100%" style="margin:6px 0">
-      <line x1="10" x2="${W - 10}" y1="56" y2="56" stroke="#ccc"/>${hes}${pz}${ticks}
-      <text x="${W - 10}" y="76" font-size="12" text-anchor="end" fill="#999">${span.toFixed(1)} 秒</text></svg>
-    <div class="note">灰線＝按鍵，橘色粗線＝刪除，紅色區塊＝長停頓。</div>
-    <div class="read">🤖 機器人讀到：<b>${r.read}</b> <span class="note">（${r.why}）</span>
-      ${$("blind").checked ? "" : `<br>真實語氣：<span class="tag ${r.tone}">${r.tone}</span>`}</div>
-    <button class="b-dark" id="replayBtn">▶ 照原本的節奏重播</button>
-    <div class="replay" id="replay" style="margin-top:8px"></div>`;
+    <div class="note">#${r.n} ${esc(r.who)} 打了「${esc(r.text)}」，共 ${r.total.toFixed(1)} 秒，選字送出 ${r.commits} 次。
+      ${r.pauses.length ? "停在：" + r.pauses.map(p => "「" + esc(p.before || "（開頭）") + "」之後").join("、") + "。" : ""}</div>
+    <svg viewBox="0 0 ${W} 84" width="100%" role="img" aria-label="按鍵時間軸" style="margin:6px 0 2px">
+      <line x1="10" x2="${W - 10}" y1="56" y2="56" stroke="#9aa1ab"/>${hes}${pz}${ticks}
+      <text x="${W - 10}" y="78" font-size="12" text-anchor="end" fill="#5b616b">${span.toFixed(1)} 秒</text></svg>
+    <div class="legend"><span><i style="width:2px;height:14px;background:#3a3f47"></i>按鍵</span>
+      <span><i style="width:4px;height:14px;background:#b4530f"></i>刪除</span>
+      <span><i style="width:18px;height:14px;background:#b3261e;opacity:.3"></i>長停頓</span>
+      <span><i style="width:18px;height:14px;background:#9aa1ab;opacity:.5"></i>起手前</span></div>
+    <div class="verdict">
+      <div class="h">${icon("bot")} 機器人讀到：<b>${e.read}</b>
+        ${blind ? '<span class="note">真實語氣先藏起來</span>' : `<span class="note">真實語氣</span><span class="tag ${r.tone}">${r.tone}</span>`}</div>
+      ${chk}
+    </div>
+    <button class="btn btn-primary" id="replayBtn">${icon("play")}照原本的節奏重播</button>
+    <div class="replay" id="replay" aria-hidden="true"></div>`;
   $("replayBtn").onclick = () => replay(r);
 }
 
@@ -243,31 +280,57 @@ function replay(r){
   r.snaps.forEach(s => replayTimers.push(setTimeout(() => box.textContent = s.v, s.t * 1000)));
 }
 
-// ===== 右：紀錄與對照表 =====
+// ===== 右：紀錄、對照表、看得出什麼 =====
 function renderLog(){
-  const blind = $("blind").checked;
-  $("log").innerHTML = rows.slice().reverse().map(r => `
-    <tr data-n="${r.n}"><td>${r.n}</td><td>${r.who}</td><td>${r.id}</td><td>${r.perChar.toFixed(2)}</td>
-      <td>${r.pauses.length}</td><td>${r.dels}</td><td><b>${r.read}</b></td>
-      <td>${blind && !r.shown ? '<button class="b-light" data-reveal style="font-size:13px;padding:1px 8px">揭曉</button>' : `<span class="tag ${r.tone}">${r.tone}</span>`}</td></tr>`).join("")
-    || '<tr><td colspan="8" class="note">還沒有紀錄</td></tr>';
-  const used = TONES.filter(t => rows.some(r => r.tone === t && (!blind || r.shown)));
-  $("grid").innerHTML = used.length ? `<table class="grid"><tr><th>真實＼機器人</th>${READS.map(x => `<th>${x}</th>`).join("")}</tr>
+  const blind = $("blind").checked, seen = r => !blind || r.shown;
+  const E = new Map(rows.map(r => [r.n, evalRow(r)]));
+  $("log").tBodies[0].innerHTML = rows.slice().reverse().map(r => `
+    <tr data-n="${r.n}"><td class="num">${r.n}</td><td>${esc(r.who)}</td><td>${r.id}</td><td class="num">${r.perChar.toFixed(2)}</td>
+      <td class="num">${r.pauses.length}</td><td class="num">${r.dels}</td><td><b>${E.get(r.n).read}</b>${r.g === 1 ? '<span class="note">（基準）</span>' : ""}</td>
+      <td>${seen(r) ? `<span class="tag ${r.tone}">${r.tone}</span>` : '<button class="btn btn-sm" data-reveal>揭曉</button>'}</td></tr>`).join("")
+    || '<tr><td colspan="8" class="note">還沒有紀錄。點一列可以回看那一次的時間軸。</td></tr>';
+
+  const vis = rows.filter(seen), used = TONES.filter(t => vis.some(r => r.tone === t));
+  const count = (t, x) => vis.filter(r => r.tone === t && E.get(r.n).read === x).length;
+  $("grid").innerHTML = used.length ? `<table class="grid"><thead><tr><th>真實語氣</th>${READS.map(x => `<th>讀成${x}</th>`).join("")}</tr></thead><tbody>
     ${used.map(t => `<tr><td><span class="tag ${t}">${t}</span></td>${READS.map(x => {
-      const c = rows.filter(r => r.tone === t && r.read === x && (!blind || r.shown)).length;
-      return `<td class="${c ? "hot" : ""}">${c || ""}</td>`; }).join("")}</tr>`).join("")}</table>`
+      const c = count(t, x); return `<td class="${c ? "hot" : ""}">${c ? c + " 筆" : "—"}</td>`; }).join("")}</tr>`).join("")}</tbody></table>`
     : '<p class="note">還沒有可以對照的紀錄。</p>';
+
+  // 從對照表自動整理出「看得出什麼、看不出什麼」
+  const major = {};
+  used.filter(t => t !== "平常").forEach(t => {
+    const best = READS.map(x => [x, count(t, x)]).sort((a, b) => b[1] - a[1])[0];
+    (major[best[0]] = major[best[0]] || []).push(t);
+  });
+  const finds = [];
+  for (const [x, ts] of Object.entries(major)) if (ts.length >= 2)
+    finds.push(`${ts.map(t => "「" + t + "」").join("、")}多半都被讀成「${x}」——只看節奏，機器人分不出這幾種。`);
+  const noise = vis.filter(r => r.tone === "干擾"), nh = noise.filter(r => E.get(r.n).read !== "平常").length;
+  if (noise.length) finds.push(`「干擾」題的心情其實是平常的，${noise.length} 筆裡有 ${nh} 筆被讀成別的——慢，不一定是心情。`);
+  const sar = vis.filter(r => r.tone === "嘲諷");
+  if (sar.length) finds.push(`機器人沒有「嘲諷」這個選項：${sar.length} 筆嘲諷都只能落在平常、激動、猶豫其中一格。`);
+  $("find").innerHTML = finds.map(f => `<li>${f}</li>`).join("");
 }
+function renderAll(){ renderTests(); renderBase(); renderLog(); }
+
 $("log").onclick = e => {
   const tr = e.target.closest("tr[data-n]"); if (!tr) return;
   const r = rows.find(x => x.n == tr.dataset.n);
-  if (e.target.matches("[data-reveal]")) { r.shown = true; save(); renderLog(); return; }
+  if (e.target.closest("[data-reveal]")) { r.shown = true; save(); renderLog(); return; }
+  // 回看舊紀錄：中間的題目也換成那一題，免得題目和數字對不上
+  const t = TESTS.find(x => x.id === r.id), blind = $("blind").checked && !r.shown;
+  S = null; curId = r.id; renderTests();
+  $("stage").innerHTML = `<div class="prompt">${t.text}</div>
+    <div class="instr">${blind ? "" : `<span class="tag ${t.tone}">${t.tone}</span> ${t.instr}`}</div>
+    <p class="note">這是回看第 ${r.n} 筆紀錄。要重打，從左邊再點一次題目。</p>`;
   showResult(r);
 };
 $("blind").onchange = renderLog;
-$("clear").onclick = () => { if (confirm("確定清掉全部打字紀錄？")) { rows = []; save(); renderLog(); $("result").innerHTML = ""; } };
+$("who").addEventListener("input", () => { renderTests(); renderBase(); });
+$("clear").onclick = () => { if (confirm("確定清掉全部打字紀錄？")) { rows = []; save(); renderAll(); $("result").innerHTML = ""; } };
 
-renderTests(); renderLog();
+renderAll();
 </script>
 </body>
 </html>
