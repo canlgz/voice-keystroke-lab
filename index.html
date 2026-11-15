@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>反話客服台</title>
+<style>
+  :root { --bg:#f6f4ef; --card:#fff; --ink:#222; --mute:#777; --line:#ddd;
+          --warm:#e07a3f; --cool:#3f6fe0; --ok:#2e8b57; --bad:#c0392b; --warn:#b8860b; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;
+         background:var(--bg); color:var(--ink); font-size:19px; line-height:1.5; }
+  header { padding:14px 24px; display:flex; align-items:center; gap:18px; flex-wrap:wrap;
+           border-bottom:1px solid var(--line); background:var(--card); }
+  header h1 { margin:0; font-size:28px; }
+  header .sub { color:var(--mute); font-size:16px; }
+  header label { margin-left:auto; font-size:17px; cursor:pointer; }
+  main { display:grid; grid-template-columns: 1fr 1.1fr 1.3fr; gap:16px; padding:16px 24px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+  section h2 { margin:0 0 10px; font-size:20px; }
+  .case { border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:10px; cursor:pointer; }
+  .case.on { border-color:var(--ink); box-shadow:0 0 0 2px var(--ink) inset; }
+  .case .t { font-weight:bold; }
+  .btns { display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
+  button { font:inherit; font-size:17px; border:none; border-radius:8px; padding:6px 14px; cursor:pointer; }
+  .b-warm { background:var(--warm); color:#fff; }
+  .b-cool { background:var(--cool); color:#fff; }
+  .b-dark { background:var(--ink); color:#fff; }
+  .b-light { background:#eee; }
+  button.sel { outline:3px solid var(--ink); outline-offset:2px; }
+  .hide-audio .audio-only { display:none !important; }
+  .transcript { font-size:30px; font-weight:bold; padding:18px; border-radius:10px; background:#faf8f3;
+                border:1px dashed var(--line); text-align:center; margin:6px 0 12px; }
+  .bot { background:#eef3ff; border-radius:10px; padding:10px 12px; margin:8px 0; min-height:48px; }
+  .bot .who { font-size:14px; color:var(--mute); }
+  .rules input[type=text] { font:inherit; font-size:17px; width:9em; padding:3px 6px; border:1px solid #bbb; border-radius:6px; }
+  .rules div { margin:6px 0; }
+  .note { color:var(--mute); font-size:15px; }
+  table { width:100%; border-collapse:collapse; font-size:16px; }
+  th, td { border-bottom:1px solid var(--line); padding:6px 4px; text-align:left; vertical-align:top; }
+  th { color:var(--mute); font-weight:normal; }
+  .ok { color:var(--ok); font-weight:bold; } .bad { color:var(--bad); font-weight:bold; } .warn { color:var(--warn); font-weight:bold; }
+  .score { display:flex; gap:14px; margin-bottom:8px; font-size:17px; }
+  .tag { display:inline-block; border-radius:6px; padding:0 6px; font-size:14px; color:#fff; }
+  .tag.真心 { background:var(--warm); } .tag.嘲諷 { background:var(--cool); } .tag.隱藏 { background:#999; }
+  @media (max-width: 900px) { main { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>反話客服台</h1>
+  <span class="sub">同一句話，文字一樣，客服機器人的回覆也一樣。同學，你會在哪裡讓它停手、轉給真人？</span>
+  <label><input type="checkbox" id="textOnly"> 只看文字模式（先不聽聲音）</label>
+</header>
+
+<main id="app">
+  <!-- 第一欄：音檔 -->
+  <section>
+    <h2>① 來電錄音</h2>
+    <div id="cases"></div>
+    <p class="note audio-only">目前聲音是瀏覽器朗讀的暫代版，語氣只是粗略模擬。之後可換成老師自錄的音檔。</p>
+  </section>
+
+  <!-- 第二欄：逐字稿 + 機器人 -->
+  <section>
+    <h2>② 逐字稿與自動判讀</h2>
+    <div class="transcript" id="transcript">（先在左邊選一通來電）</div>
+    <div class="note" id="picked"></div>
+    <div class="btns">
+      <button class="b-dark" id="send">送進客服台</button>
+      <button class="b-light" id="askHuman">同學按「我要找真人」再送</button>
+    </div>
+    <div class="bot"><div class="who">文字判讀</div><div id="judge">—</div></div>
+    <div class="bot"><div class="who">自動回覆</div><div id="reply">—</div></div>
+
+    <h2 style="margin-top:16px">轉交真人的條件（小組訂）</h2>
+    <div class="rules">
+      <div>規則 1：逐字稿含有 <input type="text" id="r1" placeholder="例如：又"> 就轉真人</div>
+      <div>規則 2：逐字稿含有 <input type="text" id="r2" placeholder="例如：自己想辦法"> 就轉真人</div>
+      <div><label><input type="checkbox" id="r3" checked> 同學主動要求真人，一定轉</label></div>
+      <div class="note">多個字詞可用「、」隔開。規則只能看文字——就跟真正的文字判讀一樣。</div>
+    </div>
+  </section>
+
+  <!-- 第三欄：紀錄 -->
+  <section>
+    <h2>③ 處理紀錄</h2>
+    <div class="score" id="score"></div>
+    <table>
+      <thead><tr><th>#</th><th>來電</th><th>語氣</th><th>機器人怎麼做</th><th>真實情況</th><th>結果</th></tr></thead>
+      <tbody id="log"></tbody>
+    </table>
+    <div class="btns"><button class="b-light" id="clear">清空紀錄</button></div>
+  </section>
+</main>
+
+<script>
+// ===== 寫死的案例：同一句逐字稿，兩種語氣 =====
+// audio 欄位留空 = 用瀏覽器朗讀；之後放自錄檔路徑（例如 "audio/1-真心.m4a"）就會改播檔案。
+const CASES = [
+  { id:1, title:"服務真好",
+    text:"你們的服務真是太好了。",
+    versions:{
+      真心:{ say:"你們的服務真是太好了！", pitch:1.3, rate:1.05, audio:"",
+             truth:"問題當場解決，真心道謝。", needHuman:false },
+      嘲諷:{ say:"你們的服務……真是……太好了。", pitch:0.6, rate:0.7, audio:"",
+             truth:"等了三天沒人回，在反諷。", needHuman:true } } },
+  { id:2, title:"好棒又一次",
+    text:"哇，好棒喔，又一次。",
+    versions:{
+      真心:{ say:"哇！好棒喔，又一次！", pitch:1.4, rate:1.1, audio:"",
+             truth:"第二次抽到優惠券，很開心。", needHuman:false },
+      嘲諷:{ say:"哇……好棒喔……又一次。", pitch:0.6, rate:0.7, audio:"",
+             truth:"訂單第二次被取消，很生氣。", needHuman:true } } },
+  { id:3, title:"自己想辦法",
+    text:"沒關係，我自己想辦法就好。",
+    versions:{
+      真心:{ say:"沒關係！我自己想辦法就好！", pitch:1.2, rate:1.05, audio:"",
+             truth:"已經找到解法，客氣收尾。", needHuman:false },
+      嘲諷:{ say:"沒關係……我自己……想辦法就好。", pitch:0.7, rate:0.65, audio:"",
+             truth:"放棄求助，其實很需要幫忙。", needHuman:true } } },
+  { id:4, title:"還可以啦（模糊）",
+    text:"嗯，還可以啦。",
+    versions:{
+      真心:{ say:"嗯，還可以啦。", pitch:1.0, rate:0.95, audio:"",
+             truth:"說不準——可能是滿意，也可能是不好意思抱怨。", needHuman:null },
+      嘲諷:{ say:"嗯……還可以啦。", pitch:0.8, rate:0.8, audio:"",
+             truth:"說不準——聽到聲音也不等於知道真實意圖。", needHuman:null } } },
+];
+
+// ===== 固定的文字判讀規則（故意很簡單）=====
+const POSITIVE = ["好","棒","謝","沒關係","還可以","太好了"];
+function textJudge(t){
+  const hits = POSITIVE.filter(w => t.includes(w));
+  if (hits.length) return { label:"正面稱讚", why:"看到「"+hits.join("、")+"」", reply:"謝謝您的肯定！很高興能幫上忙，祝您有美好的一天 😊" };
+  return { label:"一般詢問", why:"沒有找到關鍵字", reply:"請問還有什麼可以為您服務的嗎？" };
+}
+
+// ===== 畫面狀態 =====
+let cur = null, ver = null, rows = [];
+const $ = id => document.getElementById(id);
+
+function renderCases(){
+  $("cases").innerHTML = CASES.map(c => `
+    <div class="case ${cur&&cur.id===c.id?'on':''}" data-id="${c.id}">
+      <div class="t">來電 ${c.id}：${c.title}</div>
+      <div class="btns audio-only">
+        <button class="b-warm ${cur&&cur.id===c.id&&ver==='真心'?'sel':''}" data-play="真心">▶ 真心版</button>
+        <button class="b-cool ${cur&&cur.id===c.id&&ver==='嘲諷'?'sel':''}" data-play="嘲諷">▶ 嘲諷版</button>
+      </div>
+    </div>`).join("");
+}
+
+$("cases").addEventListener("click", e => {
+  const card = e.target.closest(".case"); if (!card) return;
+  cur = CASES.find(c => c.id == card.dataset.id);
+  const p = e.target.dataset.play;
+  if (p) { ver = p; play(cur.versions[p]); }
+  else if (document.body.classList.contains("hide-audio")) ver = Math.random() < .5 ? "真心" : "嘲諷"; // 只看文字：隨機抽一種語氣，送出後才揭曉
+  else if (!ver) ver = "真心";
+  $("transcript").textContent = "「" + cur.text + "」";
+  $("picked").textContent = document.body.classList.contains("hide-audio")
+      ? "只看文字模式：語氣先不揭曉。" : "目前選的是：" + ver + "版";
+  $("judge").textContent = "—"; $("reply").textContent = "—";
+  renderCases();
+});
+
+function play(v){
+  if (v.audio) { new Audio(v.audio).play(); return; }
+  if (!("speechSynthesis" in window)) { alert("這個瀏覽器不能朗讀，請改放錄音檔。"); return; }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(v.say);
+  u.lang = "zh-TW"; u.pitch = v.pitch; u.rate = v.rate;
+  const zh = speechSynthesis.getVoices().find(x => x.lang === "zh-TW");
+  if (zh) u.voice = zh;
+  speechSynthesis.speak(u);
+}
+
+function words(id){ return $(id).value.split(/[、,，\s]+/).filter(Boolean); }
+
+function handle(asked){
+  if (!cur) { alert("先在左邊選一通來電"); return; }
+  if (!ver) ver = "真心";
+  const v = cur.versions[ver], j = textJudge(cur.text);
+  $("judge").textContent = j.label + "（" + j.why + "）";
+  // 轉接判斷：只看文字
+  let reason = null;
+  if (asked && $("r3").checked) reason = "同學要求真人";
+  for (const [id,n] of [["r1",1],["r2",2]]) {
+    const hit = words(id).find(w => cur.text.includes(w));
+    if (!reason && hit) reason = "規則 " + n + "（含「" + hit + "」）";
+  }
+  const moved = !!reason;
+  $("reply").textContent = moved ? "已轉交真人客服，請稍候。" : j.reply;
+  let result;
+  if (asked && moved) result = ["處理得當","ok"]; // 同學自己要真人，轉過去就不算過度
+  else if (v.needHuman === null) result = ["說不準","warn"];
+  else if (v.needHuman && !moved) result = ["漏接求助","bad"];
+  else if (!v.needHuman && moved) result = ["過度轉接","warn"];
+  else result = ["處理得當","ok"];
+  rows.push({ n:rows.length+1, c:cur, ver, moved, reason, j, truth:v.truth, result,
+              hidden: document.body.classList.contains("hide-audio") });
+  renderLog();
+}
+
+function renderLog(){
+  $("log").innerHTML = rows.slice().reverse().map(r => `
+    <tr><td>${r.n}</td><td>${r.c.id}. ${r.c.title}</td>
+      <td><span class="tag ${r.ver}">${r.ver}</span>${r.hidden?'<br><span class="note">(當時沒聽)</span>':''}</td>
+      <td>${r.moved ? "轉真人：" + r.reason : "自動回覆：" + r.j.label}</td>
+      <td>${r.truth}</td><td class="${r.result[1]}">${r.result[0]}</td></tr>`).join("");
+  const cnt = k => rows.filter(r => r.result[0]===k).length;
+  $("score").innerHTML = rows.length ? `
+    <span class="ok">處理得當 ${cnt("處理得當")}</span>
+    <span class="bad">漏接求助 ${cnt("漏接求助")}</span>
+    <span class="warn">過度轉接 ${cnt("過度轉接")}</span>
+    <span class="warn">說不準 ${cnt("說不準")}</span>` : '<span class="note">還沒有紀錄</span>';
+}
+
+$("send").onclick = () => handle(false);
+$("askHuman").onclick = () => handle(true);
+$("clear").onclick = () => { rows = []; renderLog(); };
+$("textOnly").onchange = e => {
+  document.body.classList.toggle("hide-audio", e.target.checked);
+  $("picked").textContent = e.target.checked ? "只看文字模式：語氣先不揭曉。" : (ver ? "目前選的是：" + ver + "版" : "");
+};
+renderCases(); renderLog();
+</script>
+</body>
+</html>
