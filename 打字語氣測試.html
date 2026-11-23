@@ -3,352 +3,1858 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>打字語氣測試</title>
+<title>打字語氣測試 · 擊鍵動態數據實驗室</title>
 <link rel="stylesheet" href="共用.css">
 <script src="共用.js"></script>
 <style>
-  .cols { grid-template-columns: 320px minmax(0,1fr) 480px; }
+  .cols { grid-template-columns: 315px minmax(0,1fr) 500px; }
 
-  /* 左：題組 */
-  .grp { margin-bottom:16px; }
-  .grp .gname { font-weight:700; font-size:17px; }
-  .grp .why { font-size:15px; color:var(--mute); margin:2px 0 6px; }
-  .test { display:flex; width:100%; align-items:center; gap:8px; text-align:left; background:var(--surface-2);
-          border:1px solid var(--line); border-radius:8px; margin-bottom:6px; padding:7px 10px; font-size:16px;
-          cursor:pointer; color:var(--ink); min-height:40px; }
+  /* 情緒標籤（高對比色，避免與共用.css衝突並擴充情緒類型） */
+  .tag.平靜基準 { background:#4b5563; }
+  .tag.開心 { background:#b45309; }
+  .tag.生氣 { background:#b3261e; }
+  .tag.焦慮 { background:#9a3412; }
+  .tag.猶豫無奈 { background:#334155; }
+  .tag.嘲諷 { background:#1d4ed8; }
+  .tag.敷衍 { background:#0f766e; }
+  .tag.干擾 { background:#6b2a8c; }
+  .tag.demo-pill { background:#eef2ff; color:#3730a3; border:1px solid #c7d2fe; font-weight:600; }
+
+  /* 左欄：參與者檔案與實驗題庫 */
+  .profile { background:var(--surface-2); border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:12px; }
+  .profile .row2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px; }
+  .profile label { display:block; font-size:13px; color:var(--mute); margin-bottom:2px; font-weight:600; }
+  .profile input[type=text], .profile select {
+    width:100%; font:inherit; font-size:15px; padding:5px 8px; border:1px solid #9aa1ab;
+    border-radius:var(--r-sm); background:#fff; color:var(--ink);
+  }
+  .who-row { display:flex; gap:6px; align-items:flex-end; }
+  .who-row > div { flex:1; }
+  .base { margin-top:8px; padding:7px 10px; border-radius:8px; font-size:14px; line-height:1.45; }
+  .base.has { background:var(--ok-soft); color:#14532d; }
+  .base.none { background:var(--warn-soft); color:#5c4100; }
+
+  .session-box { margin-bottom:14px; display:flex; flex-direction:column; gap:6px; }
+  .session-box .btn { width:100%; }
+  .prog-bar { height:6px; background:var(--surface-2); border-radius:99px; overflow:hidden; border:1px solid var(--line); }
+  .prog-bar i { display:block; height:100%; background:var(--accent); transition:width .25s; }
+  .prog-meta { display:flex; justify-content:space-between; font-size:13px; color:var(--mute); }
+
+  .grp { margin-bottom:14px; }
+  .grp .gname { font-weight:700; font-size:16px; display:flex; align-items:center; justify-content:space-between; }
+  .grp .why { font-size:14px; color:var(--mute); margin:3px 0 6px; line-height:1.45; background:var(--surface-2); padding:6px 8px; border-radius:8px; }
+  .test { display:flex; width:100%; align-items:center; gap:7px; text-align:left; background:var(--surface-2);
+          border:1px solid var(--line); border-radius:8px; margin-bottom:5px; padding:6px 9px; font-size:15px;
+          cursor:pointer; color:var(--ink); min-height:38px; transition:background-color .12s, border-color .12s; }
   .test:hover { background:#e9ecf1; }
   .test[aria-pressed=true] { border-color:var(--accent); background:var(--accent-soft); box-shadow:inset 4px 0 0 var(--accent); }
-  .test .no { font-variant-numeric:tabular-nums; color:var(--mute); font-size:14px; flex:none; }
-  .test .tx { flex:1; }
+  .test .no { font-variant-numeric:tabular-nums; color:var(--mute); font-size:13px; flex:none; min-width:28px; }
+  .test .tx { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .test .done { color:var(--ok); flex:none; }
 
-  /* 中：作答 */
-  .prompt { font-size:34px; font-weight:700; margin:4px 0; line-height:1.3; }
-  .instr { font-size:20px; margin-bottom:12px; }
+  /* 中欄：施測舞台與單次擊鍵動態解析 */
+  .welcome { display:flex; flex-direction:column; gap:12px; }
+  .concept-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  .concept { background:var(--surface-2); border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  .concept b { display:block; font-size:16px; color:var(--ink); margin-bottom:3px; }
+  .concept span { font-size:14px; color:var(--mute); display:block; line-height:1.45; }
+  .cta-row { display:flex; gap:10px; flex-wrap:wrap; margin-top:4px; }
+
+  .trial-head { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px; }
+  .scenario-card { background:var(--surface-2); border-left:4px solid var(--accent); border-radius:8px; padding:10px 12px; margin-bottom:10px; }
+  .scenario-card .sc-text { font-size:18px; font-weight:600; color:var(--ink); }
+  .scenario-card .sc-sub { font-size:14px; color:var(--mute); margin-top:3px; }
+
+  .prompt-box { font-size:30px; font-weight:700; line-height:1.4; letter-spacing:.03em; padding:10px 14px;
+                background:#fcfcfd; border:1px solid var(--line); border-radius:10px; margin-bottom:10px; user-select:none; }
+  .prompt-box .ch-ok { color:var(--ok); background:var(--ok-soft); border-radius:3px; }
+  .prompt-box .ch-cur { text-decoration:underline; text-decoration-color:var(--accent); text-underline-offset:5px; }
+  .prompt-box .ch-rem { color:var(--ink); }
+
   .typebox { display:flex; gap:8px; }
-  .typebox input { flex:1; min-width:0; font-size:30px; padding:10px 14px; border-width:2px; border-radius:10px; }
-  .typebox .btn { font-size:19px; padding:8px 18px; }
-  .metrics { grid-template-columns:repeat(4,1fr); margin:16px 0 8px; }
-  .verdict { border:1px solid var(--line); border-left:5px solid #2f3b4a; border-radius:10px; padding:10px 14px; margin:12px 0; }
-  .verdict .h { font-weight:700; font-size:20px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-  .verdict .h b { font-size:24px; }
-  .chk td:nth-child(3) { font-variant-numeric:tabular-nums; }
-  .chk tr.hit td { background:var(--bad-soft); }
-  .chk .yes { color:var(--bad); font-weight:700; white-space:nowrap; } .chk .no { color:var(--mute); white-space:nowrap; }
-  .legend { display:flex; gap:16px; flex-wrap:wrap; font-size:14px; color:var(--mute); }
-  .legend i { display:inline-block; vertical-align:-2px; margin-right:4px; }
-  .replay { font-size:30px; min-height:60px; border:1px dashed #9aa1ab; border-radius:10px; padding:8px 14px; background:#fffdf5; margin-top:8px; }
+  .typebox input { flex:1; min-width:0; font-size:26px; padding:10px 14px; border-width:2px; border-radius:10px; }
+  .typebox .btn { font-size:18px; padding:8px 18px; }
+  .live-bar { display:flex; align-items:center; gap:14px; flex-wrap:wrap; font-size:14px; color:var(--mute); margin-top:7px; }
+  .live-bar .dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:#9aa1ab; margin-right:5px; }
+  .live-bar .dot.on { background:var(--ok); }
+  .live-bar .dot.ime { background:var(--pur); }
+  .paste-warn { margin-top:6px; padding:6px 10px; border-radius:8px; background:var(--bad-soft); color:var(--bad); font-size:14px; font-weight:600; display:none; }
+
+  /* 自評標註條 */
+  .self-rate { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:12px; padding:10px 12px;
+               background:var(--accent-soft); border:1px solid #c7d7fa; border-radius:10px; font-size:15px; }
+  .rate-btns { display:inline-flex; gap:5px; }
+  .rate-btn { border:1px solid #9aa1ab; background:#fff; color:var(--ink); border-radius:7px; padding:4px 10px;
+              font-size:14px; cursor:pointer; font-weight:600; }
+  .rate-btn[aria-pressed=true] { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .next-bar { margin-left:auto; display:flex; gap:8px; }
+
+  /* 指標方塊與時間軸 */
+  .metrics { grid-template-columns:repeat(3,1fr); margin:14px 0 8px; }
+  .metrics .tile b { font-size:24px; }
+  .metrics .tile small { display:block; font-size:12px; color:var(--accent); font-weight:600; margin-top:1px; }
+  .legend { display:flex; gap:14px; flex-wrap:wrap; font-size:13px; color:var(--mute); margin-bottom:8px; }
+  .legend i { display:inline-block; vertical-align:-2px; margin-right:4px; border-radius:2px; }
+  .replay-row { display:flex; align-items:center; gap:8px; margin-top:8px; flex-wrap:wrap; }
+  .replay { font-size:26px; min-height:52px; border:1px dashed #9aa1ab; border-radius:10px; padding:8px 14px;
+            background:#fffdf5; margin-top:6px; letter-spacing:.02em; }
   .replay::after { content:"▏"; animation:blink 1s steps(1) infinite; color:var(--accent); }
   @keyframes blink { 50% { opacity:0; } }
   svg text { font-family:inherit; }
 
-  /* 右 */
-  .who { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:17px; }
-  .who input[type=text] { width:6.5em; }
-  .base { margin-top:8px; padding:8px 12px; border-radius:10px; font-size:16px; }
-  .base.has { background:var(--ok-soft); color:#14532d; } .base.none { background:var(--warn-soft); color:#5c4100; }
-  .rulebox { background:var(--surface-2); border-radius:10px; padding:10px 12px; font-size:16px; }
-  .rulebox ul { margin:4px 0; padding-left:1.2em; } .rulebox li { margin:2px 0; }
-  #log tbody tr { cursor:pointer; } #log tbody tr:hover { background:var(--surface-2); }
-  .grid td, .grid th { text-align:center; } .grid td:first-child, .grid th:first-child { text-align:left; }
-  .grid td.hot { background:var(--pur-soft); font-weight:700; color:var(--pur); }
-  .find { margin:8px 0 0; padding-left:1.2em; font-size:16px; } .find li { margin:4px 0; }
+  /* 右欄：數據科學分析與收集工作台 */
+  .ds-banner { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;
+               background:var(--surface-2); border:1px solid var(--line); border-radius:10px; padding:8px 10px; margin-bottom:10px; font-size:14px; }
+  .ds-banner b { color:var(--ink); }
+  .seg { display:inline-flex; background:#e5e8ee; padding:3px; border-radius:8px; gap:2px; }
+  .seg button { border:none; background:transparent; padding:4px 10px; border-radius:6px; font-size:14px;
+                cursor:pointer; color:var(--mute); font-weight:600; }
+  .seg button[aria-selected=true] { background:#fff; color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.08); }
+
+  .subtabs { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; background:var(--surface-2);
+             padding:4px; border-radius:10px; margin-bottom:12px; border:1px solid var(--line); }
+  .subtabs button { border:none; background:transparent; padding:7px 6px; border-radius:7px; font-size:15px;
+                    font-weight:600; color:var(--mute); cursor:pointer; }
+  .subtabs button[aria-selected=true] { background:var(--ink); color:#fff; }
+
+  .ctrl-box { background:var(--surface-2); border-radius:10px; padding:9px 11px; margin-bottom:10px; font-size:14px; }
+  .ctrl-row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:6px; }
+  .ctrl-row select { font:inherit; font-size:14px; padding:4px 7px; border:1px solid #9aa1ab; border-radius:6px; background:#fff; flex:1; min-width:130px; }
+  .norm-toggle { display:flex; align-items:center; gap:6px; font-weight:600; color:var(--ink); cursor:pointer; }
+
+  .plot-wrap { position:relative; border:1px solid var(--line); border-radius:10px; background:#fff; padding:6px; }
+  .plot-tip { position:absolute; pointer-events:none; background:rgba(28,31,36,.94); color:#fff; font-size:13px;
+              padding:6px 9px; border-radius:7px; max-width:240px; line-height:1.4; display:none; z-index:5; box-shadow:0 4px 12px rgba(0,0,0,.2); }
+  .emo-legend { display:flex; flex-wrap:wrap; gap:5px; margin:8px 0; }
+  .emo-chip { display:inline-flex; align-items:center; gap:5px; padding:3px 8px; border-radius:99px; font-size:13px;
+              font-weight:600; border:1px solid var(--line); background:#fff; cursor:pointer; color:var(--ink); }
+  .emo-chip i { width:10px; height:10px; border-radius:50%; display:inline-block; }
+  .emo-chip.off { opacity:.38; text-decoration:line-through; }
+
+  .insights { background:#f8fafc; border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-top:10px; }
+  .insights h3 { margin:0 0 6px; font-size:15px; color:var(--ink); }
+  .insights ul { margin:0; padding-left:1.2em; font-size:14px; line-height:1.5; }
+  .insights li { margin:4px 0; }
+
+  /* 統計表與特徵重要度條 */
+  .stat-tbl { font-size:13px; }
+  .stat-tbl th, .stat-tbl td { padding:5px 4px; text-align:right; font-variant-numeric:tabular-nums; }
+  .stat-tbl th:first-child, .stat-tbl td:first-child { text-align:left; }
+  .bar-list { display:flex; flex-direction:column; gap:7px; margin:8px 0 12px; }
+  .bar-item { font-size:14px; }
+  .bar-item .top-l { display:flex; justify-content:space-between; margin-bottom:2px; }
+  .bar-track { height:10px; background:var(--surface-2); border-radius:99px; overflow:hidden; }
+  .bar-fill { height:100%; background:var(--accent); border-radius:99px; }
+
+  .cm-tbl { font-size:13px; margin-top:6px; }
+  .cm-tbl th, .cm-tbl td { text-align:center; padding:4px 3px; }
+  .cm-tbl th:first-child, .cm-tbl td:first-child { text-align:left; }
+  .cm-diag { background:var(--ok-soft); color:#14532d; font-weight:700; }
+  .cm-err { background:var(--bad-soft); color:var(--bad); font-weight:600; }
+
+  /* 資料管理 */
+  .io-grid { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:10px; }
+  .io-grid .btn { font-size:14px; min-height:36px; padding:5px 8px; }
+  .toast { padding:7px 10px; border-radius:8px; font-size:14px; margin-bottom:8px; display:none; }
+  .toast.ok { display:block; background:var(--ok-soft); color:#14532d; }
+  .toast.warn { display:block; background:var(--warn-soft); color:#5c4100; }
+  .filter-bar { display:flex; gap:6px; margin-bottom:8px; }
+  .filter-bar select { flex:1; font:inherit; font-size:14px; padding:4px 7px; border:1px solid #9aa1ab; border-radius:6px; background:#fff; }
+  #log tbody tr { cursor:pointer; }
+  #log tbody tr:hover { background:var(--surface-2); }
+  #log td { font-size:13px; vertical-align:middle; }
+  .del-row { border:none; background:transparent; color:var(--mute); cursor:pointer; padding:2px 5px; border-radius:4px; }
+  .del-row:hover { color:var(--bad); background:var(--bad-soft); }
+
+  @media (max-width:1280px) {
+    .cols { grid-template-columns: 280px minmax(0,1fr) 440px; }
+    .concept-grid { grid-template-columns:1fr; }
+  }
 </style>
 </head>
 <body>
 <header class="top">
   <h1>打字語氣測試</h1>
-  <nav class="tabs" aria-label="頁面"><a href="index.html">反話客服台</a><a href="打字語氣測試.html" aria-current="page">打字語氣測試</a></nav>
-  <ol class="steps" id="steps" aria-label="怎麼玩">
-    <li><span class="n">1</span>先打兩題，量你平常的速度</li>
-    <li><span class="n">2</span>選一題，照指定心情打</li>
-    <li><span class="n">3</span>看機器人猜的對不對</li>
+  <nav class="tabs" aria-label="頁面">
+    <a href="index.html">反話客服台</a>
+    <a href="打字語氣測試.html" aria-current="page">打字語氣測試</a>
+  </nav>
+  <ol class="steps" id="steps" aria-label="實驗步驟">
+    <li><span class="n">1</span>填代稱，先做基準題</li>
+    <li><span class="n">2</span>依情緒情境打字並自評</li>
+    <li><span class="n">3</span>看多人數據與匯出合併</li>
   </ol>
 </header>
 
 <main class="cols">
+  <!-- 左欄：受測者檔案、實驗進度與題庫 -->
   <section class="card" aria-labelledby="hA">
-    <h2 id="hA">① 選一題</h2>
+    <h2 id="hA">① 受測者與實驗題庫</h2>
+
+    <div class="profile">
+      <div class="who-row">
+        <div>
+          <label for="who">受測者代稱（不要寫真名）</label>
+          <input type="text" id="who" value="同學甲" maxlength="16">
+        </div>
+        <button class="btn btn-sm" id="nextWho" title="換下一位同學的代稱">換下一位</button>
+      </div>
+      <div class="row2">
+        <div>
+          <label for="imeType">輸入法</label>
+          <select id="imeType">
+            <option value="注音">注音</option>
+            <option value="倉頡・速成">倉頡・速成</option>
+            <option value="拼音・英文">拼音・英文</option>
+            <option value="觸控鍵盤">手機／平板觸控</option>
+          </select>
+        </div>
+        <div>
+          <label for="styleType">打字習慣</label>
+          <select id="styleType">
+            <option value="雙手盲打">雙手盲打</option>
+            <option value="看鍵盤打">看鍵盤打</option>
+            <option value="單指慢打">單指慢打</option>
+          </select>
+        </div>
+      </div>
+      <div id="base" class="base none"></div>
+    </div>
+
+    <div class="session-box">
+      <button class="btn btn-primary" id="startGuided">開始一輪隨機實驗</button>
+      <div class="prog-meta">
+        <span id="progLabel">本位同學進度：0 / 12 題</span>
+        <span id="progPct">0%</span>
+      </div>
+      <div class="prog-bar"><i id="progFill" style="width:0%"></i></div>
+    </div>
+
     <div id="tests"></div>
   </section>
 
+  <!-- 中欄：打字施測與單次擊鍵動態特徵解析 -->
   <section class="card" aria-labelledby="hB">
-    <h2 id="hB">② 照指示打字</h2>
-    <div id="stage"><div class="hint"><i data-ic="alert"></i><span>同學：先從左邊點 <b>1-1</b>，照平常速度打完；再做 <b>1-2</b>。機器人要先知道你平常多快，才能猜你的心情。</span></div></div>
+    <h2 id="hB">② 擊鍵動態施測與波形</h2>
+    <div id="stage"></div>
     <div id="result" aria-live="polite"></div>
   </section>
 
+  <!-- 右欄：數據科學分析與多人資料集工作台 -->
   <section class="card" aria-labelledby="hC">
-    <div class="who"><label for="who">打字的人</label><input type="text" id="who" value="同學甲">
-      <label><input type="checkbox" id="blind"> 盲猜模式（先藏住真實語氣）</label></div>
-    <div id="base" class="base none"></div>
+    <h2 id="hC">③ 多人擊鍵數據分析</h2>
 
-    <h2 id="hC">③ 機器人猜的 vs. 真實語氣</h2>
-    <div id="grid"></div>
-    <ul class="find" id="find"></ul>
-
-    <details class="fold">
-      <summary>機器人怎麼猜<span class="val">只看節奏，固定</span></summary>
-      <div class="body"><div class="rulebox" id="rulebox"></div></div>
-    </details>
-    <details class="fold" id="logFold">
-      <summary>打字紀錄<span class="val" id="logVal">0 筆</span></summary>
-      <div class="body">
-        <table id="log">
-          <thead><tr><th>#</th><th>誰</th><th>題</th><th>機器人讀到</th><th>真實語氣</th></tr></thead>
-          <tbody></tbody>
-        </table>
-        <p class="note" style="margin:6px 0">點一列可以回看那一次的時間軸。</p>
-        <button class="btn btn-sm" id="clear">全部清掉</button>
+    <div class="ds-banner">
+      <div id="dsSummary">目前 <b>0</b> 筆資料</div>
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+        <div class="seg" id="scopeSeg" role="tablist" aria-label="資料來源篩選">
+          <button type="button" data-scope="all" aria-selected="true">全部</button>
+          <button type="button" data-scope="real" aria-selected="false">實測</button>
+          <button type="button" data-scope="demo" aria-selected="false">示範</button>
+        </div>
+        <button class="btn btn-sm" id="toggleDemoBtn">載入示範資料</button>
       </div>
-    </details>
+    </div>
+
+    <div class="subtabs" id="rightTabs" role="tablist" aria-label="分析視圖">
+      <button type="button" data-tab="scatter" aria-selected="true">特徵散佈圖</button>
+      <button type="button" data-tab="stats" aria-selected="false">情緒比較與模型</button>
+      <button type="button" data-tab="data" aria-selected="false">資料集與匯出</button>
+    </div>
+
+    <!-- 分頁 1：特徵散佈圖 -->
+    <div id="pane-scatter">
+      <div class="ctrl-box">
+        <label class="norm-toggle">
+          <input type="checkbox" id="normCheck" checked>
+          以個人基準校正（去除每個人天生快慢差異）
+        </label>
+        <div class="ctrl-row">
+          <label for="xFeat">X 軸</label>
+          <select id="xFeat"></select>
+          <label for="yFeat">Y 軸</label>
+          <select id="yFeat"></select>
+        </div>
+      </div>
+
+      <div class="plot-wrap">
+        <div id="scatterBox"></div>
+        <div id="plotTip" class="plot-tip"></div>
+      </div>
+      <div id="emoLegend" class="emo-legend" aria-label="點擊可開關顯示各情緒"></div>
+      <div id="insights" class="insights"></div>
+    </div>
+
+    <!-- 分頁 2：情緒比較與資料驅動模型 -->
+    <div id="pane-stats" hidden>
+      <div id="statsBox"></div>
+    </div>
+
+    <!-- 分頁 3：多人資料收集、匯出與合併 -->
+    <div id="pane-data" hidden>
+      <div id="ioToast" class="toast"></div>
+      <div class="io-grid">
+        <button class="btn btn-primary" id="exportCsv">匯出 CSV（Excel／Python）</button>
+        <button class="btn" id="exportJson">匯出 JSON（含毫秒明細）</button>
+        <button class="btn" id="importJsonBtn">匯入合併多人 JSON</button>
+        <button class="btn" id="copyTsv">複製表格（貼試算表）</button>
+      </div>
+      <input type="file" id="importFile" accept=".json" multiple hidden>
+      <p class="note" style="margin:0 0 10px">
+        多人收集流程：每位同學做完後按「匯出 JSON」，老師收集全部檔案後按「匯入合併多人 JSON」（可一次多選），就能即時合併成全班數據！
+      </p>
+
+      <div class="filter-bar">
+        <select id="filterWho"><option value="">全部受測者</option></select>
+        <select id="filterEmo"><option value="">全部情緒</option></select>
+        <button class="btn btn-sm" id="clearReal" title="只清除實測資料，不動示範資料">清實測</button>
+      </div>
+
+      <table id="log">
+        <thead>
+          <tr><th>#</th><th>受測者</th><th>題</th><th>情緒</th><th>速度</th><th>停留</th><th>刪除</th><th></th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <p class="note" style="margin:6px 0 0">點任一列可在中間回看毫秒時間軸與原節奏重播。</p>
+    </div>
   </section>
 </main>
 
 <script>
-// ===== 題組：每一組對應一個擊鍵動態的原理 =====
+// ===== 1. 實驗設計：控制變因的同句異情題組 =====
 const GROUPS = {
-  1:{ name:"原理 1：先量你平常的速度", why:"每個人打字快慢差很多。沒有你自己的基準，就分不出「慢」是心情還是習慣。" },
-  2:{ name:"原理 2：快慢看得出激動，看不出方向", why:"開心和生氣都可能打得快；冷淡和反諷可能打得慢。速度只說「多激動」。" },
-  3:{ name:"原理 3：猶豫和改口會留下停頓與刪除", why:"想說又不敢說、說到一半改口，會出現長停頓、按刪除鍵、重新選字。" },
-  4:{ name:"原理 4：打字版的語調記號", why:"說話靠拖長和停頓，打字就靠「……」「～」「！」和表情符號。這一組可以自己加符號。" },
-  5:{ name:"原理 5：模糊的句子", why:"有些句子連打的人自己都說不清，節奏也不會給答案。" },
-  6:{ name:"原理 6：慢，不一定是心情", why:"分心、不熟悉輸入法、手受傷也會變慢。機器人很容易把這些當成情緒。" },
+  B: { name: "組別 A｜個人基準（Baseline）",
+       why: "擊鍵動態原本用來辨識「你是誰」。先量每個人平靜時的打字指紋，後面才能把「個人習慣」扣掉，專心看「情緒變化」。" },
+  P: { name: "組別 B｜同句異情：稱讚句",
+       why: "三個題目文字一字不差，只改情緒情境（開心／嘲諷／敷衍），控制字數與鍵盤位置，觀察正向、反話與敷衍的節奏差異。" },
+  C: { name: "組別 C｜同句異情：衝突句",
+       why: "同一句質問，比較高張力的「生氣」、緊張猶豫的「焦慮」與開玩笑的「開心」，看速度、按鍵停留時間與刪除率的差別。" },
+  R: { name: "組別 D｜同句異情：婉拒句",
+       why: "比較坦然「平靜」與內心委屈的「猶豫無奈」，觀察起手停頓、句中長停頓與反覆刪除重打。" },
+  N: { name: "組別 E｜干擾變項對照（Confounder）",
+       why: "心情保持平靜，但加入分心心算或單指打字。數據科學必須檢驗：非情緒因素會不會讓模型誤判成某種情緒？" }
 };
+
 const TESTS = [
-  { id:"1-1", g:1, text:"今天的作業我交了。", tone:"平常", instr:"照你平常傳訊息的速度打。" },
-  { id:"1-2", g:1, text:"明天早上八點在校門口集合。", tone:"平常", instr:"照你平常傳訊息的速度打。" },
-  { id:"2-1", g:2, text:"你們的服務真是太好了", tone:"真心", instr:"想像問題一下就被解決了，你超開心。" },
-  { id:"2-2", g:2, text:"你們的服務真是太好了", tone:"嘲諷", instr:"想像你等了三天都沒人回，你在說反話。" },
-  { id:"2-3", g:2, text:"我真的會被你氣死", tone:"生氣", instr:"想像對方第三次放你鴿子，你真的很火。" },
-  { id:"2-4", g:2, text:"我真的會被你氣死", tone:"真心", instr:"想像好朋友在跟你開玩笑，你笑著打這句。" },
-  { id:"3-1", g:3, text:"沒關係，我自己想辦法就好", tone:"真心", instr:"想像你已經找到解法了，客氣地收尾。" },
-  { id:"3-2", g:3, text:"沒關係，我自己想辦法就好", tone:"放棄", instr:"想像你其實很需要幫忙，但不想再麻煩任何人了。" },
-  { id:"4-1", g:4, text:"好棒喔，又一次", tone:"真心", instr:"想像第二次抽到優惠券。可以自己加符號、表情。", free:true },
-  { id:"4-2", g:4, text:"好棒喔，又一次", tone:"嘲諷", instr:"想像訂單第二次被取消。可以自己加符號、表情。", free:true },
-  { id:"5-1", g:5, text:"嗯，還可以啦", tone:"模糊", instr:"想像你其實有點不滿意，但不好意思說。" },
-  { id:"6-1", g:6, text:"今天的作業我交了。", tone:"干擾", instr:"一邊在心裡算 17 × 3，一邊打。心情保持平常。" },
-  { id:"6-2", g:6, text:"今天的作業我交了。", tone:"干擾", instr:"只用一隻手指打。心情保持平常。" },
+  { id:"B-1", g:"B", text:"今天下午三點在教室門口集合。", emo:"平靜基準",
+    scenario:"照你平常傳訊息最自然的速度打字，不需要刻意加快或放慢。" },
+  { id:"B-2", g:"B", text:"這週的簡報資料我已經整理好了。", emo:"平靜基準",
+    scenario:"維持平常放鬆的節奏，自然地打完這句話。" },
+
+  { id:"E-1", g:"P", text:"你們這次的安排真是太周到了", emo:"開心",
+    scenario:"想像班級活動超順利、細節都被照顧到，你很開心地真心稱讚主辦同學。" },
+  { id:"E-2", g:"P", text:"你們這次的安排真是太周到了", emo:"嘲諷",
+    scenario:"想像活動延誤兩小時又沒通知，你在群組裡冷冷地說反話。" },
+  { id:"E-3", g:"P", text:"你們這次的安排真是太周到了", emo:"敷衍",
+    scenario:"想像你根本沒細看活動內容，只想趕快禮貌回一句交差了事。" },
+
+  { id:"E-4", g:"C", text:"你到底有沒有看我傳的訊息", emo:"生氣",
+    scenario:"想像報告截稿前對方第三次已讀不回耽誤進度，你現在非常火大。" },
+  { id:"E-5", g:"C", text:"你到底有沒有看我傳的訊息", emo:"焦慮",
+    scenario:"想像你剛傳了一句很怕被誤會的話，對方一直沒回，你心裡忐忑不安。" },
+  { id:"E-6", g:"C", text:"你到底有沒有看我傳的訊息", emo:"開心",
+    scenario:"想像你剛傳了超爆笑的影片給死黨，邊笑邊催他快點點開看。" },
+
+  { id:"E-7", g:"R", text:"沒關係，這件事我自己處理就好", emo:"平靜基準",
+    scenario:"想像事情其實很小、你已經想好解法了，輕鬆客氣地跟對方收尾。" },
+  { id:"E-8", g:"R", text:"沒關係，這件事我自己處理就好", emo:"猶豫無奈",
+    scenario:"想像你其實非常需要幫忙、心裡有點委屈，但不想再給別人添麻煩。" },
+
+  { id:"C-1", g:"N", text:"今天下午三點在教室門口集合。", emo:"干擾",
+    scenario:"心情保持平靜，但一邊在心裡倒數 50、47、44、41… 一邊把這句打完。" },
+  { id:"C-2", g:"N", text:"今天下午三點在教室門口集合。", emo:"干擾",
+    scenario:"心情保持平靜，但全程只用一隻手指敲鍵盤把這句打完。" }
 ];
-const READS = ["平常","激動","猶豫"];
-const TONES = ["平常","真心","嘲諷","生氣","放棄","模糊","干擾"];
 
-// ===== 機器人的判斷條件：全部寫在這裡，畫面上也照這裡顯示 =====
-const RULES = { pauseSec:0.8, pauseN:2, slow:1.5, dels:4, fast:0.8 };
-$("rulebox").innerHTML = `
-  <b>讀成「猶豫」</b>——下面任何一條成立：
-  <ul><li>停頓 ${RULES.pauseSec} 秒以上，達 ${RULES.pauseN} 次</li>
-      <li>每個字花的時間，是你基準的 ${RULES.slow} 倍以上</li>
-      <li>按刪除鍵 ${RULES.dels} 次以上</li></ul>
-  <b>讀成「激動」</b>——不是猶豫，而且每個字花的時間是你基準的 ${RULES.fast} 倍以下。<br>
-  <b>讀成「平常」</b>——以上都不成立。
-  <p class="note" style="margin:6px 0 0">「基準」＝這位同學做原理 1 兩題的平均。沒有基準，速度那兩條就不比。<br>
-  這些門檻是為了課堂討論訂的簡化規則，不是驗證過的情緒偵測。機器人猜的是「節奏像什麼」，不是真的知道心情。</p>`;
+const EMO_META = {
+  "平靜基準": { color:"#4b5563", short:"平靜" },
+  "開心":     { color:"#d97706", short:"開心" },
+  "生氣":     { color:"#dc2626", short:"生氣" },
+  "焦慮":     { color:"#ea580c", short:"焦慮" },
+  "猶豫無奈": { color:"#334155", short:"猶豫無奈" },
+  "嘲諷":     { color:"#2563eb", short:"嘲諷" },
+  "敷衍":     { color:"#0d9488", short:"敷衍" },
+  "干擾":     { color:"#7e22ce", short:"干擾" }
+};
+const EMO_ORDER = Object.keys(EMO_META);
+const PAUSE_MS = 600; // 長停頓定義門檻（毫秒）
+const STORAGE_KEY = "keystroke-emotion-lab-v2";
 
-let rows = [];
-try { rows = JSON.parse(localStorage.getItem("typing-rows") || "[]"); } catch (e) {}
-const save = () => { try { localStorage.setItem("typing-rows", JSON.stringify(rows)); } catch (e) {} };
-const whoNow = () => $("who").value.trim() || "同學";
+// 數據科學可選特徵定義
+const FEATURES = [
+  { id:"speed",   rawLabel:"每字耗時 (ms/字)",      normLabel:"相對基準耗時倍率 (×)",  unitRaw:"ms", unitNorm:"×",  hasNorm:true,
+    getRaw: r => r.msPerChar, getNorm: (r, b) => b && b.msPerChar > 0 ? r.msPerChar / b.msPerChar : null },
+  { id:"dwell",   rawLabel:"平均按鍵停留 Dwell (ms)", normLabel:"按鍵停留倍率 (×)",     unitRaw:"ms", unitNorm:"×",  hasNorm:true,
+    getRaw: r => r.meanDwell, getNorm: (r, b) => (b && b.meanDwell > 0 && r.meanDwell != null) ? r.meanDwell / b.meanDwell : null },
+  { id:"dd",      rawLabel:"雙鍵間隔 DD (ms)",       normLabel:"雙鍵間隔倍率 (×)",      unitRaw:"ms", unitNorm:"×",  hasNorm:true,
+    getRaw: r => r.meanDD,    getNorm: (r, b) => (b && b.meanDD > 0 && r.meanDD != null) ? r.meanDD / b.meanDD : null },
+  { id:"cv",      rawLabel:"節奏變異度 CV (%)",      normLabel:"節奏變異度 CV (%)",     unitRaw:"%",  unitNorm:"%",  hasNorm:false,
+    getRaw: r => r.rhythmCV,  getNorm: r => r.rhythmCV },
+  { id:"del",     rawLabel:"刪除按鍵比例 (%)",       normLabel:"刪除按鍵比例 (%)",      unitRaw:"%",  unitNorm:"%",  hasNorm:false,
+    getRaw: r => r.delRatio,  getNorm: r => r.delRatio },
+  { id:"pause",   rawLabel:"長停頓率 (次/10字)",     normLabel:"長停頓率 (次/10字)",    unitRaw:"次", unitNorm:"次", hasNorm:false,
+    getRaw: r => r.pausePer10, getNorm: r => r.pausePer10 },
+  { id:"pre",     rawLabel:"起手潛伏期 (秒)",        normLabel:"起手潛伏期 (秒)",       unitRaw:"s",  unitNorm:"s",  hasNorm:false,
+    getRaw: r => r.preLatency / 1000, getNorm: r => r.preLatency / 1000 }
+];
 
-// ===== 基準與判斷 =====
-function baseline(who){
-  const b = rows.filter(r => r.who === who && r.g === 1);
-  return b.length ? { v: b.reduce((s, r) => s + r.perChar, 0) / b.length, n: b.length } : null;
-}
-function evalRow(r){
-  if (r.g === 1) return { read:"平常", isBase:true, checks:[] };
-  const base = baseline(r.who), ratio = base ? r.perChar / base.v : null;
-  const speed = ratio === null ? "沒有基準，無法比較"
-    : `${ratio.toFixed(1)} 倍（${r.perChar.toFixed(2)} 秒 ÷ 基準 ${base.v.toFixed(2)} 秒）`;
-  const checks = [
-    { k:"長停頓多", rule:`停 ${RULES.pauseSec} 秒以上，達 ${RULES.pauseN} 次`, got:`${r.pauses.length} 次`, hit: r.pauses.length >= RULES.pauseN, to:"猶豫" },
-    { k:"比平常慢", rule:`基準的 ${RULES.slow} 倍以上`, got:speed, hit: ratio !== null && ratio >= RULES.slow, na: ratio === null, to:"猶豫" },
-    { k:"刪除多", rule:`刪除 ${RULES.dels} 次以上`, got:`${r.dels} 次`, hit: r.dels >= RULES.dels, to:"猶豫" },
-    { k:"比平常快", rule:`基準的 ${RULES.fast} 倍以下`, got:speed, hit: ratio !== null && ratio <= RULES.fast, na: ratio === null, to:"激動" },
-  ];
-  const hes = checks.filter(c => c.to === "猶豫" && c.hit);
-  const read = hes.length ? "猶豫" : checks[3].hit ? "激動" : "平常";
-  const because = hes.length ? "符合" + hes.map(c => "「" + c.k + "」").join("、") + "，所以讀成「猶豫」。"
-    : checks[3].hit ? "猶豫的三條都不符合，但符合「比平常快」，所以讀成「激動」。"
-    : "四條都不符合，所以讀成「平常」。" + (base ? "" : "（沒有基準，速度沒辦法比。）");
-  return { read, checks, because, base };
-}
-
-// ===== 左：題目清單 =====
+// ===== 2. 狀態與儲存 =====
+let realRows = [];
+let demoRows = [];
+let demoLoaded = false;
+let scope = "all";        // all | real | demo
+let rightTab = "scatter"; // scatter | stats | data
+let hiddenEmos = new Set();
 let curId = null;
-const curGroup = () => curId ? TESTS.find(t => t.id === curId).g : (baseline(whoNow()) ? 0 : 1);
-function renderTests(){
-  const done = new Set(rows.filter(r => r.who === whoNow()).map(r => r.id));
+let guidedQueue = null;   // 若開啟隨機實驗引導，存尚未施測的題目 ID 陣列
+let activeTrial = null;   // 正在打字的暫存物件
+let lastSavedUid = null;  // 剛存檔的那一筆（供自評即時更新）
+let replayTimers = [];
+
+try {
+  const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+  if (Array.isArray(saved)) realRows = saved;
+} catch (e) {}
+
+const saveReal = () => {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(realRows)); } catch (e) {}
+};
+const whoNow = () => $("who").value.trim() || "同學甲";
+const allRows = () => demoLoaded ? [...realRows, ...demoRows] : [...realRows];
+const scopedRows = () => {
+  if (scope === "real") return realRows;
+  if (scope === "demo") return demoRows;
+  return allRows();
+};
+
+// ===== 3. 數學與統計工具 =====
+const mean = arr => arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null;
+const sd = arr => {
+  if (arr.length < 2) return 0;
+  const m = mean(arr);
+  return Math.sqrt(arr.reduce((s, x) => s + (x - m) ** 2, 0) / (arr.length - 1));
+};
+const median = arr => {
+  if (!arr.length) return null;
+  const s = [...arr].sort((a, b) => a - b), mid = Math.floor(s.length / 2);
+  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+};
+const fmt = (v, d = 1) => (v == null || Number.isNaN(v)) ? "—" : Number(v).toFixed(d);
+const uidGen = () => "t_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
+
+// 計算某筆紀錄對應的「個人基準」（同受測者、同 isDemo 的 B 組基準題平均）
+function getBaseline(who, isDemo = false, pool = allRows()) {
+  const b = pool.filter(r => r.who === who && Boolean(r.isDemo) === Boolean(isDemo) && r.g === "B");
+  if (!b.length) return null;
+  const dwells = b.map(r => r.meanDwell).filter(v => v != null && v > 0);
+  const dds = b.map(r => r.meanDD).filter(v => v != null && v > 0);
+  return {
+    n: b.length,
+    msPerChar: mean(b.map(r => r.msPerChar)),
+    meanDwell: dwells.length ? mean(dwells) : null,
+    meanDD: dds.length ? mean(dds) : null
+  };
+}
+
+function getFeatVal(r, featId, useNorm, pool = allRows()) {
+  const f = FEATURES.find(x => x.id === featId);
+  if (!f) return null;
+  if (!useNorm || !f.hasNorm) return f.getRaw(r);
+  const base = getBaseline(r.who, r.isDemo, pool);
+  return f.getNorm(r, base);
+}
+
+// 計算簡易單因子變異解釋力 Eta-squared (組間變異 / 總變異)，排除基準與干擾
+function computeEtaSquared(records, featId, useNorm) {
+  const byEmo = new Map();
+  const all = [];
+  for (const r of records) {
+    if (r.emo === "干擾") continue;
+    const v = getFeatVal(r, featId, useNorm, records);
+    if (v == null || !Number.isFinite(v)) continue;
+    all.push(v);
+    if (!byEmo.has(r.emo)) byEmo.set(r.emo, []);
+    byEmo.get(r.emo).push(v);
+  }
+  if (byEmo.size < 2 || all.length < 4) return null;
+  const grand = mean(all);
+  const ssTotal = all.reduce((s, x) => s + (x - grand) ** 2, 0);
+  if (ssTotal <= 1e-9) return 0;
+  let ssBetween = 0;
+  for (const vals of byEmo.values()) {
+    const m = mean(vals);
+    ssBetween += vals.length * (m - grand) ** 2;
+  }
+  return Math.max(0, Math.min(1, ssBetween / ssTotal));
+}
+
+// 計算與目標句的吻合度（0~1）
+function calcMatchRatio(target, typed) {
+  const a = [...target.replace(/\s+/g, "")], b = [...typed.replace(/\s+/g, "")];
+  if (!a.length) return 1;
+  let hit = 0;
+  const pool = [...b];
+  for (const ch of a) {
+    const idx = pool.indexOf(ch);
+    if (idx !== -1) { hit++; pool.splice(idx, 1); }
+  }
+  const lenPenalty = Math.max(a.length, b.length) || 1;
+  return hit / lenPenalty;
+}
+
+// 從按鍵事件陣列計算所有擊鍵動態特徵
+function extractMetrics(keys, snaps, targetText, typedText, commits, compSpans) {
+  const chars = [...typedText.replace(/\s+/g, "")].length || 1;
+  const first = keys[0].down;
+  const lastKey = Math.max(...keys.map(k => k.up || k.down));
+  const lastSnap = snaps.length ? snaps[snaps.length - 1].t : 0;
+  const end = Math.max(lastKey, lastSnap, first + 50);
+  const totalMs = Math.max(50, end - first);
+
+  const dwells = keys.filter(k => k.up != null && k.up >= k.down).map(k => Math.min(2000, Math.max(10, k.up - k.down)));
+  const dds = [];
+  const uds = [];
+  const pauses = [];
+  for (let i = 1; i < keys.length; i++) {
+    const dd = keys[i].down - keys[i - 1].down;
+    if (dd >= 0 && dd < 15000) dds.push(dd);
+    if (keys[i - 1].up != null) {
+      const ud = keys[i].down - keys[i - 1].up;
+      if (ud > -1000 && ud < 15000) uds.push(ud);
+    }
+    if (dd >= PAUSE_MS) {
+      let before = "";
+      for (const s of snaps) if (s.t <= keys[i - 1].down + 30) before = s.v;
+      pauses.push({ from: keys[i - 1].down, len: dd, before });
+    }
+  }
+  const meanDwell = mean(dwells);
+  const sdDwell = sd(dwells);
+  const meanDD = mean(dds);
+  const sdDD = sd(dds);
+  const rhythmCV = (meanDD && meanDD > 0) ? (sdDD / meanDD) * 100 : 0;
+  const meanUD = mean(uds);
+  const delCount = keys.filter(k => k.del).length;
+  const delRatio = (delCount / keys.length) * 100;
+  const msPerChar = totalMs / chars;
+  const pausePer10 = (pauses.length / chars) * 10;
+  const maxPauseMs = pauses.length ? Math.max(...pauses.map(p => p.len)) : 0;
+
+  return {
+    charCount: chars,
+    keyCount: keys.length,
+    preLatency: first,
+    totalMs,
+    end,
+    msPerChar,
+    meanDwell,
+    sdDwell,
+    meanDD,
+    sdDD,
+    rhythmCV,
+    meanUD,
+    pauseCount: pauses.length,
+    pausePer10,
+    maxPauseMs,
+    pauses,
+    delCount,
+    delRatio,
+    commits,
+    compSpans: compSpans || [],
+    matchRatio: calcMatchRatio(targetText, typedText)
+  };
+}
+
+// ===== 4. 示範多人資料集產生器（可重現種子、含毫秒事件與重播快照） =====
+function mulberry32(seed) {
+  return function() {
+    let t = seed += 0x6D2B79F5;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function buildDemoDataset() {
+  const rand = mulberry32(20261123);
+  const gauss = (m, s) => {
+    const u = Math.max(1e-6, rand()), v = rand();
+    return m + s * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  };
+
+  // 6 位打字習慣迥異的示範受測者（展現個人生物特徵差異）
+  const personas = [
+    { who:"示範・同學甲", ime:"注音",      style:"雙手盲打", baseDD:125, baseDwell:78,  keysPerChar:3.1, sarcStyle:"slow" },
+    { who:"示範・同學乙", ime:"注音",      style:"看鍵盤打", baseDD:228, baseDwell:108, keysPerChar:3.2, sarcStyle:"fast" },
+    { who:"示範・同學丙", ime:"拼音・英文", style:"雙手盲打", baseDD:106, baseDwell:70,  keysPerChar:3.4, sarcStyle:"slow" },
+    { who:"示範・同學丁", ime:"倉頡・速成", style:"雙手盲打", baseDD:162, baseDwell:91,  keysPerChar:2.7, sarcStyle:"fast" },
+    { who:"示範・同學戊", ime:"注音",      style:"看鍵盤打", baseDD:198, baseDwell:97,  keysPerChar:3.1, sarcStyle:"slow" },
+    { who:"示範・同學己", ime:"注音",      style:"雙手盲打", baseDD:146, baseDwell:84,  keysPerChar:3.0, sarcStyle:"mid"  }
+  ];
+
+  // 每位同學涵蓋基準 + 各代表情緒 + 干擾題（共 6 × 9 = 54 筆）
+  const trialIds = ["B-1", "B-2", "E-1", "E-2", "E-3", "E-4", "E-5", "E-8", "C-1"];
+
+  // 各情緒相對於個人基準的統計模式（帶真實雜訊與部分重疊）
+  const emoProfile = (emo, p) => {
+    switch (emo) {
+      case "平靜基準": return { ddM:1.00, ddS:0.26, dwM:1.00, dwS:0.15, delP:0.03, pauseP:0.02, pre:520 };
+      case "開心":     return { ddM:0.83, ddS:0.28, dwM:0.90, dwS:0.16, delP:0.04, pauseP:0.01, pre:360 };
+      case "生氣":     return { ddM:0.84, ddS:0.46, dwM:1.23, dwS:0.24, delP:0.11, pauseP:0.04, pre:310 };
+      case "焦慮":     return { ddM:1.11, ddS:0.56, dwM:0.86, dwS:0.22, delP:0.15, pauseP:0.09, pre:720 };
+      case "猶豫無奈": return { ddM:1.36, ddS:0.50, dwM:1.10, dwS:0.19, delP:0.10, pauseP:0.14, pre:1080 };
+      case "嘲諷":
+        if (p.sarcStyle === "fast") return { ddM:0.93, ddS:0.34, dwM:0.96, dwS:0.18, delP:0.04, pauseP:0.04, pre:580 };
+        if (p.sarcStyle === "slow") return { ddM:1.24, ddS:0.48, dwM:1.08, dwS:0.20, delP:0.07, pauseP:0.11, pre:860 };
+        return { ddM:1.06, ddS:0.42, dwM:1.02, dwS:0.18, delP:0.06, pauseP:0.07, pre:690 };
+      case "敷衍":     return { ddM:0.91, ddS:0.20, dwM:0.81, dwS:0.13, delP:0.01, pauseP:0.01, pre:390 };
+      case "干擾":     return { ddM:1.48, ddS:0.52, dwM:1.17, dwS:0.21, delP:0.09, pauseP:0.15, pre:1150 };
+      default:         return { ddM:1.00, ddS:0.30, dwM:1.00, dwS:0.16, delP:0.04, pauseP:0.03, pre:500 };
+    }
+  };
+
+  const out = [];
+  let seq = 1;
+  for (const p of personas) {
+    for (const id of trialIds) {
+      const t = TESTS.find(x => x.id === id);
+      const prof = emoProfile(t.emo, p);
+      // 加入單次受測波動（真實人類每次施測的專注與張力不會完全一致）
+      const trialDw = Math.max(0.76, gauss(1, 0.095));
+      const trialDd = Math.max(0.76, gauss(1, 0.095));
+      const chars = [...t.text];
+      let curT = Math.max(180, gauss(prof.pre, prof.pre * 0.28));
+      const keys = [];
+      const snaps = [];
+      const compSpans = [];
+      let built = "";
+      let commits = 0;
+
+      for (let ci = 0; ci < chars.length; ci++) {
+        const ch = chars[ci];
+        const isPunct = /[，。？！、]/.test(ch);
+        const strokes = isPunct ? 1 : Math.max(2, Math.round(gauss(p.keysPerChar, 0.5)));
+        const compStart = curT;
+
+        // 模擬偶發長停頓（在句中關鍵處更易出現）
+        if (ci > 1 && rand() < prof.pauseP) {
+          curT += Math.max(PAUSE_MS + 40, gauss(920, 260));
+        }
+
+        // 模擬組字按鍵
+        for (let s = 0; s < strokes; s++) {
+          const dwell = Math.max(25, gauss(p.baseDwell * prof.dwM * trialDw, p.baseDwell * prof.dwS));
+          keys.push({ down: Math.round(curT), up: Math.round(curT + dwell), code: "KeySim", del: false });
+          const step = Math.max(38, gauss(p.baseDD * prof.ddM * trialDd, p.baseDD * prof.ddM * prof.ddS));
+          curT += step;
+        }
+        if (!isPunct) {
+          commits++;
+          compSpans.push({ start: Math.round(compStart), end: Math.round(curT) });
+        }
+
+        // 模擬打錯再刪除重打
+        if (!isPunct && rand() < prof.delP) {
+          snaps.push({ t: Math.round(curT), v: built + "錯" });
+          const delN = rand() < 0.45 ? 2 : 1;
+          for (let d = 0; d < delN; d++) {
+            const dwell = Math.max(30, gauss(p.baseDwell * 0.95 * trialDw, 18));
+            keys.push({ down: Math.round(curT), up: Math.round(curT + dwell), code: "Backspace", del: true });
+            curT += Math.max(70, gauss(p.baseDD * 1.15 * trialDd, 45));
+          }
+          snaps.push({ t: Math.round(curT), v: built });
+          // 重打一次
+          const reDwell = Math.max(25, gauss(p.baseDwell * prof.dwM * trialDw, 15));
+          keys.push({ down: Math.round(curT), up: Math.round(curT + reDwell), code: "KeySim", del: false });
+          curT += Math.max(60, gauss(p.baseDD * prof.ddM * trialDd, 35));
+        }
+
+        built += ch;
+        snaps.push({ t: Math.round(curT), v: built });
+      }
+
+      const m = extractMetrics(keys, snaps, t.text, built, commits, compSpans);
+      out.push({
+        uid: "demo_" + seq++,
+        isDemo: true,
+        timestamp: "2026-11-23T14:00:00",
+        who: p.who,
+        ime: p.ime,
+        style: p.style,
+        id: t.id,
+        g: t.g,
+        emo: t.emo,
+        target: t.text,
+        typed: built,
+        immersion: t.g === "B" || t.g === "N" ? 2 : (rand() < 0.65 ? 3 : 2),
+        distracted: t.g === "N",
+        ...m,
+        keys,
+        snaps
+      });
+    }
+  }
+  return out;
+}
+
+// ===== 5. 左欄渲染：基準狀態、進度、題組 =====
+function renderLeft() {
+  const who = whoNow();
+  const base = getBaseline(who, false, realRows);
+  const el = $("base");
+  el.className = "base " + (base ? "has" : "none");
+  el.innerHTML = base
+    ? `${icon("check")} <b>${esc(who)}</b> 個人基準已建立（${base.n} 筆）：每字 <b>${Math.round(base.msPerChar)} ms</b>、平均停留 <b>${base.meanDwell ? Math.round(base.meanDwell) + " ms" : "—"}</b>`
+    : `${icon("alert")} <b>${esc(who)}</b> 尚未建立基準。請先完成 <b>B-1、B-2</b>，系統才能扣除個人快慢差異。`;
+
+  const doneSet = new Set(realRows.filter(r => r.who === who).map(r => r.id));
+  const pct = Math.round((doneSet.size / TESTS.length) * 100);
+  $("progLabel").textContent = `${who} 已完成：${doneSet.size} / ${TESTS.length} 題`;
+  $("progPct").textContent = pct + "%";
+  $("progFill").style.width = pct + "%";
+  $("startGuided").textContent = doneSet.size === 0
+    ? "開始一輪隨機實驗（12 題）"
+    : doneSet.size < TESTS.length
+      ? `繼續未完成實驗（剩 ${TESTS.length - doneSet.size} 題）`
+      : "已完成全部題目（點此再測一輪）";
+
+  const activeG = curId ? (TESTS.find(t => t.id === curId)?.g || "B") : (base ? "P" : "B");
   $("tests").innerHTML = Object.entries(GROUPS).map(([g, G]) => `
-    <div class="grp"><div class="gname">${G.name}</div>${g == curGroup() ? `<div class="why">${G.why}</div>` : ""}
-      ${TESTS.filter(t => t.g == g).map(t => `
+    <div class="grp">
+      <div class="gname">${G.name}</div>
+      ${g === activeG ? `<div class="why">${G.why}</div>` : ""}
+      ${TESTS.filter(t => t.g === g).map(t => `
         <button class="test" data-id="${t.id}" aria-pressed="${curId === t.id}">
-          <span class="no">${t.id}</span><span class="tx">${t.text}</span>
-          ${done.has(t.id) ? `<span class="done" title="${esc(whoNow())}做過了">${icon("check")}</span>` : ""}
-          <span class="tag ${t.tone}">${t.tone}</span></button>`).join("")}
+          <span class="no">${t.id}</span>
+          <span class="tx" title="${esc(t.text)}">${esc(t.text)}</span>
+          ${doneSet.has(t.id) ? `<span class="done" title="${esc(who)} 已測過">${icon("check")}</span>` : ""}
+          <span class="tag ${t.emo}">${EMO_META[t.emo].short}</span>
+        </button>`).join("")}
     </div>`).join("");
 }
-$("tests").onclick = e => { const b = e.target.closest(".test"); if (b) start(TESTS.find(t => t.id === b.dataset.id)); };
 
-function renderBase(){
-  const b = baseline(whoNow()), el = $("base");
-  el.className = "base " + (b ? "has" : "none");
-  el.innerHTML = b ? `${icon("check")} ${esc(whoNow())}的基準：每個字 <b>${b.v.toFixed(2)} 秒</b>（來自原理 1 的 ${b.n} 筆）`
-    : `${icon("alert")} ${esc(whoNow())}還沒有基準。先做 1-1、1-2，機器人才能比快慢。`;
+function updateSteps() {
+  const who = whoNow();
+  const me = realRows.filter(r => r.who === who);
+  const hasBase = me.some(r => r.g === "B");
+  const hasEmo = me.some(r => r.g !== "B");
+  const cur = !hasBase ? 1 : !hasEmo ? 2 : 3;
+  [...$("steps").children].forEach((li, i) => {
+    li.className = i + 1 === cur ? "now" : i + 1 < cur ? "done" : "";
+  });
 }
 
-// ===== 中：作答與記錄每一個按鍵 =====
-let S = null;   // 這一次作答的狀態
-function start(t){
-  curId = t.id; renderTests();
+// ===== 6. 中欄互動：歡迎畫面、打字施測、即時比對、雙軌波形與重播 =====
+function renderWelcome() {
+  curId = null;
+  activeTrial = null;
   $("result").innerHTML = "";
   $("stage").innerHTML = `
-    <div class="prompt">${t.text}</div>
-    <div class="instr"><span class="tag ${t.tone}">${t.tone}</span> ${t.instr}
-      ${t.free ? "" : '<span class="note">（照著打，不要加別的符號）</span>'}</div>
-    <div class="typebox"><input id="inp" type="text" autocomplete="off" aria-label="在這裡打字" placeholder="看到題目就開始打…">
-      <button class="btn btn-primary" id="done">打完了</button></div>
-    <p class="note">從題目出現就開始計時。打完按 Enter 或「打完了」。</p>`;
-  S = { t, t0: performance.now(), keys: [], snaps: [], commits: 0 };
-  const inp = $("inp"), now = () => (performance.now() - S.t0) / 1000;
-  inp.focus();
-  inp.addEventListener("keydown", e => {
-    if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); return finish(); }
-    if (["Shift","Control","Alt","Meta","CapsLock","Tab"].includes(e.key)) return;
-    S.keys.push({ t: now(), k: e.key === "Backspace" ? "del" : "key" });
-  });
-  inp.addEventListener("input", () => S.snaps.push({ t: now(), v: inp.value }));
-  inp.addEventListener("compositionend", () => S.commits++);
-  $("done").onclick = finish;
+    <div class="welcome">
+      <div class="hint">
+        <i data-ic="alert"></i>
+        <span><b>研究目標：</b>擊鍵動態（Keystroke Dynamics）記錄你在鍵盤上的毫秒級節奏。我們先收集多位同學在「同一句話 × 不同情緒」下的打字資料，再用數據科學檢視情緒是否會在打字節奏裡留下可量化的線索。</span>
+      </div>
+      <div class="concept-grid">
+        <div class="concept">
+          <b>1. 按鍵停留 Dwell</b>
+          <span>按下到放開經過幾毫秒。反映敲擊力道、肌肉緊繃與急促程度。</span>
+        </div>
+        <div class="concept">
+          <b>2. 雙鍵間隔 DD / Flight</b>
+          <span>連續兩個按鍵間隔幾毫秒，搭配變異度（CV）看節奏穩不穩。</span>
+        </div>
+        <div class="concept">
+          <b>3. 個人基準校正</b>
+          <span>每個人打字快慢差很多，先量平靜基準，才能看出真正的「情緒偏移」。</span>
+        </div>
+      </div>
+      <div class="cta-row">
+        <button class="btn btn-primary" id="wStart">從基準題 B-1 開始實驗</button>
+        <button class="btn" id="wDemo">${demoLoaded ? "切到右側探索示範資料" : "先載入示範資料（6 人 54 筆）"}</button>
+      </div>
+    </div>`;
+  document.querySelectorAll("#stage [data-ic]").forEach(el => el.outerHTML = icon(el.dataset.ic));
+  $("wStart").onclick = () => startGuidedSession();
+  $("wDemo").onclick = () => {
+    if (!demoLoaded) toggleDemo(true);
+    setRightTab("scatter");
+  };
 }
 
-function finish(){
-  if (!S || !S.keys.length) return;
-  const inp = $("inp"), val = inp.value.trim(), k = S.keys;
-  const chars = [...val.replace(/\s/g, "")].length || 1;
-  const first = k[0].t, last = Math.max(k[k.length-1].t, S.snaps.length ? S.snaps[S.snaps.length-1].t : 0);
-  const pauses = [];
-  for (let i = 1; i < k.length; i++) {
-    const gap = k[i].t - k[i-1].t;
-    if (gap >= RULES.pauseSec) pauses.push({ from: k[i-1].t, len: gap, before: textAt(k[i-1].t) });
+function startGuidedSession() {
+  const who = whoNow();
+  const done = new Set(realRows.filter(r => r.who === who).map(r => r.id));
+  const baseRem = TESTS.filter(t => t.g === "B" && !done.has(t.id)).map(t => t.id);
+  const otherRem = TESTS.filter(t => t.g !== "B" && !done.has(t.id)).map(t => t.id);
+  // 若全都做過，重新隨機排一整輪（基準先、其餘隨機）
+  const bList = (baseRem.length || otherRem.length) ? baseRem : TESTS.filter(t => t.g === "B").map(t => t.id);
+  const oList = (baseRem.length || otherRem.length) ? otherRem : TESTS.filter(t => t.g !== "B").map(t => t.id);
+  // Fisher-Yates 隨機打亂情緒題順序，減少順序效應
+  for (let i = oList.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [oList[i], oList[j]] = [oList[j], oList[i]];
   }
-  const marks = val.match(/…+|\.{2,}|。{2,}|～+|~+|！+|!+|？+|\?+|\p{Extended_Pictographic}/gu) || [];
-  const r = { n: rows.length + 1, who: whoNow(), id: S.t.id, g: S.t.g, tone: S.t.tone,
-    text: val, first, total: last - first, perChar: (last - first) / chars, pauses,
-    dels: k.filter(x => x.k === "del").length, commits: S.commits, marks, keys: k, snaps: S.snaps, end: last };
-  rows.push(r); save();
-  S = null; inp.disabled = true; $("done").disabled = true;
-  renderAll(); showResult(r);
+  guidedQueue = [...bList, ...oList];
+  const nextId = guidedQueue.shift();
+  if (nextId) startTrial(TESTS.find(t => t.id === nextId), true);
 }
-const textAt = t => { let v = ""; for (const s of S.snaps) if (s.t <= t) v = s.v; return v; };
 
-function showResult(r){
-  const e = evalRow(r), blind = $("blind").checked && !r.shown;
-  const span = Math.max(r.end, 0.5) + 0.3, W = 640, X = t => 10 + t / span * (W - 20);
-  const ticks = r.keys.map(k => k.k === "del"
-    ? `<line x1="${X(k.t)}" x2="${X(k.t)}" y1="14" y2="56" stroke="#b4530f" stroke-width="3"/><text x="${X(k.t)}" y="11" font-size="11" text-anchor="middle" fill="#b4530f">刪</text>`
-    : `<line x1="${X(k.t)}" x2="${X(k.t)}" y1="30" y2="56" stroke="#3a3f47" stroke-width="1.5"/>`).join("");
-  const pz = r.pauses.map(p => `<rect x="${X(p.from)}" y="24" width="${X(p.from + p.len) - X(p.from)}" height="36" fill="#b3261e" opacity=".16"/>
-      <text x="${(X(p.from) + X(p.from + p.len)) / 2}" y="78" font-size="13" text-anchor="middle" fill="#b3261e">停 ${p.len.toFixed(1)} 秒</text>`).join("");
-  const hes = r.first > 0.15 ? `<rect x="10" y="32" width="${X(r.first) - 10}" height="22" fill="#9aa1ab" opacity=".3"/>
-      <text x="${(10 + X(r.first)) / 2}" y="48" font-size="13" text-anchor="middle" fill="#3a3f47">起手 ${r.first.toFixed(1)} 秒</text>` : "";
-  const chk = e.isBase ? `<p class="note" style="margin:6px 0 0">這一題用來量基準，機器人不猜，直接記成「平常」。</p>` : `
-    <p style="margin:6px 0 0">${e.because}</p>
-    <details class="fold"><summary>看四個條件怎麼比的</summary><div class="body">
-    <table class="chk"><thead><tr><th>條件</th><th>門檻</th><th>你的數字</th><th>符合嗎</th></tr></thead><tbody>
-      ${e.checks.map(c => `<tr class="${c.hit ? "hit" : ""}"><td>${c.k}<span class="note">（→${c.to}）</span></td><td>${c.rule}</td><td>${c.got}</td>
-        <td>${c.na ? '<span class="no">無法比較</span>' : c.hit ? `<span class="yes">${icon("check")}符合</span>` : '<span class="no">不符合</span>'}</td></tr>`).join("")}
-    </tbody></table></div></details>
-    ${r.marks.length ? `<p class="note" style="margin:4px 0 0">你用了符號「${esc(r.marks.join(" "))}」——人一看就懂，但機器人的節奏規則沒有用到它。</p>` : ""}`;
-  $("result").innerHTML = `
-    <div class="tiles metrics">
-      <div class="tile"><b>${r.first.toFixed(1)}</b><span>起手猶豫（秒）</span></div>
-      <div class="tile"><b>${r.perChar.toFixed(2)}</b><span>每個字花幾秒</span></div>
-      <div class="tile"><b>${r.pauses.length}</b><span>長停頓（${RULES.pauseSec} 秒以上）</span></div>
-      <div class="tile"><b>${r.dels}</b><span>按刪除鍵（次）</span></div>
+function renderPromptHighlight(target, typed) {
+  const a = [...target], b = [...typed];
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  const ok = esc(a.slice(0, i).join(""));
+  const cur = i < a.length ? esc(a[i]) : "";
+  const rem = esc(a.slice(i + 1).join(""));
+  return `${ok ? `<span class="ch-ok">${ok}</span>` : ""}${cur ? `<span class="ch-cur">${cur}</span>` : ""}<span class="ch-rem">${rem}</span>`;
+}
+
+function startTrial(t, fromGuided = false) {
+  if (!fromGuided) guidedQueue = null;
+  curId = t.id;
+  lastSavedUid = null;
+  renderLeft();
+  $("result").innerHTML = "";
+
+  const queueNote = guidedQueue !== null
+    ? `<span class="tag demo-pill">隨機實驗模式・後面還有 ${guidedQueue.length} 題</span>`
+    : `<span class="note">單題練習／重測模式</span>`;
+
+  $("stage").innerHTML = `
+    <div class="trial-head">
+      <span class="tag ${t.emo}">${t.emo}</span>
+      <b>${t.id}</b>
+      ${queueNote}
     </div>
-    <div class="note">#${r.n} ${esc(r.who)} 打了「${esc(r.text)}」，共 ${r.total.toFixed(1)} 秒，選字送出 ${r.commits} 次。
-      ${r.pauses.length ? "停在：" + r.pauses.map(p => "「" + esc(p.before || "（開頭）") + "」之後").join("、") + "。" : ""}</div>
-    <svg viewBox="0 0 ${W} 84" width="100%" role="img" aria-label="按鍵時間軸" style="margin:6px 0 2px">
-      <line x1="10" x2="${W - 10}" y1="56" y2="56" stroke="#9aa1ab"/>${hes}${pz}${ticks}
-      <text x="${W - 10}" y="78" font-size="12" text-anchor="end" fill="#5b616b">${span.toFixed(1)} 秒</text></svg>
-    <div class="legend"><span><i style="width:2px;height:14px;background:#3a3f47"></i>按鍵</span>
-      <span><i style="width:4px;height:14px;background:#b4530f"></i>刪除</span>
-      <span><i style="width:18px;height:14px;background:#b3261e;opacity:.3"></i>長停頓</span>
-      <span><i style="width:18px;height:14px;background:#9aa1ab;opacity:.5"></i>起手前</span></div>
-    <div class="verdict">
-      <div class="h">${icon("bot")} 機器人讀到：<b>${e.read}</b>
-        ${blind ? '<span class="note">真實語氣先藏起來</span>' : `<span class="note">真實語氣</span><span class="tag ${r.tone}">${r.tone}</span>`}</div>
-      ${chk}
+    <div class="scenario-card">
+      <div class="sc-text">${esc(t.scenario)}</div>
+      <div class="sc-sub">請先默讀情境 2 秒進入狀態，照著下方句子完整打完（不可貼上）。</div>
     </div>
-    <button class="btn btn-primary" id="replayBtn">${icon("play")}照原本的節奏重播</button>
-    <div class="replay" id="replay" aria-hidden="true"></div>`;
-  $("replayBtn").onclick = () => replay(r);
-}
+    <div class="prompt-box" id="promptBox">${renderPromptHighlight(t.text, "")}</div>
+    <div class="typebox">
+      <input id="inp" type="text" autocomplete="off" spellcheck="false" aria-label="請依情境打字" placeholder="開始打字即自動記錄毫秒節奏…">
+      <button class="btn btn-primary" id="doneBtn">完成送出</button>
+    </div>
+    <div class="paste-warn" id="pasteWarn">為確保擊鍵動態資料有效，本實驗禁止貼上文字，請親自輸入！</div>
+    <div class="live-bar">
+      <span><i class="dot" id="recDot"></i><span id="recState">等待第一次按鍵…</span></span>
+      <span>已記錄按鍵：<b id="liveKeys">0</b></span>
+      <span id="liveIme" style="display:none;color:var(--pur);font-weight:600">● IME 組字中</span>
+      <button class="btn btn-sm" id="restartTrial" style="margin-left:auto">重新打這題</button>
+    </div>`;
 
-let replayTimers = [];
-function replay(r){
-  replayTimers.forEach(clearTimeout); replayTimers = [];
-  const box = $("replay"); box.textContent = "";
-  r.snaps.forEach(s => replayTimers.push(setTimeout(() => box.textContent = s.v, s.t * 1000)));
-}
+  const t0 = performance.now();
+  activeTrial = {
+    t,
+    t0,
+    keys: [],
+    activeDown: new Map(), // code -> key index
+    snaps: [],
+    commits: 0,
+    compSpans: [],
+    compStart: null,
+    lastCompEnd: 0,
+    isComposing: false
+  };
 
-// ===== 右：紀錄、對照表、看得出什麼 =====
-function renderLog(){
-  const blind = $("blind").checked, seen = r => !blind || r.shown;
-  const E = new Map(rows.map(r => [r.n, evalRow(r)]));
-  $("log").tBodies[0].innerHTML = rows.slice().reverse().map(r => `
-    <tr data-n="${r.n}"><td class="num">${r.n}</td><td>${esc(r.who)}</td><td>${r.id}</td><td><b>${E.get(r.n).read}</b>${r.g === 1 ? '<span class="note">（基準）</span>' : ""}</td>
-      <td>${seen(r) ? `<span class="tag ${r.tone}">${r.tone}</span>` : '<button class="btn btn-sm" data-reveal>揭曉</button>'}</td></tr>`).join("")
-    || '<tr><td colspan="5" class="note">還沒有紀錄。</td></tr>';
+  const inp = $("inp");
+  const now = () => performance.now() - activeTrial.t0;
+  const IGNORED = new Set(["Shift","Control","Alt","Meta","CapsLock","Tab","Escape","ArrowLeft","ArrowRight","ArrowUp","ArrowDown"]);
 
-  const vis = rows.filter(seen), used = TONES.filter(t => vis.some(r => r.tone === t));
-  const count = (t, x) => vis.filter(r => r.tone === t && E.get(r.n).read === x).length;
-  $("grid").innerHTML = used.length ? `<table class="grid"><thead><tr><th>真實語氣</th>${READS.map(x => `<th>讀成${x}</th>`).join("")}</tr></thead><tbody>
-    ${used.map(t => `<tr><td><span class="tag ${t}">${t}</span></td>${READS.map(x => {
-      const c = count(t, x); return `<td class="${c ? "hot" : ""}">${c ? c + " 筆" : "—"}</td>`; }).join("")}</tr>`).join("")}</tbody></table>`
-    : '<p class="note">打完幾題後，這裡會整理出機器人猜對、猜錯了哪些。</p>';
-  $("logVal").textContent = rows.length + " 筆";
+  inp.focus();
 
-  // 從對照表自動整理出「看得出什麼、看不出什麼」
-  const major = {};
-  used.filter(t => t !== "平常").forEach(t => {
-    const best = READS.map(x => [x, count(t, x)]).sort((a, b) => b[1] - a[1])[0];
-    (major[best[0]] = major[best[0]] || []).push(t);
+  inp.addEventListener("paste", e => {
+    e.preventDefault();
+    $("pasteWarn").style.display = "block";
+    setTimeout(() => { if ($("pasteWarn")) $("pasteWarn").style.display = "none"; }, 2800);
   });
-  const finds = [];
-  for (const [x, ts] of Object.entries(major)) if (ts.length >= 2)
-    finds.push(`${ts.map(t => "「" + t + "」").join("、")}多半都被讀成「${x}」——只看節奏，機器人分不出這幾種。`);
-  const noise = vis.filter(r => r.tone === "干擾"), nh = noise.filter(r => E.get(r.n).read !== "平常").length;
-  if (noise.length) finds.push(`「干擾」題的心情其實是平常的，${noise.length} 筆裡有 ${nh} 筆被讀成別的——慢，不一定是心情。`);
-  const sar = vis.filter(r => r.tone === "嘲諷");
-  if (sar.length) finds.push(`機器人沒有「嘲諷」這個選項：${sar.length} 筆嘲諷都只能落在平常、激動、猶豫其中一格。`);
-  $("find").innerHTML = finds.map(f => `<li>${f}</li>`).join("");
+
+  inp.addEventListener("compositionstart", () => {
+    if (!activeTrial) return;
+    activeTrial.isComposing = true;
+    activeTrial.compStart = now();
+    if ($("liveIme")) $("liveIme").style.display = "inline";
+    if ($("recDot")) $("recDot").className = "dot ime";
+  });
+
+  inp.addEventListener("compositionend", () => {
+    if (!activeTrial) return;
+    const endT = now();
+    activeTrial.isComposing = false;
+    activeTrial.lastCompEnd = performance.now();
+    activeTrial.commits++;
+    if (activeTrial.compStart != null) {
+      activeTrial.compSpans.push({ start: Math.round(activeTrial.compStart), end: Math.round(endT) });
+      activeTrial.compStart = null;
+    }
+    if ($("liveIme")) $("liveIme").style.display = "none";
+    if ($("recDot")) $("recDot").className = "dot on";
+  });
+
+  inp.addEventListener("keydown", e => {
+    if (!activeTrial) return;
+    // 防止注音選字按 Enter 時誤送出
+    if (e.key === "Enter") {
+      const justCommitted = (performance.now() - activeTrial.lastCompEnd) < 120;
+      if (e.isComposing || activeTrial.isComposing || e.keyCode === 229 || justCommitted) return;
+      if (inp.value.trim().length > 0) {
+        e.preventDefault();
+        finishTrial();
+      }
+      return;
+    }
+    if (e.repeat || IGNORED.has(e.key)) return;
+
+    const code = e.code || e.key;
+    const isDel = (e.key === "Backspace" || e.key === "Delete");
+    const entry = { down: Math.round(now()), up: null, code, del: isDel };
+    const idx = activeTrial.keys.push(entry) - 1;
+    activeTrial.activeDown.set(code, idx);
+
+    if ($("liveKeys")) $("liveKeys").textContent = activeTrial.keys.length;
+    if ($("recDot") && !activeTrial.isComposing) $("recDot").className = "dot on";
+    if ($("recState")) $("recState").textContent = "毫秒級記錄中（按 Enter 或完成送出）";
+  });
+
+  inp.addEventListener("keyup", e => {
+    if (!activeTrial) return;
+    const code = e.code || e.key;
+    const idx = activeTrial.activeDown.get(code);
+    if (idx != null) {
+      activeTrial.keys[idx].up = Math.round(now());
+      activeTrial.activeDown.delete(code);
+    }
+  });
+
+  inp.addEventListener("input", () => {
+    if (!activeTrial) return;
+    activeTrial.snaps.push({ t: Math.round(now()), v: inp.value });
+    if ($("promptBox")) $("promptBox").innerHTML = renderPromptHighlight(t.text, inp.value);
+  });
+
+  $("doneBtn").onclick = finishTrial;
+  $("restartTrial").onclick = () => startTrial(t, guidedQueue !== null);
 }
-function renderAll(){ renderTests(); renderBase(); renderLog(); setStep(); }
-// 引導條：沒有基準 → 1；有基準但還沒打別題 → 2；都有 → 3
-function setStep(){
-  const me = rows.filter(r => r.who === whoNow());
-  const n = !baseline(whoNow()) ? 1 : me.some(r => r.g !== 1) ? 3 : 2;
-  [...$("steps").children].forEach((li, i) => li.className = i + 1 === n ? "now" : i + 1 < n ? "done" : "");
+
+function finishTrial() {
+  if (!activeTrial || !activeTrial.keys.length) return;
+  const inp = $("inp");
+  const typed = inp.value.trim();
+  if (!typed) return;
+
+  const { t, keys, snaps, commits, compSpans } = activeTrial;
+  const m = extractMetrics(keys, snaps, t.text, typed, commits, compSpans);
+  const record = {
+    uid: uidGen(),
+    isDemo: false,
+    timestamp: new Date().toISOString(),
+    who: whoNow(),
+    ime: $("imeType").value,
+    style: $("styleType").value,
+    id: t.id,
+    g: t.g,
+    emo: t.emo,
+    target: t.text,
+    typed,
+    immersion: 2, // 預設「有一點」，送出後可一鍵微調
+    distracted: t.g === "N",
+    ...m,
+    keys,
+    snaps
+  };
+
+  realRows.push(record);
+  saveReal();
+  lastSavedUid = record.uid;
+  activeTrial = null;
+  inp.disabled = true;
+  $("doneBtn").disabled = true;
+  if ($("recDot")) $("recDot").className = "dot";
+  if ($("recState")) $("recState").textContent = "已完成記錄並自動存檔";
+  if ($("liveIme")) $("liveIme").style.display = "none";
+
+  renderAll();
+  showTrialResult(record, true);
 }
+
+function showTrialResult(r, allowRate = false) {
+  const pool = r.isDemo ? demoRows : realRows;
+  const base = getBaseline(r.who, r.isDemo, pool);
+  const relSpeed = (base && base.msPerChar > 0) ? r.msPerChar / base.msPerChar : null;
+  const relDwell = (base && base.meanDwell > 0 && r.meanDwell != null) ? r.meanDwell / base.meanDwell : null;
+  const relDD = (base && base.meanDD > 0 && r.meanDD != null) ? r.meanDD / base.meanDD : null;
+
+  // 繪製雙軌擊鍵動態時間軸（Dwell 寬度 + Flight 間隙 + 刪除紅條 + 停頓帶 + IME 紫線）
+  const W = 660;
+  const span = Math.max(r.end, 600) + 250;
+  const X = ms => 12 + (ms / span) * (W - 24);
+
+  const preRect = r.preLatency > 120
+    ? `<rect x="12" y="28" width="${Math.max(2, X(r.preLatency) - 12)}" height="30" fill="#9aa1ab" opacity=".26"/>
+       <text x="${(12 + X(r.preLatency)) / 2}" y="47" font-size="11" text-anchor="middle" fill="#3a3f47">起手 ${(r.preLatency/1000).toFixed(1)}s</text>`
+    : "";
+
+  const pauseRects = (r.pauses || []).map(p => {
+    const x1 = X(p.from), x2 = X(p.from + p.len);
+    return `<rect x="${x1}" y="20" width="${Math.max(3, x2 - x1)}" height="42" fill="#dc2626" opacity=".15"/>
+            <text x="${(x1 + x2) / 2}" y="84" font-size="11" text-anchor="middle" fill="#b3261e">停 ${(p.len/1000).toFixed(1)}s</text>`;
+  }).join("");
+
+  const compLines = (r.compSpans || []).map(c =>
+    `<line x1="${X(c.start)}" x2="${X(c.end)}" y1="67" y2="67" stroke="#7e22ce" stroke-width="3.5" stroke-linecap="round" opacity=".55"/>`
+  ).join("");
+
+  const keyBars = (r.keys || []).map(k => {
+    const x1 = X(k.down);
+    const up = k.up != null ? k.up : k.down + 45;
+    const w = Math.max(2.2, X(up) - x1);
+    if (k.del) {
+      return `<rect x="${x1}" y="14" width="${Math.max(3.5, w)}" height="46" rx="1.5" fill="#ea580c"/>
+              <text x="${x1 + w/2}" y="11" font-size="10" text-anchor="middle" fill="#c2410c">刪</text>`;
+    }
+    return `<rect x="${x1}" y="30" width="${w}" height="30" rx="1.5" fill="#2456c9" opacity=".82"/>`;
+  }).join("");
+
+  const rateBar = allowRate ? `
+    <div class="self-rate">
+      <b>自評標註：</b>剛才打這句時有進入「${esc(r.emo)}」嗎？
+      <div class="rate-btns" id="rateBtns">
+        <button type="button" class="rate-btn" data-val="3" aria-pressed="${r.immersion === 3}">3 很入戲</button>
+        <button type="button" class="rate-btn" data-val="2" aria-pressed="${r.immersion === 2}">2 有一點</button>
+        <button type="button" class="rate-btn" data-val="1" aria-pressed="${r.immersion === 1}">1 純照打</button>
+      </div>
+      <label style="font-size:14px;cursor:pointer">
+        <input type="checkbox" id="distCheck" ${r.distracted ? "checked" : ""}> 有分心／選字卡住
+      </label>
+      <div class="next-bar">
+        ${guidedQueue && guidedQueue.length
+          ? `<button class="btn btn-primary btn-sm" id="nextGuidedBtn">下一題（剩 ${guidedQueue.length} 題）→</button>`
+          : guidedQueue !== null
+            ? `<button class="btn btn-primary btn-sm" id="finishGuidedBtn">完成本輪！看數據圖表</button>`
+            : `<button class="btn btn-sm" id="retestBtn">重打一次</button>`}
+      </div>
+    </div>` : "";
+
+  // 前 35 筆按鍵原始毫秒明細
+  const rawRowsHtml = (r.keys || []).slice(0, 35).map((k, idx) => {
+    const dw = k.up != null ? (k.up - k.down) : null;
+    const prev = idx > 0 ? r.keys[idx - 1] : null;
+    const dd = prev ? (k.down - prev.down) : null;
+    const ud = (prev && prev.up != null) ? (k.down - prev.up) : null;
+    return `<tr>
+      <td class="num">${idx + 1}</td>
+      <td>${k.del ? '<b style="color:var(--bad)">Backspace</b>' : esc(k.code)}</td>
+      <td class="num">${k.down} ms</td>
+      <td class="num">${dw != null ? dw + " ms" : "—"}</td>
+      <td class="num">${dd != null ? dd + " ms" : "—"}</td>
+      <td class="num">${ud != null ? ud + " ms" : "—"}</td>
+    </tr>`;
+  }).join("");
+
+  $("result").innerHTML = `
+    ${rateBar}
+    <div class="tiles metrics">
+      <div class="tile">
+        <b>${r.meanDwell != null ? Math.round(r.meanDwell) + " ms" : "—"}</b>
+        <span>平均停留 Dwell</span>
+        <small>${relDwell ? `相對基準 ${relDwell.toFixed(2)}×` : (r.g === "B" ? "基準資料" : "尚無個人基準")}</small>
+      </div>
+      <div class="tile">
+        <b>${r.meanDD != null ? Math.round(r.meanDD) + " ms" : "—"}</b>
+        <span>雙鍵間隔 DD</span>
+        <small>${relDD ? `相對基準 ${relDD.toFixed(2)}×` : "—"}</small>
+      </div>
+      <div class="tile">
+        <b>${Math.round(r.msPerChar)} ms</b>
+        <span>每字耗時</span>
+        <small>${relSpeed ? `相對基準 ${relSpeed.toFixed(2)}×` : "—"}</small>
+      </div>
+      <div class="tile">
+        <b>${fmt(r.rhythmCV, 0)}%</b>
+        <span>節奏變異 CV</span>
+        <small>${r.rhythmCV >= 45 ? "忽快忽慢" : r.rhythmCV <= 25 ? "節奏極平穩" : "節奏適中"}</small>
+      </div>
+      <div class="tile">
+        <b>${r.pauseCount} 次</b>
+        <span>長停頓（≥${PAUSE_MS}ms）</span>
+        <small>起手 ${(r.preLatency/1000).toFixed(2)} 秒</small>
+      </div>
+      <div class="tile">
+        <b>${fmt(r.delRatio, 1)}%</b>
+        <span>刪除比例（${r.delCount}/${r.keyCount}鍵）</span>
+        <small>文字吻合 ${Math.round((r.matchRatio || 1) * 100)}%</small>
+      </div>
+    </div>
+
+    <div class="note">
+      ${r.isDemo ? '<span class="tag demo-pill">示範資料</span> ' : ""}
+      <b>${esc(r.who)}</b>（${esc(r.ime || "未填")}・${esc(r.style || "未填")}）打了「${esc(r.typed)}」，共 ${(r.totalMs/1000).toFixed(2)} 秒、${r.keyCount} 次按鍵、IME 送字 ${r.commits} 次。
+      ${r.pauses && r.pauses.length ? `長停頓出現在：${r.pauses.map(p => `「${esc(p.before || "開頭")}」後`).join("、")}。` : ""}
+    </div>
+
+    <svg viewBox="0 0 ${W} 92" width="100%" role="img" aria-label="擊鍵動態雙軌時間軸" style="margin:6px 0 2px">
+      <line x1="12" x2="${W - 12}" y1="60" y2="60" stroke="#9aa1ab"/>
+      ${preRect}${pauseRects}${compLines}${keyBars}
+      <text x="${W - 12}" y="84" font-size="11" text-anchor="end" fill="#5b616b">${(span/1000).toFixed(1)} 秒</text>
+    </svg>
+    <div class="legend">
+      <span><i style="width:12px;height:10px;background:#2456c9;opacity:.82"></i>按鍵停留寬度 (Dwell)</span>
+      <span><i style="width:8px;height:12px;background:#ea580c"></i>刪除鍵</span>
+      <span><i style="width:16px;height:10px;background:#dc2626;opacity:.25"></i>長停頓 ≥${PAUSE_MS}ms</span>
+      <span><i style="width:16px;height:4px;background:#7e22ce;opacity:.6"></i>IME 組字區段</span>
+    </div>
+
+    <div class="replay-row">
+      <button class="btn btn-primary btn-sm" id="replayBtn">${icon("play")} 照原本的節奏重播</button>
+      <span class="note">觀察字出現的快慢、停頓與回刪動作</span>
+    </div>
+    <div class="replay" id="replay" aria-hidden="true"></div>
+
+    <details class="fold">
+      <summary>檢視毫秒級原始擊鍵明細（Dwell / DD / UD）<span class="val">共 ${r.keyCount} 鍵</span></summary>
+      <div class="body">
+        <p class="note" style="margin:4px 0 6px">數據科學的特徵工程就是從下面這張毫秒時間表算出來的（僅顯示前 35 筆）：</p>
+        <table>
+          <thead><tr><th>#</th><th>鍵碼</th><th>按下時間</th><th>停留 Dwell</th><th>雙鍵 DD</th><th>騰空 UD</th></tr></thead>
+          <tbody>${rawRowsHtml}</tbody>
+        </table>
+      </div>
+    </details>`;
+
+  $("replayBtn").onclick = () => replayRecord(r);
+
+  if (allowRate) {
+    $("rateBtns").onclick = e => {
+      const btn = e.target.closest(".rate-btn");
+      if (!btn) return;
+      const val = Number(btn.dataset.val);
+      r.immersion = val;
+      saveReal();
+      [...$("rateBtns").children].forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.val) === val)));
+    };
+    $("distCheck").onchange = e => {
+      r.distracted = e.target.checked;
+      saveReal();
+      renderRight();
+    };
+    if ($("nextGuidedBtn")) {
+      $("nextGuidedBtn").onclick = () => {
+        const nextId = guidedQueue.shift();
+        if (nextId) startTrial(TESTS.find(x => x.id === nextId), true);
+      };
+    }
+    if ($("finishGuidedBtn")) {
+      $("finishGuidedBtn").onclick = () => {
+        guidedQueue = null;
+        setRightTab("scatter");
+        renderLeft();
+      };
+    }
+    if ($("retestBtn")) {
+      $("retestBtn").onclick = () => startTrial(TESTS.find(x => x.id === r.id), false);
+    }
+  }
+}
+
+function replayRecord(r) {
+  replayTimers.forEach(clearTimeout);
+  replayTimers = [];
+  const box = $("replay");
+  if (!box) return;
+  box.textContent = "";
+  const snaps = r.snaps || [];
+  if (!snaps.length) { box.textContent = r.typed; return; }
+  const offset = Math.max(0, snaps[0].t - 200);
+  snaps.forEach(s => {
+    replayTimers.push(setTimeout(() => {
+      if ($("replay")) $("replay").textContent = s.v;
+    }, Math.max(0, s.t - offset)));
+  });
+}
+
+function inspectOldRecord(r) {
+  const t = TESTS.find(x => x.id === r.id) || { id:r.id, text:r.target, emo:r.emo, scenario:"歷史紀錄回看" };
+  activeTrial = null;
+  curId = r.id;
+  renderLeft();
+  $("stage").innerHTML = `
+    <div class="trial-head">
+      <span class="tag ${r.emo}">${r.emo}</span>
+      <b>${r.id}</b>
+      ${r.isDemo ? '<span class="tag demo-pill">示範資料回看</span>' : '<span class="tag demo-pill">實測紀錄回看</span>'}
+    </div>
+    <div class="prompt-box">${esc(t.text)}</div>
+    <p class="note" style="margin:0">正在檢視 <b>${esc(r.who)}</b> 的歷史紀錄。若要重新施測，請從左欄再點一次題目。</p>`;
+  showTrialResult(r, false);
+}
+
+// ===== 7. 右欄渲染：散佈圖、統計分析、留一法模型與資料管理 =====
+function initFeatureSelects() {
+  const fill = (sel, defId) => {
+    sel.innerHTML = FEATURES.map(f => `<option value="${f.id}">${f.rawLabel}</option>`).join("");
+    sel.value = defId;
+  };
+  fill($("xFeat"), "speed");
+  fill($("yFeat"), "dwell");
+}
+
+function refreshFeatureSelectLabels() {
+  const norm = $("normCheck").checked;
+  for (const sel of [$("xFeat"), $("yFeat")]) {
+    [...sel.options].forEach(opt => {
+      const f = FEATURES.find(x => x.id === opt.value);
+      if (f) opt.textContent = norm ? f.normLabel : f.rawLabel;
+    });
+  }
+}
+
+function renderRight() {
+  const all = allRows();
+  const vis = scopedRows();
+  const people = new Set(vis.map(r => (r.isDemo ? "D:" : "R:") + r.who)).size;
+  $("dsSummary").innerHTML = `分析中 <b>${vis.length}</b> 筆（<b>${people}</b> 人）｜實測 ${realRows.length}・示範 ${demoLoaded ? demoRows.length : 0}`;
+  $("toggleDemoBtn").textContent = demoLoaded ? "移除示範資料" : "載入示範（6人54筆）";
+
+  [...$("scopeSeg").children].forEach(b => b.setAttribute("aria-selected", String(b.dataset.scope === scope)));
+  [...$("rightTabs").children].forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === rightTab)));
+
+  $("pane-scatter").hidden = rightTab !== "scatter";
+  $("pane-stats").hidden = rightTab !== "stats";
+  $("pane-data").hidden = rightTab !== "data";
+
+  if (rightTab === "scatter") renderScatter(vis);
+  else if (rightTab === "stats") renderStatsAndModel(vis);
+  else renderDataManager(vis);
+}
+
+function renderScatter(records) {
+  refreshFeatureSelectLabels();
+  const useNorm = $("normCheck").checked;
+  const xId = $("xFeat").value, yId = $("yFeat").value;
+  const xF = FEATURES.find(f => f.id === xId), yF = FEATURES.find(f => f.id === yId);
+
+  const pts = [];
+  let skippedNoBase = 0;
+  for (const r of records) {
+    if (hiddenEmos.has(r.emo)) continue;
+    const xv = getFeatVal(r, xId, useNorm, records);
+    const yv = getFeatVal(r, yId, useNorm, records);
+    if (xv == null || yv == null || !Number.isFinite(xv) || !Number.isFinite(yv)) {
+      if (useNorm) skippedNoBase++;
+      continue;
+    }
+    pts.push({ r, x: xv, y: yv });
+  }
+
+  // 情緒圖例（永遠列出目前資料集裡有出現的情緒）
+  const presentEmos = EMO_ORDER.filter(e => records.some(r => r.emo === e));
+  $("emoLegend").innerHTML = presentEmos.map(e => {
+    const cnt = records.filter(r => r.emo === e).length;
+    const off = hiddenEmos.has(e);
+    return `<button type="button" class="emo-chip ${off ? "off" : ""}" data-emo="${e}">
+      <i style="background:${EMO_META[e].color}"></i>${EMO_META[e].short} (${cnt})
+    </button>`;
+  }).join("");
+
+  if (!pts.length) {
+    $("scatterBox").innerHTML = `
+      <div style="padding:36px 16px;text-align:center;color:var(--mute);font-size:15px">
+        ${records.length === 0
+          ? "還沒有資料可以繪圖。<br>你可以先從左邊做幾題，或按右上角<b>「載入示範（6人54筆）」</b>立刻體驗數據探索！"
+          : skippedNoBase > 0
+            ? `有 ${skippedNoBase} 筆實測資料因尚未完成基準題（B-1／B-2），無法計算基準倍率。<br>請先完成基準題，或暫時取消勾選「以個人基準校正」。`
+            : "目前篩選條件下沒有資料點，請點擊下方情緒標籤重新開啟顯示。"}
+      </div>`;
+    $("insights").innerHTML = `<h3>數據觀察</h3><p class="note" style="margin:0">累積足夠資料後，這裡會自動分析情緒分離度與基準校正效果。</p>`;
+    return;
+  }
+
+  const W = 450, H = 290, padL = 48, padR = 16, padT = 16, padB = 38;
+  const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+  let xMin = Math.min(...xs), xMax = Math.max(...xs);
+  let yMin = Math.min(...ys), yMax = Math.max(...ys);
+  if (useNorm && xF.hasNorm) { xMin = Math.min(xMin, 0.85); xMax = Math.max(xMax, 1.15); }
+  if (useNorm && yF.hasNorm) { yMin = Math.min(yMin, 0.85); yMax = Math.max(yMax, 1.15); }
+  const xPad = (xMax - xMin || 1) * 0.12, yPad = (yMax - yMin || 1) * 0.12;
+  xMin = Math.max(0, xMin - xPad); xMax += xPad;
+  yMin = Math.max(0, yMin - yPad); yMax += yPad;
+
+  const sx = v => padL + ((v - xMin) / (xMax - xMin)) * (W - padL - padR);
+  const sy = v => H - padB - ((v - yMin) / (yMax - yMin)) * (H - padT - padB);
+
+  // 座標刻度
+  const ticks = 4;
+  let gridSvg = "";
+  for (let i = 0; i <= ticks; i++) {
+    const xv = xMin + (xMax - xMin) * (i / ticks);
+    const yv = yMin + (yMax - yMin) * (i / ticks);
+    const gx = sx(xv), gy = sy(yv);
+    gridSvg += `<line x1="${gx}" x2="${gx}" y1="${padT}" y2="${H - padB}" stroke="#eef0f4"/>
+      <text x="${gx}" y="${H - padB + 14}" font-size="10" text-anchor="middle" fill="#5b616b">${xv < 10 ? xv.toFixed(2) : Math.round(xv)}</text>
+      <line x1="${padL}" x2="${W - padR}" y1="${gy}" y2="${gy}" stroke="#eef0f4"/>
+      <text x="${padL - 6}" y="${gy + 3}" font-size="10" text-anchor="end" fill="#5b616b">${yv < 10 ? yv.toFixed(2) : Math.round(yv)}</text>`;
+  }
+
+  // 基準 1.0× 十字參考線
+  let refSvg = "";
+  if (useNorm && xF.hasNorm && 1 >= xMin && 1 <= xMax) {
+    const rx = sx(1);
+    refSvg += `<line x1="${rx}" x2="${rx}" y1="${padT}" y2="${H - padB}" stroke="#94a3b8" stroke-dasharray="4 3"/>`;
+  }
+  if (useNorm && yF.hasNorm && 1 >= yMin && 1 <= yMax) {
+    const ry = sy(1);
+    refSvg += `<line x1="${padL}" x2="${W - padR}" y1="${ry}" y2="${ry}" stroke="#94a3b8" stroke-dasharray="4 3"/>`;
+  }
+
+  // 各情緒群心（Centroid）
+  const centroids = [];
+  for (const e of presentEmos) {
+    if (hiddenEmos.has(e)) continue;
+    const grp = pts.filter(p => p.r.emo === e);
+    if (!grp.length) continue;
+    centroids.push({ emo: e, cx: mean(grp.map(p => p.x)), cy: mean(grp.map(p => p.y)), n: grp.length });
+  }
+
+  const dotsSvg = pts.map((p, idx) => {
+    const c = EMO_META[p.r.emo]?.color || "#555";
+    const fill = p.r.isDemo ? "#fff" : c;
+    const sw = p.r.isDemo ? 2 : 1.2;
+    const stroke = p.r.isDemo ? c : "#fff";
+    return `<circle class="pt" data-idx="${idx}" cx="${sx(p.x).toFixed(1)}" cy="${sy(p.y).toFixed(1)}" r="${p.r.isDemo ? 4.5 : 5.5}"
+      fill="${fill}" stroke="${stroke}" stroke-width="${sw}" opacity=".88" style="cursor:pointer"/>`;
+  }).join("");
+
+  const centSvg = centroids.map(c => {
+    const x = sx(c.cx), y = sy(c.cy), col = EMO_META[c.emo].color;
+    return `<g pointer-events="none">
+      <polygon points="${x},${y-7} ${x+7},${y} ${x},${y+7} ${x-7},${y}" fill="${col}" stroke="#fff" stroke-width="1.6"/>
+      <text x="${x}" y="${y - 10}" font-size="11" font-weight="700" text-anchor="middle" fill="${col}" stroke="#fff" stroke-width="3" paint-order="stroke">${EMO_META[c.emo].short}</text>
+    </g>`;
+  }).join("");
+
+  $("scatterBox").innerHTML = `
+    <svg id="scatterSvg" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="擊鍵動態特徵散佈圖">
+      ${gridSvg}${refSvg}
+      <line x1="${padL}" x2="${W - padR}" y1="${H - padB}" y2="${H - padB}" stroke="#9aa1ab"/>
+      <line x1="${padL}" x2="${padL}" y1="${padT}" y2="${H - padB}" stroke="#9aa1ab"/>
+      ${dotsSvg}${centSvg}
+      <text x="${(padL + W - padR) / 2}" y="${H - 6}" font-size="11" font-weight="600" text-anchor="middle" fill="#1c1f24">${useNorm ? xF.normLabel : xF.rawLabel}</text>
+      <text x="13" y="${(padT + H - padB) / 2}" font-size="11" font-weight="600" text-anchor="middle" fill="#1c1f24" transform="rotate(-90 13 ${(padT + H - padB) / 2})">${useNorm ? yF.normLabel : yF.rawLabel}</text>
+    </svg>
+    <div class="note" style="font-size:12px;display:flex;justify-content:space-between;padding:0 4px">
+      <span>● 實測　○ 示範　◆ 各情緒群心（點資料點可回看波形）</span>
+      ${skippedNoBase ? `<span style="color:var(--warn)">略過 ${skippedNoBase} 筆無基準資料</span>` : ""}
+    </div>`;
+
+  // 互動 tooltip 與點擊回看
+  const svg = $("scatterSvg"), tip = $("plotTip");
+  svg.onmousemove = e => {
+    const circle = e.target.closest("circle.pt");
+    if (!circle) { tip.style.display = "none"; return; }
+    const p = pts[Number(circle.dataset.idx)];
+    const r = p.r;
+    const ux = useNorm ? xF.unitNorm : xF.unitRaw;
+    const uy = useNorm ? yF.unitNorm : yF.unitRaw;
+    tip.innerHTML = `<b>${esc(r.who)}</b> · ${r.id}（${r.emo}）<br>
+      X：${p.x < 10 ? p.x.toFixed(2) : Math.round(p.x)} ${ux}<br>
+      Y：${p.y < 10 ? p.y.toFixed(2) : Math.round(p.y)} ${uy}<br>
+      <span style="color:#cbd5e1">點擊可檢視時間軸與重播</span>`;
+    tip.style.display = "block";
+    const boxRect = svg.parentElement.getBoundingClientRect();
+    let left = e.clientX - boxRect.left + 12;
+    let top = e.clientY - boxRect.top - 10;
+    if (left + 210 > boxRect.width) left = Math.max(8, left - 220);
+    tip.style.left = left + "px";
+    tip.style.top = Math.max(6, top) + "px";
+  };
+  svg.onmouseleave = () => { tip.style.display = "none"; };
+  svg.onclick = e => {
+    const circle = e.target.closest("circle.pt");
+    if (!circle) return;
+    inspectOldRecord(pts[Number(circle.dataset.idx)].r);
+  };
+
+  renderInsights(records, xId, yId, useNorm, centroids);
+}
+
+function renderInsights(records, xId, yId, useNorm, centroids) {
+  const list = [];
+  const people = new Set(records.map(r => (r.isDemo ? "D:" : "R:") + r.who)).size;
+  if (people <= 1) {
+    list.push("目前僅有 <b>1 位受測者</b>，圖上的點反映的是個人習慣，至少收集 5 位以上同學才能觀察跨人的共通趨勢。");
+  }
+
+  // 比較校正前後的情緒解釋力 (Eta²)
+  const xF = FEATURES.find(f => f.id === xId);
+  if (xF.hasNorm && people >= 2) {
+    const etaRaw = computeEtaSquared(records, xId, false);
+    const etaNorm = computeEtaSquared(records, xId, true);
+    if (etaRaw != null && etaNorm != null) {
+      const diff = Math.round((etaNorm - etaRaw) * 100);
+      if (diff >= 5) {
+        list.push(`<b>個人基準校正有效！</b>在「${xF.rawLabel.split(" ")[0]}」上，原始數據的情緒解釋力僅 <b>${Math.round(etaRaw*100)}%</b>（混入個人快慢差異），扣除個人基準後提升到 <b>${Math.round(etaNorm*100)}%</b>。`);
+      } else {
+        list.push(`在「${xF.rawLabel.split(" ")[0]}」上，原始數據解釋力 ${Math.round(etaRaw*100)}%，基準校正後為 ${Math.round(etaNorm*100)}%。`);
+      }
+    }
+  }
+
+  // 找目前 X/Y 平面上距離最遠與最近的兩個情緒（不含干擾）
+  const emoC = centroids.filter(c => c.emo !== "干擾");
+  if (emoC.length >= 2) {
+    const xSpread = sd(emoC.map(c => c.cx)) || 1;
+    const ySpread = sd(emoC.map(c => c.cy)) || 1;
+    let far = null, near = null;
+    for (let i = 0; i < emoC.length; i++) {
+      for (let j = i + 1; j < emoC.length; j++) {
+        const d = Math.hypot((emoC[i].cx - emoC[j].cx) / xSpread, (emoC[i].cy - emoC[j].cy) / ySpread);
+        if (!far || d > far.d) far = { a: emoC[i].emo, b: emoC[j].emo, d };
+        if (!near || d < near.d) near = { a: emoC[i].emo, b: emoC[j].emo, d };
+      }
+    }
+    if (far && near) {
+      list.push(`在目前這兩個特徵軸上，<b>「${far.a}」與「${far.b}」</b>分得最開；<b>「${near.a}」與「${near.b}」</b>群心最接近，容易重疊。`);
+    }
+  }
+
+  // 干擾變項檢查
+  const noiseC = centroids.find(c => c.emo === "干擾");
+  if (noiseC && emoC.length) {
+    const xSpread = sd(centroids.map(c => c.cx)) || 1;
+    const ySpread = sd(centroids.map(c => c.cy)) || 1;
+    const nearest = emoC.map(c => ({
+      emo: c.emo,
+      d: Math.hypot((c.cx - noiseC.cx) / xSpread, (c.cy - noiseC.cy) / ySpread)
+    })).sort((a, b) => a.d - b.d)[0];
+    if (nearest) {
+      list.push(`<b>干擾變項警示：</b>「干擾（心算／單指）」雖然心情平靜，但群心落在<b>「${nearest.emo}」</b>附近——只看節奏很容易把分心誤當情緒。`);
+    }
+  }
+
+  $("insights").innerHTML = `<h3>數據科學自動觀察</h3><ul>${list.map(x => `<li>${x}</li>`).join("") || "<li>試著切換 X／Y 軸特徵或開關「個人基準校正」，觀察資料分群的變化。</li>"}</ul>`;
+}
+
+// ===== 分頁 2：跨情緒統計表、特徵鑑別力、Leave-One-Out 最近群心模型 =====
+function renderStatsAndModel(records) {
+  if (!records.length) {
+    $("statsBox").innerHTML = `<p class="note">目前沒有資料。請先完成幾題實驗，或按上方「載入示範（6人54筆）」查看跨情緒統計與分類實測。</p>`;
+    return;
+  }
+
+  const useNorm = $("normCheck").checked;
+  const presentEmos = EMO_ORDER.filter(e => records.some(r => r.emo === e));
+
+  // 1. 跨情緒特徵摘要表
+  const rowsHtml = presentEmos.map(emo => {
+    const grp = records.filter(r => r.emo === emo);
+    const ppl = new Set(grp.map(r => (r.isDemo ? "D:" : "R:") + r.who)).size;
+    const sp = mean(grp.map(r => getFeatVal(r, "speed", useNorm, records)).filter(v => v != null));
+    const dw = mean(grp.map(r => getFeatVal(r, "dwell", useNorm, records)).filter(v => v != null));
+    const cv = mean(grp.map(r => r.rhythmCV));
+    const del = mean(grp.map(r => r.delRatio));
+    const pz = mean(grp.map(r => r.pausePer10));
+    return `<tr>
+      <td><span class="tag ${emo}">${EMO_META[emo].short}</span></td>
+      <td>${grp.length}<span class="note">/${ppl}人</span></td>
+      <td>${sp == null ? "—" : useNorm ? sp.toFixed(2) + "×" : Math.round(sp)}</td>
+      <td>${dw == null ? "—" : useNorm ? dw.toFixed(2) + "×" : Math.round(dw)}</td>
+      <td>${fmt(cv, 0)}%</td>
+      <td>${fmt(del, 1)}%</td>
+      <td>${fmt(pz, 1)}</td>
+    </tr>`;
+  }).join("");
+
+  // 2. 特徵解釋力排行（Eta-squared）
+  const etaList = FEATURES.map(f => ({
+    f,
+    eta: computeEtaSquared(records, f.id, useNorm)
+  })).filter(x => x.eta != null).sort((a, b) => b.eta - a.eta);
+
+  const etaHtml = etaList.length ? `
+    <h3 style="margin-top:14px">各擊鍵特徵的情緒解釋力（組間變異佔比 η²）</h3>
+    <p class="note" style="margin:0 0 6px">越長代表這個特徵越能把不同情緒拉開（已排除干擾題，${useNorm ? "已套用個人基準校正" : "未校正原始值"}）。</p>
+    <div class="bar-list">
+      ${etaList.map(x => {
+        const pct = Math.round(x.eta * 100);
+        return `<div class="bar-item">
+          <div class="top-l"><span>${useNorm ? x.f.normLabel : x.f.rawLabel}</span><b>${pct}%</b></div>
+          <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+        </div>`;
+      }).join("")}
+    </div>` : "";
+
+  // 3. 資料驅動 Leave-One-Out 最近群心分類器（Z-score 標準化多特徵）
+  const modelHtml = buildLooModelHtml(records, useNorm);
+
+  $("statsBox").innerHTML = `
+    <h3 style="margin-top:0">跨情緒擊鍵特徵平均（${useNorm ? "個人基準倍率" : "原始毫秒"}）</h3>
+    <table class="stat-tbl">
+      <thead>
+        <tr>
+          <th>情緒</th><th>筆/人</th>
+          <th>${useNorm ? "耗時比" : "ms/字"}</th>
+          <th>${useNorm ? "停留比" : "Dwell"}</th>
+          <th>變異CV</th><th>刪除率</th><th>停頓/10字</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>
+    ${etaHtml}
+    ${modelHtml}`;
+}
+
+function buildLooModelHtml(records, useNorm) {
+  const featIds = ["speed", "dwell", "dd", "cv", "del", "pause"];
+  // 訓練樣本：非「干擾」且每個特徵都有有效值
+  const emoRecords = [];
+  for (const r of records) {
+    if (r.emo === "干擾") continue;
+    const vec = featIds.map(id => getFeatVal(r, id, useNorm, records));
+    if (vec.some(v => v == null || !Number.isFinite(v))) continue;
+    emoRecords.push({ r, vec });
+  }
+  const counts = new Map();
+  emoRecords.forEach(x => counts.set(x.r.emo, (counts.get(x.r.emo) || 0) + 1));
+  const classes = EMO_ORDER.filter(e => (counts.get(e) || 0) >= 2);
+  const usable = emoRecords.filter(x => classes.includes(x.r.emo));
+
+  if (classes.length < 2 || usable.length < 6) {
+    return `<div class="insights"><h3>資料驅動分類實測（留一交叉驗證）</h3>
+      <p class="note" style="margin:0">至少需要 2 種以上情緒、每種至少 2 筆有效資料，才能訓練並測試多特徵分類模型。</p></div>`;
+  }
+
+  // 留一法 (LOO-CV)：每次留一筆當測試，用其餘資料算標準化與各情緒群心
+  const cm = {};
+  classes.forEach(a => { cm[a] = {}; classes.forEach(b => cm[a][b] = 0); });
+  let correct = 0;
+
+  for (let i = 0; i < usable.length; i++) {
+    const train = usable.filter((_, j) => j !== i);
+    const test = usable[i];
+    const means = featIds.map((_, k) => mean(train.map(x => x.vec[k])));
+    const sds = featIds.map((_, k) => sd(train.map(x => x.vec[k])) || 1);
+    const z = vec => vec.map((v, k) => (v - means[k]) / sds[k]);
+
+    const tz = z(test.vec);
+    let bestEmo = classes[0], bestDist = Infinity;
+    for (const c of classes) {
+      const grp = train.filter(x => x.r.emo === c).map(x => z(x.vec));
+      if (!grp.length) continue;
+      const cent = featIds.map((_, k) => mean(grp.map(v => v[k])));
+      const dist = Math.hypot(...tz.map((v, k) => v - cent[k]));
+      if (dist < bestDist) { bestDist = dist; bestEmo = c; }
+    }
+    cm[test.r.emo][bestEmo]++;
+    if (bestEmo === test.r.emo) correct++;
+  }
+
+  // 順便測試「干擾題」會被這個模型誤判成什麼情緒
+  const noiseTests = records.filter(r => r.emo === "干擾").map(r => ({
+    r, vec: featIds.map(id => getFeatVal(r, id, useNorm, records))
+  })).filter(x => x.vec.every(v => v != null && Number.isFinite(v)));
+
+  let noiseNote = "";
+  if (noiseTests.length) {
+    const means = featIds.map((_, k) => mean(usable.map(x => x.vec[k])));
+    const sds = featIds.map((_, k) => sd(usable.map(x => x.vec[k])) || 1);
+    const z = vec => vec.map((v, k) => (v - means[k]) / sds[k]);
+    const cents = classes.map(c => {
+      const grp = usable.filter(x => x.r.emo === c).map(x => z(x.vec));
+      return { emo: c, cent: featIds.map((_, k) => mean(grp.map(v => v[k]))) };
+    });
+    const predCounts = {};
+    for (const nt of noiseTests) {
+      const tz = z(nt.vec);
+      const best = cents.map(c => ({ emo: c.emo, d: Math.hypot(...tz.map((v, k) => v - c.cent[k])) }))
+                        .sort((a, b) => a.d - b.d)[0].emo;
+      predCounts[best] = (predCounts[best] || 0) + 1;
+    }
+    const summary = Object.entries(predCounts).sort((a, b) => b[1] - a[1])
+      .map(([e, n]) => `「${e}」${n} 筆`).join("、");
+    noiseNote = `<p class="note" style="margin:6px 0 0;color:#5c4100;background:var(--warn-soft);padding:6px 8px;border-radius:6px">
+      <b>干擾題測試：</b>${noiseTests.length} 筆心算／單指題（其實心情平靜），全被模型誤判成情緒：${summary}。</p>`;
+  }
+
+  const acc = Math.round((correct / usable.length) * 100);
+  const chance = Math.round((1 / classes.length) * 100);
+
+  return `
+    <div class="insights">
+      <h3>資料驅動分類實測（6 特徵最近群心・留一驗證）</h3>
+      <p style="margin:4px 0 6px;font-size:14px">
+        用目前資料自己訓練模型，整體辨識率 <b>${acc}%</b>（${correct}/${usable.length} 筆；${classes.length} 類隨機亂猜約 ${chance}%）。
+      </p>
+      <details class="fold" open>
+        <summary>混淆矩陣（列＝真實情緒，欄＝模型推測）</summary>
+        <div class="body" style="overflow-x:auto">
+          <table class="cm-tbl">
+            <thead><tr><th>真實＼推測</th>${classes.map(c => `<th>${EMO_META[c].short}</th>`).join("")}</tr></thead>
+            <tbody>
+              ${classes.map(a => `<tr><td><b>${EMO_META[a].short}</b></td>${classes.map(b => {
+                const v = cm[a][b];
+                const cls = v === 0 ? "" : a === b ? "cm-diag" : "cm-err";
+                return `<td class="${cls}">${v || "·"}</td>`;
+              }).join("")}</tr>`).join("")}
+            </tbody>
+          </table>
+        </div>
+      </details>
+      ${noiseNote}
+    </div>`;
+}
+
+// ===== 分頁 3：資料集列表與匯出／合併 =====
+function renderDataManager(records) {
+  const whos = [...new Set(records.map(r => r.who))];
+  const emos = EMO_ORDER.filter(e => records.some(r => r.emo === e));
+  const prevWho = $("filterWho").value, prevEmo = $("filterEmo").value;
+
+  $("filterWho").innerHTML = `<option value="">全部受測者（${whos.length}人）</option>` +
+    whos.map(w => `<option value="${esc(w)}">${esc(w)}</option>`).join("");
+  $("filterEmo").innerHTML = `<option value="">全部情緒</option>` +
+    emos.map(e => `<option value="${esc(e)}">${esc(e)}</option>`).join("");
+  if (whos.includes(prevWho)) $("filterWho").value = prevWho;
+  if (emos.includes(prevEmo)) $("filterEmo").value = prevEmo;
+
+  const fw = $("filterWho").value, fe = $("filterEmo").value;
+  const shown = records.filter(r => (!fw || r.who === fw) && (!fe || r.emo === fe));
+
+  $("log").tBodies[0].innerHTML = shown.slice().reverse().map((r, idx) => {
+    const base = getBaseline(r.who, r.isDemo, records);
+    const sp = base && base.msPerChar > 0 ? (r.msPerChar / base.msPerChar).toFixed(2) + "×" : Math.round(r.msPerChar) + "ms";
+    return `<tr data-uid="${esc(r.uid)}">
+      <td class="num">${shown.length - idx}</td>
+      <td>${esc(r.who)}</td>
+      <td>${r.id}</td>
+      <td><span class="tag ${r.emo}" style="font-size:12px;padding:0 6px">${EMO_META[r.emo].short}</span></td>
+      <td class="num">${sp}</td>
+      <td class="num">${r.meanDwell != null ? Math.round(r.meanDwell) : "—"}</td>
+      <td class="num">${fmt(r.delRatio, 0)}%</td>
+      <td>${r.isDemo ? '<span class="note" style="font-size:11px">示範</span>'
+        : `<button class="del-row" data-del="${esc(r.uid)}" title="刪除此筆">${icon("x")}</button>`}</td>
+    </tr>`;
+  }).join("") || `<tr><td colspan="8" class="note">目前沒有符合條件的紀錄。</td></tr>`;
+}
+
+function showToast(msg, type = "ok") {
+  const el = $("ioToast");
+  el.className = "toast " + type;
+  el.textContent = msg;
+  setTimeout(() => { if (el.textContent === msg) el.className = "toast"; }, 4500);
+}
+
+// ===== 8. 資料匯出（CSV / JSON / TSV）與多人匯入合併 =====
+function buildCsvRows(records) {
+  const headers = [
+    "uid","timestamp","participant","is_demo","input_method","typing_style",
+    "prompt_id","group","emotion","target_text","typed_text","match_ratio",
+    "immersion_score","distracted","char_count","key_count",
+    "pre_latency_ms","total_ms","ms_per_char","mean_dwell_ms","sd_dwell_ms",
+    "mean_dd_ms","sd_dd_ms","rhythm_cv_pct","mean_ud_ms",
+    "pause_count","pause_per_10chars","max_pause_ms",
+    "del_count","del_ratio_pct","ime_commits",
+    "rel_speed_ratio","rel_dwell_ratio","rel_dd_ratio"
+  ];
+  const lines = [headers];
+  for (const r of records) {
+    const b = getBaseline(r.who, r.isDemo, records);
+    const relSp = (b && b.msPerChar > 0) ? (r.msPerChar / b.msPerChar).toFixed(4) : "";
+    const relDw = (b && b.meanDwell > 0 && r.meanDwell != null) ? (r.meanDwell / b.meanDwell).toFixed(4) : "";
+    const relDD = (b && b.meanDD > 0 && r.meanDD != null) ? (r.meanDD / b.meanDD).toFixed(4) : "";
+    lines.push([
+      r.uid, r.timestamp || "", r.who, r.isDemo ? 1 : 0, r.ime || "", r.style || "",
+      r.id, r.g, r.emo, r.target, r.typed, (r.matchRatio ?? "").toString(),
+      r.immersion ?? "", r.distracted ? 1 : 0, r.charCount, r.keyCount,
+      Math.round(r.preLatency || 0), Math.round(r.totalMs || 0), (r.msPerChar || 0).toFixed(2),
+      r.meanDwell != null ? r.meanDwell.toFixed(2) : "", r.sdDwell != null ? r.sdDwell.toFixed(2) : "",
+      r.meanDD != null ? r.meanDD.toFixed(2) : "", r.sdDD != null ? r.sdDD.toFixed(2) : "",
+      (r.rhythmCV || 0).toFixed(2), r.meanUD != null ? r.meanUD.toFixed(2) : "",
+      r.pauseCount || 0, (r.pausePer10 || 0).toFixed(2), Math.round(r.maxPauseMs || 0),
+      r.delCount || 0, (r.delRatio || 0).toFixed(2), r.commits || 0,
+      relSp, relDw, relDD
+    ]);
+  }
+  return lines;
+}
+
+function downloadFile(filename, content, mime) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = filename; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function exportCsv() {
+  const recs = scopedRows();
+  if (!recs.length) return showToast("目前篩選範圍內沒有資料可匯出。", "warn");
+  const lines = buildCsvRows(recs);
+  const csv = "\uFEFF" + lines.map(row =>
+    row.map(v => {
+      const s = String(v ?? "");
+      return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    }).join(",")
+  ).join("\r\n");
+  downloadFile(`keystroke_emotion_${new Date().toISOString().slice(0,10)}.csv`, csv, "text/csv;charset=utf-8");
+  showToast(`已匯出 ${recs.length} 筆 CSV（含 UTF-8 BOM，Excel／Python 可直接開啟）。`);
+}
+
+function exportJson() {
+  const recs = realRows.length ? realRows : scopedRows();
+  if (!recs.length) return showToast("沒有可匯出的資料。", "warn");
+  const payload = {
+    schema: STORAGE_KEY,
+    exportedAt: new Date().toISOString(),
+    count: recs.length,
+    records: recs
+  };
+  downloadFile(`keystroke_raw_${whoNow()}_${new Date().toISOString().slice(0,10)}.json`, JSON.stringify(payload, null, 2), "application/json");
+  showToast(`已匯出 ${recs.length} 筆完整 JSON（含毫秒按鍵事件），可交給老師合併分析。`);
+}
+
+async function importJsonFiles(fileList) {
+  if (!fileList || !fileList.length) return;
+  const existingUids = new Set(realRows.map(r => r.uid));
+  let added = 0, skipped = 0, bad = 0;
+
+  for (const file of fileList) {
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.records) ? parsed.records : null);
+      if (!arr) { bad++; continue; }
+      for (const r of arr) {
+        if (!r || !r.who || !r.emo || typeof r.msPerChar !== "number") { bad++; continue; }
+        const uid = r.uid || uidGen();
+        if (existingUids.has(uid)) { skipped++; continue; }
+        existingUids.add(uid);
+        realRows.push({ ...r, uid, isDemo: false });
+        added++;
+      }
+    } catch (e) { bad++; }
+  }
+  saveReal();
+  renderAll();
+  showToast(`匯入完成：新增 ${added} 筆實測資料${skipped ? `，略過 ${skipped} 筆重複` : ""}${bad ? `，${bad} 筆格式不符` : ""}。`, added ? "ok" : "warn");
+}
+
+async function copyTsv() {
+  const recs = scopedRows();
+  if (!recs.length) return showToast("目前篩選範圍內沒有資料可複製。", "warn");
+  const tsv = buildCsvRows(recs).map(row => row.map(v => String(v ?? "").replace(/[\t\n\r]/g, " ")).join("\t")).join("\n");
+  try {
+    await navigator.clipboard.writeText(tsv);
+    showToast(`已複製 ${recs.length} 筆表格資料，可直接到 Google 試算表或 Excel 按 Ctrl/Cmd+V 貼上。`);
+  } catch (e) {
+    showToast("無法自動存取剪貼簿，請改用「匯出 CSV」。", "warn");
+  }
+}
+
+// ===== 9. 事件綁定與初始化 =====
+function toggleDemo(forceOn) {
+  demoLoaded = typeof forceOn === "boolean" ? forceOn : !demoLoaded;
+  if (demoLoaded && !demoRows.length) demoRows = buildDemoDataset();
+  if (!demoLoaded && scope === "demo") scope = "all";
+  renderRight();
+}
+
+function setRightTab(tab) {
+  rightTab = tab;
+  renderRight();
+}
+
+function renderAll() {
+  renderLeft();
+  renderRight();
+  updateSteps();
+}
+
+$("tests").onclick = e => {
+  const btn = e.target.closest(".test");
+  if (btn) startTrial(TESTS.find(t => t.id === btn.dataset.id), false);
+};
+$("startGuided").onclick = startGuidedSession;
+$("who").addEventListener("input", () => { renderLeft(); updateSteps(); });
+
+const ALIAS_SEQ = ["同學甲","同學乙","同學丙","同學丁","同學戊","同學己","同學庚","同學辛","同學壬","同學癸"];
+$("nextWho").onclick = () => {
+  const cur = whoNow();
+  const idx = ALIAS_SEQ.indexOf(cur);
+  $("who").value = idx >= 0 && idx < ALIAS_SEQ.length - 1 ? ALIAS_SEQ[idx + 1] : `同學${realRows.length + 1}`;
+  guidedQueue = null;
+  renderLeft();
+  updateSteps();
+};
+
+$("toggleDemoBtn").onclick = () => toggleDemo();
+$("scopeSeg").onclick = e => {
+  const b = e.target.closest("button[data-scope]");
+  if (!b) return;
+  scope = b.dataset.scope;
+  if (scope === "demo" && !demoLoaded) toggleDemo(true);
+  else renderRight();
+};
+$("rightTabs").onclick = e => {
+  const b = e.target.closest("button[data-tab]");
+  if (b) setRightTab(b.dataset.tab);
+};
+$("normCheck").onchange = renderRight;
+$("xFeat").onchange = renderRight;
+$("yFeat").onchange = renderRight;
+
+$("emoLegend").onclick = e => {
+  const chip = e.target.closest(".emo-chip");
+  if (!chip) return;
+  const emo = chip.dataset.emo;
+  if (hiddenEmos.has(emo)) hiddenEmos.delete(emo);
+  else hiddenEmos.add(emo);
+  renderScatter(scopedRows());
+};
+
+$("exportCsv").onclick = exportCsv;
+$("exportJson").onclick = exportJson;
+$("copyTsv").onclick = copyTsv;
+$("importJsonBtn").onclick = () => $("importFile").click();
+$("importFile").onchange = e => { importJsonFiles(e.target.files); e.target.value = ""; };
+$("filterWho").onchange = () => renderDataManager(scopedRows());
+$("filterEmo").onchange = () => renderDataManager(scopedRows());
+$("clearReal").onclick = () => {
+  if (!realRows.length) return showToast("目前沒有實測資料可清除。", "warn");
+  if (confirm(`確定要清除本機全部 ${realRows.length} 筆實測紀錄？（示範資料不受影響）`)) {
+    realRows = [];
+    saveReal();
+    renderAll();
+    renderWelcome();
+    showToast("已清除所有實測資料。");
+  }
+};
 
 $("log").onclick = e => {
-  const tr = e.target.closest("tr[data-n]"); if (!tr) return;
-  const r = rows.find(x => x.n == tr.dataset.n);
-  if (e.target.closest("[data-reveal]")) { r.shown = true; save(); renderLog(); return; }
-  // 回看舊紀錄：中間的題目也換成那一題，免得題目和數字對不上
-  const t = TESTS.find(x => x.id === r.id), blind = $("blind").checked && !r.shown;
-  S = null; curId = r.id; renderTests();
-  $("stage").innerHTML = `<div class="prompt">${t.text}</div>
-    <div class="instr">${blind ? "" : `<span class="tag ${t.tone}">${t.tone}</span> ${t.instr}`}</div>
-    <p class="note">這是回看第 ${r.n} 筆紀錄。要重打，從左邊再點一次題目。</p>`;
-  showResult(r);
+  const delBtn = e.target.closest("[data-del]");
+  if (delBtn) {
+    e.stopPropagation();
+    const uid = delBtn.dataset.del;
+    realRows = realRows.filter(r => r.uid !== uid);
+    saveReal();
+    renderAll();
+    showToast("已刪除該筆紀錄。");
+    return;
+  }
+  const tr = e.target.closest("tr[data-uid]");
+  if (!tr) return;
+  const rec = allRows().find(r => r.uid === tr.dataset.uid);
+  if (rec) inspectOldRecord(rec);
 };
-$("blind").onchange = renderLog;
-$("who").addEventListener("input", () => { renderTests(); renderBase(); setStep(); });
-$("clear").onclick = () => { if (confirm("確定清掉全部打字紀錄？")) { rows = []; save(); renderAll(); $("result").innerHTML = ""; } };
 
+// 初始化：若尚無實測紀錄，預設自動載入示範資料讓老師與同學打開就能看懂數據模式，同時保有顯眼的「僅實測／移除示範」控制
+initFeatureSelects();
+if (realRows.length === 0) {
+  demoRows = buildDemoDataset();
+  demoLoaded = true;
+}
+renderWelcome();
 renderAll();
 </script>
 </body>
