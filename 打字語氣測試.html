@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>打字語氣測試 · 情境對話與擊鍵動態</title>
+<title>打字藏著心情嗎？ · 擊鍵動態實驗</title>
 <link rel="stylesheet" href="共用.css">
 <script src="共用.js"></script>
 <style>
@@ -45,6 +45,11 @@
 
   .admin-footer-link { margin-top:18px; padding-top:14px; border-top:1px dashed var(--line);
                        display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; font-size:14px; color:var(--mute); }
+  .bridge-card { margin-top:12px; padding:11px 13px; border-radius:10px; background:var(--accent-soft);
+                 border:1px solid #bfd2fb; font-size:14px; }
+  .bridge-card h3 { margin:0 0 5px; font-size:15px; color:#1b3f94; }
+  .bridge-card .vals { display:flex; gap:10px; flex-wrap:wrap; margin:6px 0 9px; font-size:13px; color:#1e3a8a; }
+  .bridge-card .vals span { background:#fff; padding:2px 8px; border-radius:6px; border:1px solid #c7d7fa; }
 
   /* ===== 模式一：專注無干擾的情境對話模擬 ===== */
   .sim-wrap { max-width:740px; margin:20px auto; padding:0 16px 24px; }
@@ -213,10 +218,10 @@
 </head>
 <body>
 <header class="top">
-  <h1>打字語氣測試</h1>
+  <h1>打字藏著心情嗎？</h1>
   <nav class="tabs" aria-label="頁面">
-    <a href="index.html">反話客服台</a>
-    <a href="打字語氣測試.html" aria-current="page">打字語氣測試</a>
+    <a href="index.html">讀不出情緒的客服</a>
+    <a href="打字語氣測試.html" aria-current="page">打字藏著心情嗎？</a>
   </nav>
   <div class="role-bar">
     <span class="role-pill" id="rolePill">受試者視圖</span>
@@ -521,6 +526,7 @@ const EMO_META = {
 const EMO_ORDER = Object.keys(EMO_META);
 const PAUSE_MS = 600;
 const STORAGE_KEY = "keystroke-emotion-lab-v2";
+const BRIDGE_KEY = "keystroke-cs-bridge-v1";
 
 const FEATURES = [
   { id:"speed",   rawLabel:"每字耗時 (ms/字)",      normLabel:"相對基準耗時倍率 (×)",  unitRaw:"ms", unitNorm:"×",  hasNorm:true,
@@ -1074,6 +1080,7 @@ function submitReply() {
 function finishSimulation() {
   clearSimTimers();
   activeTrial = null;
+  if (realRows.length) saveBridge(allRows());
   $("simChat").hidden = true;
   $("simDone").hidden = false;
 
@@ -1129,8 +1136,108 @@ function refreshFeatureSelectLabels() {
   }
 }
 
+function computeBridgePayload(records) {
+  const people = new Set(records.map(r => (r.isDemo ? "D:" : "R:") + r.who)).size;
+  const realN = records.filter(r => !r.isDemo).length;
+  const demoN = records.filter(r => r.isDemo).length;
+  const sourceLabel = realN && demoN
+    ? `${people} 人 ${records.length} 筆（實測 ${realN}＋示範 ${demoN}）`
+    : realN
+      ? `${people} 人 ${realN} 筆（實測資料）`
+      : demoN
+        ? `${people} 人 ${demoN} 筆（示範資料）`
+        : "尚無資料";
+
+  // 收集所有有個人基準的受測者基準值（供客服台「熟客模式」使用）
+  const baselines = {};
+  const seenKeys = new Set();
+  for (const r of records) {
+    const k = (r.isDemo ? "D:" : "R:") + r.who;
+    if (seenKeys.has(k)) continue;
+    seenKeys.add(k);
+    const b = getBaseline(r.who, r.isDemo, records);
+    if (b) {
+      baselines[r.who] = {
+        msPerChar: Math.round(b.msPerChar),
+        meanDwell: b.meanDwell ? Math.round(b.meanDwell) : null,
+        n: b.n,
+        isDemo: Boolean(r.isDemo)
+      };
+    }
+  }
+
+  // 依目前資料分組推導「平靜 vs 異常情緒（猶豫無奈／嘲諷／生氣／焦慮）」的中點門檻
+  const calm = records.filter(r => r.emo === "平靜基準");
+  const slowEmos = records.filter(r => r.emo === "猶豫無奈" || r.emo === "嘲諷");
+  const heavyEmos = records.filter(r => r.emo === "生氣");
+  const delEmos = records.filter(r => r.emo === "焦慮" || r.emo === "生氣" || r.emo === "猶豫無奈");
+
+  const avgFeat = (arr, id, norm) => mean(arr.map(r => getFeatVal(r, id, norm, records)).filter(v => v != null && Number.isFinite(v)));
+
+  const calmRelSp = avgFeat(calm, "speed", true) ?? 1.0;
+  const slowRelSp = avgFeat(slowEmos, "speed", true);
+  const relSpeedSlow = slowRelSp ? Number(Math.max(1.18, (calmRelSp + slowRelSp) / 2).toFixed(2)) : 1.32;
+
+  const calmRelDw = avgFeat(calm, "dwell", true) ?? 1.0;
+  const heavyRelDw = avgFeat(heavyEmos, "dwell", true);
+  const relDwellHigh = heavyRelDw ? Number(Math.max(1.10, (calmRelDw + heavyRelDw) / 2).toFixed(2)) : 1.15;
+
+  const calmRawSp = avgFeat(calm, "speed", false);
+  const slowRawSp = avgFeat(slowEmos, "speed", false);
+  const rawMsPerCharSlow = (calmRawSp && slowRawSp) ? Math.round((calmRawSp + slowRawSp) / 2) : 520;
+
+  const calmRawDw = avgFeat(calm, "dwell", false);
+  const heavyRawDw = avgFeat(heavyEmos, "dwell", false);
+  const rawDwellHigh = (calmRawDw && heavyRawDw) ? Math.round((calmRawDw + heavyRawDw) / 2) : 105;
+
+  const calmDel = avgFeat(calm, "del", false) ?? 3;
+  const highDel = avgFeat(delEmos, "del", false);
+  const delRatioMin = highDel ? Math.max(8, Math.round((calmDel + highDel) / 2)) : 12;
+
+  // 各情緒群心摘要（供客服台比對最接近的情緒傾向）
+  const centroids = {};
+  for (const emo of EMO_ORDER) {
+    if (emo === "干擾") continue;
+    const grp = records.filter(r => r.emo === emo);
+    if (!grp.length) continue;
+    centroids[emo] = {
+      relSpeed: avgFeat(grp, "speed", true),
+      relDwell: avgFeat(grp, "dwell", true),
+      rawSpeed: avgFeat(grp, "speed", false),
+      rawDwell: avgFeat(grp, "dwell", false),
+      delRatio: avgFeat(grp, "del", false),
+      pausePer10: avgFeat(grp, "pause", false)
+    };
+  }
+
+  return {
+    updatedAt: new Date().toISOString(),
+    sourceLabel,
+    sampleCount: records.length,
+    participantCount: people,
+    thresholds: {
+      relSpeedSlow,
+      relDwellHigh,
+      rawMsPerCharSlow,
+      rawDwellHigh,
+      pauseCountMin: 2,
+      delRatioMin
+    },
+    baselines,
+    centroids
+  };
+}
+
+function saveBridge(records) {
+  if (!records || !records.length) return null;
+  const payload = computeBridgePayload(records);
+  try { localStorage.setItem(BRIDGE_KEY, JSON.stringify(payload)); } catch (e) {}
+  return payload;
+}
+
 function renderAnalytics() {
   const vis = scopedRows();
+  if (vis.length) saveBridge(vis);
   const people = new Set(vis.map(r => (r.isDemo ? "D:" : "R:") + r.who)).size;
   $("dsSummary").innerHTML = `分析中 <b>${vis.length}</b> 筆（<b>${people}</b> 人）｜實測 ${realRows.length}・示範 ${demoLoaded ? demoRows.length : 0}`;
   $("toggleDemoBtn").textContent = demoLoaded ? "移除示範資料" : "載入示範（6人54筆）";
@@ -1410,6 +1517,25 @@ function renderStatsAndModel(records) {
       </div>`;
   }
 
+  const bridge = saveBridge(records);
+  const t = bridge ? bridge.thresholds : null;
+  const baseCount = bridge ? Object.keys(bridge.baselines).length : 0;
+  const bridgeHtml = bridge ? `
+    <div class="bridge-card">
+      <h3>帶回「讀不出情緒的客服」實測</h3>
+      <p class="note" style="margin:0;color:#1e3a8a">
+        系統已從目前 <b>${esc(bridge.sourceLabel)}</b> 自動推導客服轉接門檻（並同步 ${baseCount} 位受測者的個人基準）：
+      </p>
+      <div class="vals">
+        <span>熟客偏慢 ≥ ${t.relSpeedSlow}×</span>
+        <span>熟客重敲停留 ≥ ${t.relDwellHigh}×</span>
+        <span>陌生客偏慢 ≥ ${t.rawMsPerCharSlow} ms/字</span>
+        <span>長停頓 ≥ ${t.pauseCountMin} 次</span>
+        <span>刪除率 ≥ ${t.delRatioMin}%</span>
+      </div>
+      <a class="btn btn-primary btn-sm" href="index.html?from=lab" id="goCsBtn">帶著這組數據去「讀不出情緒的客服」實測 →</a>
+    </div>` : "";
+
   $("statsBox").innerHTML = `
     ${distHtml}
     <h3 style="margin-top:12px">跨情緒擊鍵特徵平均（${useNorm ? "個人基準倍率" : "原始毫秒"}）</h3>
@@ -1418,7 +1544,8 @@ function renderStatsAndModel(records) {
       <tbody>${rowsHtml}</tbody>
     </table>
     ${etaHtml}
-    ${buildLooModelHtml(records, useNorm)}`;
+    ${buildLooModelHtml(records, useNorm)}
+    ${bridgeHtml}`;
 }
 
 function buildLooModelHtml(records, useNorm) {

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>反話客服台</title>
+<title>讀不出情緒的客服</title>
 <link rel="stylesheet" href="共用.css">
 <script src="共用.js"></script>
 <style>
@@ -84,12 +84,27 @@
   .score { grid-template-columns:repeat(4,1fr); }
   .score.with-cut { grid-template-columns:repeat(5,1fr); }
   .entry .k { color:var(--mute); }
+
+  /* 擊鍵動態輔助區塊與自打意圖揭曉 */
+  .kd-box { margin-top:10px; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); font-size:15px; }
+  .kd-box.on { background:var(--accent-soft); border-color:#bfd2fb; }
+  .kd-box .kd-head { font-weight:700; display:flex; align-items:center; gap:6px; cursor:pointer; }
+  .kd-opts { margin-top:8px; padding-top:8px; border-top:1px dashed #b9cbf5; font-size:14px; }
+  .kd-opts label { display:inline-flex; align-items:center; gap:5px; margin-right:12px; cursor:pointer; }
+  .kd-opts select { font:inherit; font-size:14px; padding:3px 6px; border:1px solid #9aa1ab; border-radius:6px; background:#fff; margin-top:4px; }
+  .kd-meta { margin-top:6px; font-size:13px; color:#334155; line-height:1.45; }
+  .intent-pick { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+  .intent-pick .btn { font-size:14px; min-height:34px; padding:3px 10px; }
+  .lab-link-box { margin-top:12px; padding:10px 12px; border-radius:10px; background:var(--surface-2); border:1px dashed #9aa1ab; font-size:14px; }
+  .lab-link-box a { display:inline-block; margin-top:4px; font-weight:700; color:var(--accent); text-decoration:none; }
+  .lab-link-box a:hover { text-decoration:underline; }
+  [hidden] { display:none !important; }
 </style>
 </head>
 <body>
 <header class="top">
-  <h1>反話客服台</h1>
-  <nav class="tabs" aria-label="頁面"><a href="index.html" aria-current="page">反話客服台</a><a href="打字語氣測試.html">打字語氣測試</a></nav>
+  <h1>讀不出情緒的客服</h1>
+  <nav class="tabs" aria-label="頁面"><a href="index.html" aria-current="page">讀不出情緒的客服</a><a href="打字語氣測試.html">打字藏著心情嗎？</a></nav>
   <ol class="steps" id="steps" aria-label="怎麼玩">
     <li><span class="n">1</span>選一位顧客，按「傳來」</li>
     <li><span class="n">2</span>看機器人回什麼、結果對不對</li>
@@ -111,6 +126,10 @@
         <p class="note" style="margin:0">聲音是電腦合成的暫代版（在「音檔」資料夾），老師自錄後用同樣檔名蓋過去即可。</p>
       </div>
     </details>
+    <div class="lab-link-box">
+      <div>沒有聲音的文字客服，打字節奏藏著心情嗎？</div>
+      <a href="打字語氣測試.html">前往「打字藏著心情嗎？」收資料與分析 →</a>
+    </div>
   </section>
 
   <!-- 中：聊天視窗 -->
@@ -132,7 +151,21 @@
       <div class="line"><label>訊息含有 <input type="text" id="r1" placeholder="例如：又"></label> 就轉真人</div>
       <div class="line"><label>訊息含有 <input type="text" id="r2" placeholder="例如：自己想辦法"></label> 就轉真人</div>
       <div class="line"><label><input type="checkbox" id="r3" checked> 顧客說「真人、專人、客服人員」一定轉</label></div>
-      <div class="note">多個字詞用「、」隔開。機器人只看得到文字，聽不到語氣。</div>
+      <div class="note">多個字詞用「、」隔開。機器人原本只看得到文字，聽不到語氣。</div>
+    </div>
+
+    <div class="kd-box" id="kdBox">
+      <label class="kd-head"><input type="checkbox" id="rKd"> 啟用擊鍵動態輔助轉接（文字輸入實測用）</label>
+      <div class="kd-opts" id="kdOpts" hidden>
+        <div>
+          <label><input type="radio" name="kdMode" value="stranger" checked> 陌生顧客（無個人基準）</label>
+          <label><input type="radio" name="kdMode" value="known"> 熟客（套用個人基準）</label>
+        </div>
+        <div id="kdWhoWrap" hidden>
+          <select id="kdWho" aria-label="選擇套用哪位同學的個人基準"></select>
+        </div>
+        <div class="kd-meta" id="kdInfo"></div>
+      </div>
     </div>
 
     <details class="fold">
@@ -362,13 +395,176 @@ function listen(v, c, ver, m){
   });
 }
 
-// ===== 機器人處理（只看文字），處理完把判斷過程攤開 =====
-async function respond(text, ctx){
-  const j = textJudge(text), rc = ruleChecks(text), moved = !!rc.reason;
+// ===== 擊鍵動態連動：讀取「打字藏著心情嗎？」的數據門檻與個人基準 =====
+const BRIDGE_KEY = "keystroke-cs-bridge-v1";
+const LAB_KEY = "keystroke-emotion-lab-v2";
+const PAUSE_MS = 600;
+const DEFAULT_BRIDGE = {
+  sourceLabel: "預設示範門檻（尚未同步「打字藏著心情嗎？」）",
+  isDefault: true,
+  thresholds: { relSpeedSlow: 1.32, relDwellHigh: 1.15, rawMsPerCharSlow: 520, rawDwellHigh: 105, pauseCountMin: 2, delRatioMin: 12 },
+  baselines: {},
+  centroids: {}
+};
+
+function loadBridge() {
+  let b = null;
+  try { b = JSON.parse(localStorage.getItem(BRIDGE_KEY) || "null"); } catch (e) {}
+  const res = b && b.thresholds ? { ...DEFAULT_BRIDGE, ...b, isDefault: false, thresholds: { ...DEFAULT_BRIDGE.thresholds, ...b.thresholds }, baselines: { ...(b.baselines || {}) } }
+    : { ...DEFAULT_BRIDGE, thresholds: { ...DEFAULT_BRIDGE.thresholds }, baselines: {} };
+  // 若本機在頁 2 已有實測基準，一併補入熟客選單
+  try {
+    const raw = JSON.parse(localStorage.getItem(LAB_KEY) || "[]");
+    if (Array.isArray(raw)) {
+      const byWho = new Map();
+      for (const r of raw) {
+        if (r && r.g === "B" && r.who && typeof r.msPerChar === "number") {
+          if (!byWho.has(r.who)) byWho.set(r.who, []);
+          byWho.get(r.who).push(r);
+        }
+      }
+      for (const [who, arr] of byWho.entries()) {
+        const dwells = arr.map(x => x.meanDwell).filter(v => v != null && v > 0);
+        res.baselines[who] = {
+          msPerChar: Math.round(arr.reduce((s, x) => s + x.msPerChar, 0) / arr.length),
+          meanDwell: dwells.length ? Math.round(dwells.reduce((s, x) => s + x, 0) / dwells.length) : null,
+          n: arr.length, isDemo: false
+        };
+      }
+    }
+  } catch (e) {}
+  return res;
+}
+let bridge = loadBridge();
+
+const kdEnabled = () => $("rKd").checked;
+const kdMode = () => document.querySelector('input[name="kdMode"]:checked')?.value || "stranger";
+function activeBaseline() {
+  if (kdMode() !== "known") return null;
+  const who = $("kdWho").value;
+  return who && bridge.baselines[who] ? { who, ...bridge.baselines[who] } : null;
+}
+
+function renderKdBox() {
+  const on = kdEnabled();
+  $("kdBox").className = "kd-box" + (on ? " on" : "");
+  $("kdOpts").hidden = !on;
+  $("free").placeholder = on
+    ? "親自演顧客打一句（試試停頓刪改打反話，或單指慢打真心話）…"
+    : "同學也可以自己打一句話試試看機器人…";
+
+  const names = Object.keys(bridge.baselines).sort((a, b) => Number(!!bridge.baselines[a].isDemo) - Number(!!bridge.baselines[b].isDemo));
+  const prev = $("kdWho").value;
+  $("kdWho").innerHTML = names.length
+    ? names.map(w => {
+        const b = bridge.baselines[w];
+        return `<option value="${esc(w)}">${esc(w)}（基準 ${b.msPerChar}ms/字${b.meanDwell ? `・停留 ${b.meanDwell}ms` : ""}）</option>`;
+      }).join("")
+    : `<option value="">尚無個人基準（請先到「打字藏著心情嗎？」做基準對話）</option>`;
+  if (names.includes(prev)) $("kdWho").value = prev;
+
+  const isKnown = kdMode() === "known";
+  $("kdWhoWrap").hidden = !isKnown;
+
+  const t = bridge.thresholds;
+  const base = activeBaseline();
+  const ruleLine = isKnown
+    ? (base
+        ? `熟客基準（${esc(base.who)}）：耗時 ≥ ${t.relSpeedSlow}×、停留 ≥ ${t.relDwellHigh}×、長停頓 ≥ ${t.pauseCountMin} 次、或刪除率 ≥ ${t.delRatioMin}% 即轉真人。`
+        : `目前尚無可套用的個人基準，將暫時退回陌生顧客門檻。`)
+    : `陌生顧客（無基準）：每字耗時 ≥ ${t.rawMsPerCharSlow}ms、平均停留 ≥ ${t.rawDwellHigh}ms、長停頓 ≥ ${t.pauseCountMin} 次、或刪除率 ≥ ${t.delRatioMin}% 即轉真人。`;
+
+  $("kdInfo").innerHTML = `<div>${ruleLine}</div>
+    <div style="margin-top:3px;color:var(--mute)">數據來源：${esc(bridge.sourceLabel)}</div>`;
+}
+
+// 記錄底部輸入框 #free 的毫秒級擊鍵動態
+let freeBuf = null;
+const IGNORED_KEYS = new Set(["Shift","Control","Alt","Meta","CapsLock","Tab","Escape","ArrowLeft","ArrowRight","ArrowUp","ArrowDown"]);
+function resetFreeBuf() {
+  freeBuf = { t0: null, keys: [], activeDown: new Map(), commits: 0, isComposing: false, lastCompEnd: 0 };
+}
+resetFreeBuf();
+
+function finalizeFreeKd(typedText) {
+  if (!freeBuf || !freeBuf.keys.length) return null;
+  const keys = freeBuf.keys;
+  const chars = [...typedText.replace(/\s+/g, "")].length || 1;
+  const first = keys[0].down;
+  const last = Math.max(...keys.map(k => k.up || k.down), first + 50);
+  const totalMs = Math.max(50, last - first);
+  const dwells = keys.filter(k => k.up != null && k.up >= k.down).map(k => Math.min(2000, Math.max(10, k.up - k.down)));
+  let pauseCount = 0, maxPauseMs = 0;
+  for (let i = 1; i < keys.length; i++) {
+    const dd = keys[i].down - keys[i - 1].down;
+    if (dd >= PAUSE_MS) { pauseCount++; if (dd > maxPauseMs) maxPauseMs = dd; }
+  }
+  const delCount = keys.filter(k => k.del).length;
+  return {
+    chars, keyCount: keys.length, totalMs,
+    msPerChar: totalMs / chars,
+    meanDwell: dwells.length ? dwells.reduce((a, b) => a + b, 0) / dwells.length : null,
+    pauseCount, maxPauseMs,
+    delCount, delRatio: (delCount / keys.length) * 100,
+    commits: freeBuf.commits
+  };
+}
+
+function evalKeystroke(kd) {
+  if (!kd) return null;
+  const t = bridge.thresholds;
+  const base = activeBaseline();
+  const useKnown = kdMode() === "known" && !!base;
+  const relSp = useKnown && base.msPerChar > 0 ? kd.msPerChar / base.msPerChar : null;
+  const relDw = useKnown && base.meanDwell > 0 && kd.meanDwell != null ? kd.meanDwell / base.meanDwell : null;
+
+  const checks = [
+    useKnown
+      ? { k:"比基準慢", hit: relSp != null && relSp >= t.relSpeedSlow, detail:`${relSp.toFixed(2)}×（門檻 ≥${t.relSpeedSlow}×）` }
+      : { k:"打字偏慢", hit: kd.msPerChar >= t.rawMsPerCharSlow, detail:`${Math.round(kd.msPerChar)}ms/字（門檻 ≥${t.rawMsPerCharSlow}ms）` },
+    useKnown
+      ? { k:"按鍵停留重", hit: relDw != null && relDw >= t.relDwellHigh, detail: relDw != null ? `${relDw.toFixed(2)}×（門檻 ≥${t.relDwellHigh}×）` : "無法量測" }
+      : { k:"按鍵停留重", hit: kd.meanDwell != null && kd.meanDwell >= t.rawDwellHigh, detail: kd.meanDwell != null ? `${Math.round(kd.meanDwell)}ms（門檻 ≥${t.rawDwellHigh}ms）` : "無法量測" },
+    { k:"長停頓多", hit: kd.pauseCount >= t.pauseCountMin, detail:`${kd.pauseCount} 次（門檻 ≥${t.pauseCountMin}次）` },
+    { k:"刪除改口多", hit: kd.delRatio >= t.delRatioMin, detail:`${kd.delRatio.toFixed(0)}%（門檻 ≥${t.delRatioMin}%）` }
+  ];
+  const hits = checks.filter(c => c.hit);
+
+  // 比對頁 2 各情緒群心（供教學參考）
+  let nearestEmo = null;
+  const cents = Object.entries(bridge.centroids || {});
+  if (cents.length >= 2) {
+    let bestD = Infinity;
+    for (const [emo, c] of cents) {
+      const spDiff = useKnown && relSp != null && c.relSpeed ? (relSp - c.relSpeed) / 0.25
+        : c.rawSpeed ? (kd.msPerChar - c.rawSpeed) / 140 : 0;
+      const dwDiff = useKnown && relDw != null && c.relDwell ? (relDw - c.relDwell) / 0.16
+        : (kd.meanDwell != null && c.rawDwell) ? (kd.meanDwell - c.rawDwell) / 22 : 0;
+      const delDiff = c.delRatio != null ? (kd.delRatio - c.delRatio) / 8 : 0;
+      const d = Math.hypot(spDiff, dwDiff, delDiff);
+      if (d < bestD) { bestD = d; nearestEmo = emo; }
+    }
+  }
+
+  return {
+    useKnown, baseWho: base ? base.who : null, relSp, relDw, checks, hits,
+    hit: hits.length > 0,
+    reason: hits.length ? "擊鍵動態：" + hits.map(h => h.k).join("、") : null,
+    nearestEmo
+  };
+}
+
+// ===== 機器人處理（文字規則＋可選擊鍵動態輔助），處理完把判斷過程攤開 =====
+async function respond(text, ctx, kd = null){
+  const j = textJudge(text), rc = ruleChecks(text);
+  const kdEval = kd ? evalKeystroke(kd) : null;
+  const kdMoved = Boolean(!ctx && kdEnabled() && kdEval && kdEval.hit);
+  const finalReason = rc.reason || (kdMoved ? kdEval.reason : null);
+  const moved = !!finalReason;
   await botTyping();
   if (moved) {
     say("bot", "bot", "我幫您轉給真人客服，請稍等一下。");
-    sys("已轉接真人客服（" + esc(rc.reason) + "）");
+    sys("已轉接真人客服（" + esc(finalReason) + "）");
     await sleep(700);
     say("human", "human", "您好，我是客服小林，剛剛的狀況可以多跟我說一點嗎？");
   } else {
@@ -378,22 +574,46 @@ async function respond(text, ctx){
   }
   if (ctx && ctx.cut && ctx.rest) sys("顧客本來還要說：「" + ctx.rest + "」");
   await sleep(400);
-  const r = log(text, j, rc, ctx);
-  if (ctx) add(`${resTag(r.result)}<b>真實情況：</b>${esc(r.truth)}<span class="so">→ ${r.result.so}</span>`, "outcome " + r.result.cls);
-  else add(`<b>${moved ? "轉給真人" : "機器人自己回了"}。</b> <span class="note">這句是同學自己打的，沒有標準答案——你覺得該不該轉？</span>`, "outcome plain");
+  const r = log(text, j, rc, ctx, kd, kdEval, finalReason);
+  if (ctx) {
+    add(`${resTag(r.result)}<b>真實情況：</b>${esc(r.truth)}<span class="so">→ ${r.result.so}</span>`, "outcome " + r.result.cls);
+  } else {
+    const outEl = add(`
+      <b>${moved ? "機器人決定：轉給真人" : "機器人決定：自動回覆"}</b>（${esc(finalReason || "判成「" + j.label + "」")}）
+      <div class="note" style="margin-top:3px">你剛才演的是哪一種顧客？點一下立即計分進右邊統計：</div>
+      <div class="intent-pick">
+        <button class="btn" data-intent="sincere">真心／平常（不用轉）</button>
+        <button class="btn btn-cool" data-intent="sarcasm">反話／不滿（需要真人）</button>
+        <button class="btn" data-intent="noise">單指慢打／分心（不用轉）</button>
+      </div>`, "outcome plain");
+    outEl.onclick = e => {
+      const btn = e.target.closest("button[data-intent]");
+      if (!btn) return;
+      const map = {
+        sincere: { ver:"真心", need:false, truth:"同學自演：真心／平常留言，其實不用轉真人。" },
+        sarcasm: { ver:"嘲諷", need:true,  truth:"同學自演：反話或不滿，其實需要真人處理。" },
+        noise:   { ver:"干擾", need:false, truth:"同學自演：心情平常，只是慢打或分心干擾。" }
+      }[btn.dataset.intent];
+      r.ver = map.ver; r.needHuman = map.need; r.truth = map.truth;
+      r.result = classify(map.need, r.moved);
+      outEl.className = "outcome " + r.result.cls;
+      outEl.innerHTML = `${resTag(r.result)}<b>真實情況：</b>${esc(r.truth)}<span class="so">→ ${r.result.so}</span>`;
+      renderLog();
+    };
+  }
   const d = document.createElement("details"); d.className = "trace fold";
-  d.innerHTML = traceCard(text, j, rc, ctx); $("msgs").appendChild(d); $("msgs").scrollTop = 1e9;
+  d.innerHTML = traceCard(text, j, rc, ctx, kd, kdEval, finalReason); $("msgs").appendChild(d); $("msgs").scrollTop = 1e9;
   d.addEventListener("toggle", () => { if (d.open) d.scrollIntoView({ block:"nearest", behavior:"smooth" }); });
   setStep(3);
 }
 
-function traceCard(text, j, rc, ctx){
-  const moved = !!rc.reason;
+function traceCard(text, j, rc, ctx, kd, kdEval, finalReason){
+  const moved = !!finalReason;
   const st = c => c.state === "off" ? '<span class="st off">沒開</span>'
     : c.state === "empty" ? '<span class="st off">沒填</span>'
     : c.state === "hit" ? `<span class="st hit">出現「${esc(c.hit)}」</span>`
     : `<span class="st miss">沒出現「${c.words.map(esc).join("、")}」</span>`;
-  let cmp = "", unused = "";
+  let cmp = "", unused = "", kdStep = "";
   if (ctx && ctx.cut) {
     const fj = textJudge(ctx.c.text), fr = transferReason(ctx.c.text);
     const same = (!!fr === moved) && fj.label === j.label;
@@ -403,20 +623,33 @@ function traceCard(text, j, rc, ctx){
   if (ctx && !ctx.hidden) {
     const a = audioFacts(ctx.v), o = audioFacts(ctx.c.versions[ctx.ver === "真心" ? "嘲諷" : "真心"]);
     unused = `<div class="unused">${icon("ear")} <b>聲音裡有、機器人沒用到的：</b>這一版講了 ${a.dur.toFixed(1)} 秒（另一版 ${o.dur.toFixed(1)} 秒），
-      中間停頓 ${a.n} 次${a.n ? `，最長停 ${a.max.toFixed(1)} 秒` : ""}（另一版 ${o.n} 次${o.n ? `，最長 ${o.max.toFixed(1)} 秒` : ""}）。</div>`;
+      中間停頓 ${a.n} 次${a.n ? `，最長停 ${a.max.toFixed(1)} 秒` : ""}（另一版 ${o.n} 次${o.n ? `，最長 ${o.n.toFixed(1)} 秒` : ""}）。</div>`;
   } else if (ctx) unused = `<div class="unused">${icon("ear")} 只看文字模式：聲音線索先不顯示。</div>`;
-  const brief = moved ? "轉真人" : `判成「${j.label}」`;
-  return `<summary>${icon("bot")} <b>機器人怎麼判斷的：</b>只看文字 → ${brief}<span class="val">點開看</span></summary><div class="body"><ol>
+
+  if (!ctx && kd && kdEval) {
+    const kdSummary = `每字 ${Math.round(kd.msPerChar)}ms、平均停留 ${kd.meanDwell != null ? Math.round(kd.meanDwell) + "ms" : "—"}、長停頓 ${kd.pauseCount} 次、刪除率 ${kd.delRatio.toFixed(0)}%`;
+    if (kdEnabled()) {
+      const modeLbl = kdEval.useKnown ? `熟客基準（${esc(kdEval.baseWho)}）` : "陌生顧客（無個人基準）";
+      kdStep = `<li><b>再查擊鍵動態（${modeLbl}）：</b>${kdEval.checks.map(c => `${c.k} ${c.hit ? `<span class="st hit">命中 ${c.detail}</span>` : `<span class="st miss">未中 ${c.detail}</span>`}`).join("；")}
+        ${kdEval.nearestEmo ? `；節奏最接近全班的「${esc(kdEval.nearestEmo)}」` : ""} → <b>${kdEval.hit ? "觸發轉真人" : "節奏正常"}</b></li>`;
+    } else {
+      unused = `<div class="unused"><b>打字裡有、機器人沒用到的：</b>${kdSummary}${kdEval.nearestEmo ? `（對照數據較像「${esc(kdEval.nearestEmo)}」）` : ""}。勾選右邊「啟用擊鍵動態輔助」就會納入判斷。</div>`;
+    }
+  }
+
+  const brief = moved ? `轉真人（${esc(finalReason)}）` : `判成「${j.label}」`;
+  return `<summary>${icon("bot")} <b>機器人怎麼判斷的：</b>${kdEnabled() && !ctx ? "文字＋擊鍵動態" : "只看文字"} → ${brief}<span class="val">點開看</span></summary><div class="body"><ol>
     <li><b>讀到的文字：</b>「${mark(text, [...j.hits, ...rc.hitWords]) || "（空的）"}」${ctx && ctx.cut ? ` <span class="note">第 ${ctx.at.toFixed(1)} 秒被插話，只有這一段</span>` : ""}</li>
-    <li><b>先查轉接條件：</b>${rc.checks.map(c => c.name + " " + st(c)).join("；")} → <b>${moved ? "轉真人" : "不轉接"}</b></li>
-    <li><b>再做文字判讀：</b>${moved ? "已經轉接，不用自動回覆。（" : ""}${j.hits.length ? "找到正面字「" + j.hits.map(esc).join("、") + "」" : "沒有找到正面字"} → 判成「${j.label}」${moved ? "）" : ""}</li>
+    <li><b>先查文字轉接條件：</b>${rc.checks.map(c => c.name + " " + st(c)).join("；")} → <b>${rc.reason ? "轉真人" : "不轉接"}</b></li>
+    ${kdStep}
+    <li><b>文字語氣判讀：</b>${moved ? "已經轉接，不用自動回覆。（" : ""}${j.hits.length ? "找到正面字「" + j.hits.map(esc).join("、") + "」" : "沒有找到正面字"} → 判成「${j.label}」${moved ? "）" : ""}</li>
     ${cmp}</ol>${unused}</div>`;
 }
 
-function log(text, j, rc, ctx){
-  const moved = !!rc.reason;
+function log(text, j, rc, ctx, kd, kdEval, finalReason){
+  const moved = !!finalReason;
   let result = { k: moved ? "轉真人" : "自動回覆", cls:"", ic: moved ? "headset" : "bot", so:"" };
-  let truth = "同學自己打的，沒有標準答案", ver = "自訂", barge = "", changed = false;
+  let truth = "同學自己打的，點左側按鈕揭曉意圖", ver = "自訂", barge = "", changed = false;
   if (ctx) { ver = ctx.ver; truth = ctx.v.truth; result = classify(ctx.v.needHuman, moved); }
   if (ctx && ctx.cut) {
     const fj = textJudge(ctx.c.text), fr = transferReason(ctx.c.text);
@@ -424,10 +657,11 @@ function log(text, j, rc, ctx){
     barge = `第 ${ctx.at.toFixed(1)} 秒插話，只聽到「${text || "…"}」` +
             (changed ? `；聽完的話會${fr ? "轉真人" : "判成「" + fj.label + "」"}` : "；聽完也一樣");
   } else if (ctx && ctx.waited) barge = "有人喊停，機器人等顧客說完";
-  const r = { n: rows.length + 1, who: ctx ? ctx.c.who : "同學", id: ctx ? ctx.c.id : "me", text: ctx ? ctx.c.text : text,
+  const r = { n: rows.length + 1, who: ctx ? ctx.c.who : "同學打字", id: ctx ? ctx.c.id : "me", text: ctx ? ctx.c.text : text,
               ver, hidden: ctx && ctx.hidden, moved, needHuman: ctx ? ctx.v.needHuman : undefined,
-              act: moved ? "轉真人：" + rc.reason : "自動回覆：判成「" + j.label + "」", truth, result,
-              cut: !!(ctx && ctx.cut), changed, barge };
+              act: moved ? "轉真人：" + finalReason : "自動回覆：判成「" + j.label + "」", truth, result,
+              cut: !!(ctx && ctx.cut), changed, barge,
+              kdText: kd ? `每字 ${Math.round(kd.msPerChar)}ms・停留 ${kd.meanDwell != null ? Math.round(kd.meanDwell) + "ms" : "—"}・停頓 ${kd.pauseCount}次・刪除 ${kd.delRatio.toFixed(0)}%` : "" };
   rows.push(r); renderLog(); return r;
 }
 
@@ -454,6 +688,7 @@ function renderLog(){
       <div class="body">
       <div>#${r.n}「${esc(r.text)}」</div>
       <div><span class="k">機器人：</span>${esc(r.act)}</div>
+      ${r.kdText ? `<div><span class="k">擊鍵節奏：</span>${esc(r.kdText)}</div>` : ""}
       <div><span class="k">真實情況：</span>${esc(r.truth)}</div>
       ${r.barge ? `<div><span class="res ${r.changed ? "pur" : ""}">${icon("hand")}${r.changed ? "搶話改判" : "插話"}</span> ${esc(r.barge)}</div>` : ""}
     </div></details>`).join("");
@@ -480,20 +715,57 @@ $("cases").addEventListener("click", e => {
 });
 async function sendFree(){
   const t = $("free").value.trim(); if (!t || busy) return;
+  const kd = finalizeFreeKd(t);
+  resetFreeBuf();
   busy = true; $("free").value = ""; setStep(2);
   say("me", "me", esc(t));
-  await respond(t, null);
+  await respond(t, null, kd);
   busy = false;
 }
 $("sendFree").onclick = sendFree;
 $("barge").onclick = () => live && live.barge();
-$("free").addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) sendFree(); });
-$("clearChat").onclick = () => { $("msgs").innerHTML = ""; hello(); };
+
+const freeEl = $("free");
+freeEl.addEventListener("compositionstart", () => { freeBuf.isComposing = true; });
+freeEl.addEventListener("compositionend", () => {
+  freeBuf.isComposing = false;
+  freeBuf.lastCompEnd = performance.now();
+  freeBuf.commits++;
+});
+freeEl.addEventListener("keydown", e => {
+  if (e.key === "Enter") {
+    const justCommitted = (performance.now() - freeBuf.lastCompEnd) < 120;
+    if (!e.isComposing && !freeBuf.isComposing && e.keyCode !== 229 && !justCommitted) {
+      e.preventDefault();
+      sendFree();
+    }
+    return;
+  }
+  if (e.repeat || IGNORED_KEYS.has(e.key)) return;
+  if (freeBuf.t0 === null) freeBuf.t0 = performance.now();
+  const code = e.code || e.key;
+  const idx = freeBuf.keys.push({ down: Math.round(performance.now() - freeBuf.t0), up: null, code, del: e.key === "Backspace" || e.key === "Delete" }) - 1;
+  freeBuf.activeDown.set(code, idx);
+});
+freeEl.addEventListener("keyup", e => {
+  if (freeBuf.t0 === null) return;
+  const code = e.code || e.key;
+  const idx = freeBuf.activeDown.get(code);
+  if (idx != null) {
+    freeBuf.keys[idx].up = Math.round(performance.now() - freeBuf.t0);
+    freeBuf.activeDown.delete(code);
+  }
+});
+// 不在清空文字框時重設 freeBuf，這樣「打了真話又全部刪掉重打客套話」的刪除次數才會完整保留！
+$("rKd").onchange = () => { bridge = loadBridge(); renderKdBox(); setStep(1); };
+document.querySelectorAll('input[name="kdMode"]').forEach(r => r.onchange = renderKdBox);
+$("kdWho").onchange = renderKdBox;
+$("clearChat").onclick = () => { $("msgs").innerHTML = ""; resetFreeBuf(); hello(); };
 $("textOnly").onchange = renderCases;
 ["r1","r2","r3"].forEach(id => $(id).addEventListener("input", renderSim));
 function hello(){
   say("bot", "bot", "您好，我是小幫手，有什麼可以幫您的嗎？");
-  sys("同學：從左邊選一位顧客，按「傳來」開始");
+  sys("同學：從左邊選一位顧客按「傳來」，或直接在下方輸入框演顧客打字試試機器人");
 }
 // 引導條：1 傳來 → 2 看結果 → 3 改條件；改完條件又回到 1
 function setStep(n){
@@ -502,10 +774,16 @@ function setStep(n){
   });
 }
 const POLICY_NAME = { now:"馬上接話", wait:"等說完", pause:"停頓就搶" };
-document.querySelectorAll("input[name=policy]").forEach(r => r.onchange = () => $("policyVal").textContent = POLICY_NAME[policy()]);
+document.querySelectorAll("input[name=policy]").forEach(r => r.onchange = () => { $("policyVal").textContent = POLICY_NAME[r.value]; });
 ["r1","r2","r3"].forEach(id => $(id).addEventListener("input", () => { if (rows.length && !busy) setStep(1); }));
 
-renderCases(); renderLog(); renderSim(); hello(); setStep(1);
+renderCases(); renderLog(); renderSim(); renderKdBox(); hello(); setStep(1);
+if (new URLSearchParams(location.search).get("from") === "lab") {
+  $("rKd").checked = true;
+  bridge = loadBridge();
+  renderKdBox();
+  sys("已匯入「打字藏著心情嗎？」的擊鍵動態門檻！試著在下方輸入框親自打一句反話，或故意單指慢打測試機器人。");
+}
 </script>
 </body>
 </html>
