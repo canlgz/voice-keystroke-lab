@@ -219,8 +219,8 @@
     <div id="oaiFields" class="api-row">
       <input type="password" id="oaiKey" class="key-inp" placeholder="貼上 OpenAI API Key（sk-...）" autocomplete="off">
       <select id="oaiModel" aria-label="OpenAI 語音模型">
-        <option value="gpt-4o-audio-preview">gpt-4o-audio-preview（最準・原生聽語氣）</option>
-        <option value="gpt-4o-mini-audio-preview">gpt-4o-mini-audio-preview（快速・較省額度）</option>
+        <option value="gpt-4o-mini-audio-preview">gpt-4o-mini-audio-preview（預設・最划算・原生聽語氣）</option>
+        <option value="gpt-4o-audio-preview">gpt-4o-audio-preview（旗艦版・最細膩）</option>
       </select>
       <button type="button" class="btn btn-primary btn-sm" id="testOaiBtn">測試連線</button>
       <button type="button" class="btn btn-sm" id="clearOaiBtn">清除金鑰</button>
@@ -678,15 +678,15 @@ function inferVoiceEmotions(feats, baseline) {
 function loadOaiCfg() {
   try {
     const c = JSON.parse(localStorage.getItem(OAI_CFG_KEY) || "null");
-    if (c) return { engine: c.engine || "local", model: c.model || "gpt-4o-audio-preview", key: c.key || "", remember: c.remember !== false };
+    if (c) return { engine: c.engine || "local", model: c.model || "gpt-4o-mini-audio-preview", key: c.key || "", remember: c.remember !== false };
   } catch (e) {}
-  return { engine: "local", model: "gpt-4o-audio-preview", key: "", remember: true };
+  return { engine: "local", model: "gpt-4o-mini-audio-preview", key: "", remember: true };
 }
 let oaiCfg = loadOaiCfg();
 
 function saveOaiCfg() {
   oaiCfg.engine = document.querySelector('input[name="aiEngine"]:checked')?.value || "local";
-  oaiCfg.model = $("oaiModel").value || "gpt-4o-audio-preview";
+  oaiCfg.model = $("oaiModel").value || "gpt-4o-mini-audio-preview";
   oaiCfg.key = $("oaiKey").value.trim();
   oaiCfg.remember = $("rememberKey").checked;
   try {
