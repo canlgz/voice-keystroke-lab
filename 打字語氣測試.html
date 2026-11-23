@@ -1522,18 +1522,11 @@ function renderStatsAndModel(records) {
   const baseCount = bridge ? Object.keys(bridge.baselines).length : 0;
   const bridgeHtml = bridge ? `
     <div class="bridge-card">
-      <h3>帶回「讀不出情緒的客服」實測</h3>
-      <p class="note" style="margin:0;color:#1e3a8a">
-        系統已從目前 <b>${esc(bridge.sourceLabel)}</b> 自動推導客服轉接門檻（並同步 ${baseCount} 位受測者的個人基準）：
+      <h3>跨模態對照：打字節奏 vs. 真人說話語氣</h3>
+      <p class="note" style="margin:0 0 8px;color:#1e3a8a">
+        這一頁檢驗「打字節奏（擊鍵動態）」藏著多少情緒；點下方可切換到另一半對照實驗，直接用麥克風唸出客服句子，實測 AI 能不能從語音辨識出真實情緒！
       </p>
-      <div class="vals">
-        <span>熟客偏慢 ≥ ${t.relSpeedSlow}×</span>
-        <span>熟客重敲停留 ≥ ${t.relDwellHigh}×</span>
-        <span>陌生客偏慢 ≥ ${t.rawMsPerCharSlow} ms/字</span>
-        <span>長停頓 ≥ ${t.pauseCountMin} 次</span>
-        <span>刪除率 ≥ ${t.delRatioMin}%</span>
-      </div>
-      <a class="btn btn-primary btn-sm" href="index.html?from=lab" id="goCsBtn">帶著這組數據去「讀不出情緒的客服」實測 →</a>
+      <a class="btn btn-primary btn-sm" href="index.html" id="goCsBtn">前往「讀不出情緒的客服（語音實測）」對照 →</a>
     </div>` : "";
 
   $("statsBox").innerHTML = `
