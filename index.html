@@ -39,9 +39,25 @@
                border:1px solid var(--line); border-radius:12px; padding:10px 14px; }
   .top-strip label { font-size:14px; font-weight:600; color:var(--mute); }
   .top-strip input[type=text] { width:7.5em; font-size:15px; padding:5px 8px; }
-  .base-badge { margin-left:auto; font-size:13px; padding:4px 10px; border-radius:99px; font-weight:600; }
+  .base-badge { font-size:13px; padding:4px 10px; border-radius:99px; font-weight:600; }
   .base-badge.ok { background:var(--ok-soft); color:#14532d; }
   .base-badge.none { background:var(--warn-soft); color:#5c4100; }
+  .engine-btn { margin-left:auto; border:1px solid var(--line); background:var(--surface-2); color:var(--ink);
+                border-radius:99px; padding:4px 12px; font-size:13px; font-weight:700; cursor:pointer; }
+  .engine-btn.oai { background:#e6f4ea; color:#14532d; border-color:#a7dfc0; }
+  .engine-btn:hover { filter:brightness(.96); }
+
+  .api-panel { background:var(--surface); border:1px solid #bfd2fb; border-radius:12px; padding:12px 16px;
+               box-shadow:0 2px 8px rgba(36,86,201,.06); font-size:14px; }
+  .api-panel .api-row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:8px; }
+  .api-panel input[type=password], .api-panel input[type=text], .api-panel select {
+    font:inherit; font-size:14px; padding:6px 9px; border:1px solid #9aa1ab; border-radius:7px; background:#fff; color:var(--ink);
+  }
+  .api-panel .key-inp { flex:1; min-width:220px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+  .api-msg { margin-top:6px; font-size:13px; }
+  .api-msg.ok { color:var(--ok); font-weight:600; }
+  .api-msg.bad { color:var(--bad); font-weight:600; }
+  .tone-note { margin-top:8px; padding:8px 10px; border-radius:8px; background:#eef4ff; color:#1e3a8a; font-size:13px; line-height:1.5; }
 
   /* 題目選擇條（精簡藥丸列） */
   .prompt-strip { display:flex; gap:6px; flex-wrap:wrap; }
@@ -188,6 +204,33 @@
     <input type="text" id="who" value="同學甲" maxlength="16">
     <button class="btn btn-sm" id="nextWho">換下一位</button>
     <span id="baseBadge" class="base-badge none">尚未錄製個人平靜基準（建議先錄第 1 題）</span>
+    <button type="button" class="engine-btn" id="engineBtn" aria-expanded="false">AI 引擎：本機聲學（點此接入 OpenAI）</button>
+  </section>
+
+  <section class="api-panel" id="apiPanel" hidden>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+      <b>語音情緒辨識引擎設定（支援 OpenAI 原生聽音模型）</b>
+      <button type="button" class="btn btn-sm" id="closeApiBtn">收起</button>
+    </div>
+    <div class="api-row">
+      <label style="cursor:pointer"><input type="radio" name="aiEngine" value="local" checked> 本機聲學估算（免費免金鑰）</label>
+      <label style="cursor:pointer"><input type="radio" name="aiEngine" value="openai"> <b>OpenAI 原生語音聽辨</b>（直接聽音檔語氣，精準辨識生氣／反諷）</label>
+    </div>
+    <div id="oaiFields" class="api-row">
+      <input type="password" id="oaiKey" class="key-inp" placeholder="貼上 OpenAI API Key（sk-...）" autocomplete="off">
+      <select id="oaiModel" aria-label="OpenAI 語音模型">
+        <option value="gpt-4o-audio-preview">gpt-4o-audio-preview（最準・原生聽語氣）</option>
+        <option value="gpt-4o-mini-audio-preview">gpt-4o-mini-audio-preview（快速・較省額度）</option>
+      </select>
+      <button type="button" class="btn btn-primary btn-sm" id="testOaiBtn">測試連線</button>
+      <button type="button" class="btn btn-sm" id="clearOaiBtn">清除金鑰</button>
+    </div>
+    <div class="api-row" style="margin-top:6px">
+      <label style="font-size:13px;color:var(--mute);cursor:pointer">
+        <input type="checkbox" id="rememberKey" checked> 記住在此瀏覽器（金鑰只存在您的電腦本機，直接傳送至 api.openai.com）
+      </label>
+    </div>
+    <div class="api-msg" id="apiMsg"></div>
   </section>
 
   <div class="prompt-strip" id="promptStrip" role="tablist" aria-label="選擇客服語音情境"></div>
@@ -324,6 +367,7 @@ const EMO_META = {
 };
 const DETECT_EMOS = ["真心開心", "冷淡嘲諷", "激動生氣", "放棄委屈", "平靜基準"];
 const STORAGE_KEY = "voice-emotion-cs-v1";
+const OAI_CFG_KEY = "voice-oai-cfg-v1";
 
 // 數據科學可選聲學特徵
 const FEATURES = [
@@ -362,6 +406,7 @@ function textOnlyReply(text) {
 // ===== 2. 狀態與儲存 =====
 let records = [];
 const audioUrlMap = new Map(); // uid -> ObjectURL (僅本頁工作階段可重播原音)
+const audioBufMap = new Map(); // uid -> AudioBuffer (供切換 OpenAI 後免重錄直接重新聽辨)
 let curPromptId = "V-0";
 let currentView = "exp"; // exp | admin
 let adminTab = "scatter";
@@ -624,8 +669,202 @@ function inferVoiceEmotions(feats, baseline) {
 
   return {
     hasBase, spRatio: +spRatio.toFixed(2), pRatio: +pRatio.toFixed(2), dbDiff: +dbDiff.toFixed(1),
-    probs, topEmo, negScore, needHumanAI, voiceReply, aiReason
+    probs, topEmo, negScore, needHumanAI, voiceReply, aiReason,
+    engineLabel: "本機聲學估算", transcript: null, toneNote: null
   };
+}
+
+// ===== 4B. OpenAI 原生語音聽辨引擎（AudioBuffer → 16kHz WAV Base64 → gpt-4o-audio-preview） =====
+function loadOaiCfg() {
+  try {
+    const c = JSON.parse(localStorage.getItem(OAI_CFG_KEY) || "null");
+    if (c) return { engine: c.engine || "local", model: c.model || "gpt-4o-audio-preview", key: c.key || "", remember: c.remember !== false };
+  } catch (e) {}
+  return { engine: "local", model: "gpt-4o-audio-preview", key: "", remember: true };
+}
+let oaiCfg = loadOaiCfg();
+
+function saveOaiCfg() {
+  oaiCfg.engine = document.querySelector('input[name="aiEngine"]:checked')?.value || "local";
+  oaiCfg.model = $("oaiModel").value || "gpt-4o-audio-preview";
+  oaiCfg.key = $("oaiKey").value.trim();
+  oaiCfg.remember = $("rememberKey").checked;
+  try {
+    localStorage.setItem(OAI_CFG_KEY, JSON.stringify({
+      engine: oaiCfg.engine,
+      model: oaiCfg.model,
+      remember: oaiCfg.remember,
+      key: oaiCfg.remember ? oaiCfg.key : ""
+    }));
+  } catch (e) {}
+  renderEngineBadge();
+}
+
+function renderEngineBadge() {
+  const activeOai = oaiCfg.engine === "openai" && oaiCfg.key.length > 10;
+  const btn = $("engineBtn");
+  btn.className = "engine-btn" + (activeOai ? " oai" : "");
+  btn.textContent = activeOai
+    ? `✓ AI 引擎：OpenAI (${oaiCfg.model.replace("-preview", "")})`
+    : oaiCfg.engine === "openai"
+      ? "AI 引擎：OpenAI（請填入 API Key）"
+      : "AI 引擎：本機聲學（點此接入 OpenAI）";
+}
+
+function audioBufferToWavBase64(audioBuf, targetSr = 16000) {
+  const src = audioBuf.getChannelData(0);
+  const srcSr = audioBuf.sampleRate;
+  const ratio = srcSr / targetSr;
+  const outLen = Math.max(1, Math.floor(src.length / ratio));
+  const buffer = new ArrayBuffer(44 + outLen * 2);
+  const view = new DataView(buffer);
+  const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+
+  writeStr(0, "RIFF");
+  view.setUint32(4, 36 + outLen * 2, true);
+  writeStr(8, "WAVE");
+  writeStr(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);           // PCM
+  view.setUint16(22, 1, true);           // Mono
+  view.setUint32(24, targetSr, true);
+  view.setUint32(28, targetSr * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, "data");
+  view.setUint32(40, outLen * 2, true);
+
+  let pos = 44;
+  for (let i = 0; i < outLen; i++) {
+    const idx = i * ratio;
+    const i0 = Math.floor(idx), i1 = Math.min(src.length - 1, i0 + 1);
+    const frac = idx - i0;
+    const sample = Math.max(-1, Math.min(1, src[i0] * (1 - frac) + src[i1] * frac));
+    view.setInt16(pos, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+    pos += 2;
+  }
+
+  const bytes = new Uint8Array(buffer);
+  let bin = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+
+async function analyzeWithOpenAI(audioBuf, localFallback) {
+  const wavB64 = audioBufferToWavBase64(audioBuf, 16000);
+  const prompt = [
+    "你是一位專業的繁體中文語音情緒分析師與資深客服系統。",
+    "請直接「聆聽這段真實語音的語氣、語調、停頓、音量力道、壓抑感、反諷感或急促感」，絕對不要只看字面文字！",
+    "很多客訴顧客嘴上說「服務真好」「沒關係」「好棒喔」，但語氣其實充滿生氣、嘲諷或委屈放棄。",
+    "請只回傳一個合法 JSON 物件（不要加 Markdown 標記），欄位格式如下：",
+    "{",
+    '  "transcript": "你實際聽到的說話內容（繁體中文）",',
+    '  "probs": { "真心開心": 0, "冷淡嘲諷": 0, "激動生氣": 0, "放棄委屈": 0, "平靜基準": 0 },',
+    '  "tone_note": "用 1–2 句白話說明你從聲音裡聽出什麼線索（例如語氣緊繃、重音位置、停頓、音量或尾音）",',
+    '  "need_human": true 或 false（只要偵測到生氣、反諷、委屈放棄或不滿就設為 true）,',
+    '  "customer_service_reply": "給顧客最得體的一句繁體中文客服回覆（若 need_human 為 true，請先同理安撫並表明立刻轉接真人專員）"',
+    "}",
+    "注意：probs 五個整數加起來必須剛好等於 100。"
+  ].join("\n");
+
+  const resp = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer " + oaiCfg.key
+    },
+    body: JSON.stringify({
+      model: oaiCfg.model,
+      modalities: ["text"],
+      temperature: 0.2,
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "text", text: prompt },
+            { type: "input_audio", input_audio: { data: wavB64, format: "wav" } }
+          ]
+        }
+      ]
+    })
+  });
+
+  if (!resp.ok) {
+    let detail = `HTTP ${resp.status}`;
+    try { const j = await resp.json(); if (j?.error?.message) detail = j.error.message; } catch (e) {}
+    throw new Error(detail);
+  }
+  const data = await resp.json();
+  const content = data?.choices?.[0]?.message?.content || "";
+  const m = content.match(/\{[\s\S]*\}/);
+  if (!m) throw new Error("模型未回傳可解析的 JSON 格式");
+  const parsed = JSON.parse(m[0]);
+
+  const probs = {};
+  let sum = 0;
+  for (const k of DETECT_EMOS) {
+    const v = Math.max(0, Math.round(Number(parsed?.probs?.[k]) || 0));
+    probs[k] = v;
+    sum += v;
+  }
+  if (sum <= 0) return localFallback;
+  for (const k of DETECT_EMOS) probs[k] = Math.round((probs[k] / sum) * 100);
+  const topEmo = DETECT_EMOS.slice().sort((a, b) => probs[b] - probs[a])[0];
+  probs[topEmo] += 100 - Object.values(probs).reduce((a, b) => a + b, 0);
+
+  const negScore = probs["冷淡嘲諷"] + probs["激動生氣"] + probs["放棄委屈"];
+  const needHumanAI = typeof parsed.need_human === "boolean" ? parsed.need_human : negScore >= 45;
+
+  return {
+    ...localFallback,
+    probs,
+    topEmo,
+    negScore,
+    needHumanAI,
+    voiceReply: parsed.customer_service_reply || localFallback.voiceReply,
+    aiReason: `OpenAI（${oaiCfg.model}）直接聆聽音檔：主要辨識為「${topEmo}」${probs[topEmo]}%（負向成分 ${negScore}%），決定${needHumanAI ? "轉接真人客服" : "自動回覆"}。`,
+    engineLabel: `OpenAI ${oaiCfg.model}`,
+    transcript: parsed.transcript || null,
+    toneNote: parsed.tone_note || null
+  };
+}
+
+async function testOpenAIConnection() {
+  saveOaiCfg();
+  const msg = $("apiMsg");
+  if (!oaiCfg.key) {
+    msg.className = "api-msg bad";
+    msg.textContent = "請先貼上 OpenAI API Key（sk-...）。";
+    return;
+  }
+  msg.className = "api-msg";
+  msg.textContent = "正在測試 OpenAI 金鑰與連線…";
+  try {
+    const r = await fetch("https://api.openai.com/v1/models", {
+      headers: { "Authorization": "Bearer " + oaiCfg.key }
+    });
+    if (!r.ok) {
+      let err = `HTTP ${r.status}`;
+      try { const j = await r.json(); if (j?.error?.message) err = j.error.message; } catch (e) {}
+      throw new Error(err);
+    }
+    const j = await r.json();
+    const ids = new Set((j.data || []).map(x => x.id));
+    const hasModel = ids.has(oaiCfg.model);
+    // 測試成功自動切到 OpenAI 模式
+    document.querySelector('input[name="aiEngine"][value="openai"]').checked = true;
+    saveOaiCfg();
+    msg.className = "api-msg ok";
+    msg.textContent = hasModel
+      ? `✓ 連線成功！已啟用 OpenAI 原生聽音模型（${oaiCfg.model}），現在直接按紅色錄音鈕測試即可。`
+      : `✓ 金鑰有效並已啟用 OpenAI（提醒：若 ${oaiCfg.model} 無法呼叫，可改選另一個模型）。`;
+  } catch (e) {
+    msg.className = "api-msg bad";
+    msg.textContent = `連線失敗：${e.message}`;
+  }
 }
 
 // ===== 5. 視圖一：受試者語音實測介面 =====
@@ -734,7 +973,7 @@ async function toggleRecording() {
   }
 }
 
-async function processAudioBlob(blob, sourceType, isDemo, overridePrompt = null, overrideWho = null) {
+async function processAudioBlob(blob, sourceType, isDemo, overridePrompt = null, overrideWho = null, forceLocal = false) {
   const p = overridePrompt || PROMPTS.find(x => x.id === curPromptId) || PROMPTS[0];
   const who = overrideWho || whoNow();
   const actx = new (window.AudioContext || window.webkitAudioContext)();
@@ -743,8 +982,22 @@ async function processAudioBlob(blob, sourceType, isDemo, overridePrompt = null,
     const audioBuf = await actx.decodeAudioData(arrBuf);
     const feats = analyzeAudioBuffer(audioBuf, p.text);
     const base = getVoiceBaseline(who);
-    const emoRes = inferVoiceEmotions(feats, p.emo === "平靜基準" ? null : base);
-    const txtRes = textOnlyReply(p.text);
+    let emoRes = inferVoiceEmotions(feats, p.emo === "平靜基準" ? null : base);
+
+    const useOai = !forceLocal && oaiCfg.engine === "openai" && oaiCfg.key.length > 10;
+    if (useOai) {
+      if (!overridePrompt) $("recStatus").textContent = `正在傳送 WAV 音檔給 OpenAI（${oaiCfg.model}）原生聆聽語氣…`;
+      try {
+        emoRes = await analyzeWithOpenAI(audioBuf, emoRes);
+      } catch (oaiErr) {
+        if (!overridePrompt) {
+          $("recErr").textContent = `OpenAI 語音呼叫失敗（${oaiErr.message}），本次已自動退回本機聲學估算。`;
+          $("recErr").style.display = "block";
+        }
+      }
+    }
+
+    const txtRes = textOnlyReply(emoRes.transcript || p.text);
 
     const rec = {
       uid: uidGen(),
@@ -766,12 +1019,13 @@ async function processAudioBlob(blob, sourceType, isDemo, overridePrompt = null,
 
     const url = URL.createObjectURL(blob);
     audioUrlMap.set(rec.uid, url);
+    audioBufMap.set(rec.uid, audioBuf);
     records.push(rec);
     saveRecords();
     inspectedUid = rec.uid;
 
     if (!overridePrompt) {
-      $("recStatus").textContent = `分析完成！已擷取 ${feats.speechDur} 秒語音聲學特徵（${sourceType}）。`;
+      $("recStatus").textContent = `分析完成（${rec.engineLabel}）！已擷取 ${feats.speechDur} 秒語音聲學特徵。`;
       renderExpTop();
       renderExpResult(rec);
     }
@@ -859,8 +1113,11 @@ function renderExpResult(r) {
   $("resCard").innerHTML = `
     <div class="audio-bar">
       <span class="tag ${r.trueEmo}">剛才題目：${r.trueEmo}</span>
+      <span class="tag demo-pill">${esc(r.engineLabel || "本機聲學估算")}</span>
       <span class="note">${esc(r.who)} · ${esc(r.sourceType)}</span>
       ${url ? `<audio controls src="${url}"></audio>` : ""}
+      ${audioBufMap.has(r.uid) && oaiCfg.key.length > 10 && !(r.engineLabel || "").startsWith("OpenAI")
+        ? `<button type="button" class="btn btn-sm" id="reanalyzeOaiBtn">改用 OpenAI 重新聽辨</button>` : ""}
     </div>
 
     <div class="emo-mix-grid">
@@ -876,9 +1133,8 @@ function renderExpResult(r) {
               <div class="mix-track"><div class="mix-fill" style="width:${r.probs[e]}%;background:${EMO_META[e].color}"></div></div>
             </div>`).join("")}
         </div>
-        <p class="note" style="margin:8px 0 0;font-size:13px">
-          ${r.hasBase ? "已對照你剛才錄的個人平靜基準進行校正。" : "尚未錄個人基準（V-0），目前以一般男女混合門檻推估；建議錄一題平靜基準再對照準確度！"}
-        </p>
+        ${r.toneNote ? `<div class="tone-note"><b>AI 聽到的語氣線索：</b>${esc(r.toneNote)}${r.transcript ? `<br><span class="note">聽辨逐字稿：「${esc(r.transcript)}」</span>` : ""}</div>`
+          : `<p class="note" style="margin:8px 0 0;font-size:13px">${r.hasBase ? "已對照你剛才錄的個人平靜基準進行校正。" : "尚未錄個人基準（V-0），目前以一般男女混合門檻推估；想更準確辨識生氣與反諷，建議點上方切換為 OpenAI 原生聽音模型！"}</p>`}
       </div>
 
       <div>
@@ -945,6 +1201,24 @@ function renderExpResult(r) {
   };
   if ($("nextPromptBtn")) {
     $("nextPromptBtn").onclick = () => selectPrompt(nextP.id);
+  }
+  if ($("reanalyzeOaiBtn")) {
+    $("reanalyzeOaiBtn").onclick = async () => {
+      const btn = $("reanalyzeOaiBtn");
+      const buf = audioBufMap.get(r.uid);
+      if (!buf) return;
+      btn.disabled = true; btn.textContent = "OpenAI 聽辨中…";
+      try {
+        const res = await analyzeWithOpenAI(buf, r);
+        Object.assign(r, res);
+        saveRecords();
+        renderExpResult(r);
+      } catch (e) {
+        $("recErr").textContent = `OpenAI 聽辨失敗：${e.message}`;
+        $("recErr").style.display = "block";
+        btn.disabled = false; btn.textContent = "改用 OpenAI 重新聽辨";
+      }
+    };
   }
 }
 
@@ -1212,6 +1486,7 @@ function inspectVoiceRecord(r) {
   $("inspector").innerHTML = `
     <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:8px">
       <span class="tag ${r.trueEmo}">真實：${r.trueEmo}</span>
+      <span class="tag demo-pill">${esc(r.engineLabel || "本機聲學估算")}</span>
       <b>${esc(r.who)}</b>
       <span class="note">${r.promptId} · ${esc(r.sourceType)}</span>
       ${r.isDemo ? '<span class="tag demo-pill">示範音檔</span>' : ""}
@@ -1236,6 +1511,7 @@ function inspectVoiceRecord(r) {
           <div class="mix-track"><div class="mix-fill" style="width:${r.probs[e]}%;background:${EMO_META[e].color}"></div></div>
         </div>`).join("")}
     </div>
+    ${r.toneNote ? `<div class="tone-note"><b>AI 聽辨線索：</b>${esc(r.toneNote)}${r.transcript ? `<br><span class="note">逐字稿：「${esc(r.transcript)}」</span>` : ""}</div>` : ""}
     <p class="note" style="margin:8px 0 0"><b>語音 AI 決策：</b>${esc(r.aiReason)}</p>`;
 }
 
@@ -1260,7 +1536,8 @@ async function loadAllDemoAudios() {
       const resp = await fetch(s.file);
       if (!resp.ok) continue;
       const blob = await resp.blob();
-      const rec = await processAudioBlob(blob, "神經語音範本", true, { id: s.id, emo: s.emo, needHuman: s.need, text: s.text }, s.who);
+      // 批次示範預設使用本機聲學估算避免一次消耗 8 次 API 額度
+      const rec = await processAudioBlob(blob, "神經語音範本", true, { id: s.id, emo: s.emo, needHuman: s.need, text: s.text }, s.who, true);
       if (rec) ok++;
     } catch (e) {}
   }
@@ -1393,6 +1670,41 @@ $("log").onclick = e => {
   const rec = records.find(r => r.uid === tr.dataset.uid);
   if (rec) { inspectVoiceRecord(rec); renderDataTable(); }
 };
+
+// OpenAI 設定面板事件與初始化
+$("engineBtn").onclick = () => {
+  const open = $("apiPanel").hidden;
+  $("apiPanel").hidden = !open;
+  $("engineBtn").setAttribute("aria-expanded", String(open));
+};
+$("closeApiBtn").onclick = () => {
+  $("apiPanel").hidden = true;
+  $("engineBtn").setAttribute("aria-expanded", "false");
+};
+document.querySelectorAll('input[name="aiEngine"]').forEach(r => r.onchange = saveOaiCfg);
+$("oaiModel").onchange = saveOaiCfg;
+$("oaiKey").addEventListener("input", () => {
+  if ($("oaiKey").value.trim().startsWith("sk-")) {
+    document.querySelector('input[name="aiEngine"][value="openai"]').checked = true;
+  }
+  saveOaiCfg();
+});
+$("rememberKey").onchange = saveOaiCfg;
+$("testOaiBtn").onclick = testOpenAIConnection;
+$("clearOaiBtn").onclick = () => {
+  $("oaiKey").value = "";
+  document.querySelector('input[name="aiEngine"][value="local"]').checked = true;
+  saveOaiCfg();
+  $("apiMsg").className = "api-msg";
+  $("apiMsg").textContent = "已清除金鑰並切回本機聲學估算。";
+};
+
+// 載入先前保存的 OpenAI 設定
+document.querySelector(`input[name="aiEngine"][value="${oaiCfg.engine}"]`)?.setAttribute("checked", "checked");
+$("oaiModel").value = oaiCfg.model;
+$("oaiKey").value = oaiCfg.key;
+$("rememberKey").checked = oaiCfg.remember;
+renderEngineBadge();
 
 initFeatureSelects();
 drawIdleWave();
