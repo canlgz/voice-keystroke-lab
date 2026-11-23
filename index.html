@@ -219,8 +219,9 @@
     <div id="oaiFields" class="api-row">
       <input type="password" id="oaiKey" class="key-inp" placeholder="貼上 OpenAI API Key（sk-...）" autocomplete="off">
       <select id="oaiModel" aria-label="OpenAI 語音模型">
-        <option value="gpt-4o-mini-audio-preview">gpt-4o-mini-audio-preview（預設・最划算・原生聽語氣）</option>
-        <option value="gpt-4o-audio-preview">gpt-4o-audio-preview（旗艦版・最細膩）</option>
+        <option value="gpt-audio-mini">gpt-audio-mini（預設・最划算・原生聽語氣）</option>
+        <option value="gpt-audio-1.5">gpt-audio-1.5（最新旗艦・最細膩）</option>
+        <option value="gpt-audio">gpt-audio（標準版）</option>
       </select>
       <button type="button" class="btn btn-primary btn-sm" id="testOaiBtn">測試連線</button>
       <button type="button" class="btn btn-sm" id="clearOaiBtn">清除金鑰</button>
@@ -674,19 +675,28 @@ function inferVoiceEmotions(feats, baseline) {
   };
 }
 
-// ===== 4B. OpenAI 原生語音聽辨引擎（AudioBuffer → 16kHz WAV Base64 → gpt-4o-audio-preview） =====
+// ===== 4B. OpenAI 原生語音聽辨引擎（AudioBuffer → 16kHz WAV Base64 → gpt-audio-mini / gpt-audio-1.5） =====
+const OAI_MODEL_MIGRATE = {
+  "gpt-4o-mini-audio-preview": "gpt-audio-mini",
+  "gpt-4o-audio-preview": "gpt-audio-1.5"
+};
+const OAI_AUDIO_PREF = ["gpt-audio-mini", "gpt-audio-1.5", "gpt-audio"];
+
 function loadOaiCfg() {
   try {
     const c = JSON.parse(localStorage.getItem(OAI_CFG_KEY) || "null");
-    if (c) return { engine: c.engine || "local", model: c.model || "gpt-4o-mini-audio-preview", key: c.key || "", remember: c.remember !== false };
+    if (c) {
+      const m = OAI_MODEL_MIGRATE[c.model] || c.model || "gpt-audio-mini";
+      return { engine: c.engine || "local", model: m, key: c.key || "", remember: c.remember !== false };
+    }
   } catch (e) {}
-  return { engine: "local", model: "gpt-4o-mini-audio-preview", key: "", remember: true };
+  return { engine: "local", model: "gpt-audio-mini", key: "", remember: true };
 }
 let oaiCfg = loadOaiCfg();
 
 function saveOaiCfg() {
   oaiCfg.engine = document.querySelector('input[name="aiEngine"]:checked')?.value || "local";
-  oaiCfg.model = $("oaiModel").value || "gpt-4o-mini-audio-preview";
+  oaiCfg.model = $("oaiModel").value || "gpt-audio-mini";
   oaiCfg.key = $("oaiKey").value.trim();
   oaiCfg.remember = $("rememberKey").checked;
   try {
@@ -705,7 +715,7 @@ function renderEngineBadge() {
   const btn = $("engineBtn");
   btn.className = "engine-btn" + (activeOai ? " oai" : "");
   btn.textContent = activeOai
-    ? `✓ AI 引擎：OpenAI (${oaiCfg.model.replace("-preview", "")})`
+    ? `✓ AI 引擎：OpenAI (${oaiCfg.model})`
     : oaiCfg.engine === "openai"
       ? "AI 引擎：OpenAI（請填入 API Key）"
       : "AI 引擎：本機聲學（點此接入 OpenAI）";
@@ -770,34 +780,58 @@ async function analyzeWithOpenAI(audioBuf, localFallback) {
     "注意：probs 五個整數加起來必須剛好等於 100。"
   ].join("\n");
 
-  const resp = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Authorization": "Bearer " + oaiCfg.key
-    },
-    body: JSON.stringify({
-      model: oaiCfg.model,
-      modalities: ["text"],
-      temperature: 0.2,
-      messages: [
-        {
-          role: "user",
-          content: [
-            { type: "text", text: prompt },
-            { type: "input_audio", input_audio: { data: wavB64, format: "wav" } }
-          ]
-        }
-      ]
-    })
-  });
+  const callModel = async modelId => {
+    const resp = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + oaiCfg.key
+      },
+      body: JSON.stringify({
+        model: modelId,
+        modalities: ["text"],
+        temperature: 0.2,
+        messages: [
+          {
+            role: "user",
+            content: [
+              { type: "text", text: prompt },
+              { type: "input_audio", input_audio: { data: wavB64, format: "wav" } }
+            ]
+          }
+        ]
+      })
+    });
+    if (!resp.ok) {
+      let detail = `HTTP ${resp.status}`;
+      try { const j = await resp.json(); if (j?.error?.message) detail = j.error.message; } catch (e) {}
+      const err = new Error(detail);
+      err.status = resp.status;
+      throw err;
+    }
+    return { data: await resp.json(), usedModel: modelId };
+  };
 
-  if (!resp.ok) {
-    let detail = `HTTP ${resp.status}`;
-    try { const j = await resp.json(); if (j?.error?.message) detail = j.error.message; } catch (e) {}
-    throw new Error(detail);
+  // 若目前選的模型已被下線或帳號未開通，自動嘗試備援音訊模型
+  const candidates = [oaiCfg.model, ...OAI_AUDIO_PREF.filter(m => m !== oaiCfg.model)];
+  let data = null, usedModel = oaiCfg.model, lastErr = null;
+  for (const mId of candidates) {
+    try {
+      const r = await callModel(mId);
+      data = r.data; usedModel = r.usedModel;
+      if (usedModel !== oaiCfg.model) {
+        oaiCfg.model = usedModel;
+        if ([...$("oaiModel").options].some(o => o.value === usedModel)) $("oaiModel").value = usedModel;
+        saveOaiCfg();
+      }
+      break;
+    } catch (e) {
+      lastErr = e;
+      if (e.status !== 404 && !/model|exist|deprecated|access/i.test(e.message)) throw e;
+    }
   }
-  const data = await resp.json();
+  if (!data) throw lastErr || new Error("找不到可用的 OpenAI 音訊模型");
+
   const content = data?.choices?.[0]?.message?.content || "";
   const m = content.match(/\{[\s\S]*\}/);
   if (!m) throw new Error("模型未回傳可解析的 JSON 格式");
@@ -825,8 +859,8 @@ async function analyzeWithOpenAI(audioBuf, localFallback) {
     negScore,
     needHumanAI,
     voiceReply: parsed.customer_service_reply || localFallback.voiceReply,
-    aiReason: `OpenAI（${oaiCfg.model}）直接聆聽音檔：主要辨識為「${topEmo}」${probs[topEmo]}%（負向成分 ${negScore}%），決定${needHumanAI ? "轉接真人客服" : "自動回覆"}。`,
-    engineLabel: `OpenAI ${oaiCfg.model}`,
+    aiReason: `OpenAI（${usedModel}）直接聆聽音檔：主要辨識為「${topEmo}」${probs[topEmo]}%（負向成分 ${negScore}%），決定${needHumanAI ? "轉接真人客服" : "自動回覆"}。`,
+    engineLabel: `OpenAI ${usedModel}`,
     transcript: parsed.transcript || null,
     toneNote: parsed.tone_note || null
   };
@@ -841,7 +875,7 @@ async function testOpenAIConnection() {
     return;
   }
   msg.className = "api-msg";
-  msg.textContent = "正在測試 OpenAI 金鑰與連線…";
+  msg.textContent = "正在檢查金鑰與您帳號可用的音訊模型…";
   try {
     const r = await fetch("https://api.openai.com/v1/models", {
       headers: { "Authorization": "Bearer " + oaiCfg.key }
@@ -852,15 +886,42 @@ async function testOpenAIConnection() {
       throw new Error(err);
     }
     const j = await r.json();
-    const ids = new Set((j.data || []).map(x => x.id));
-    const hasModel = ids.has(oaiCfg.model);
-    // 測試成功自動切到 OpenAI 模式
+    const allIds = (j.data || []).map(x => x.id);
+    const idSet = new Set(allIds);
+    // 篩選出此帳號可用於 Chat Completions 原生聽音的模型
+    const audioIds = allIds
+      .filter(id => /audio/i.test(id) && !/realtime|tts|transcribe|whisper/i.test(id))
+      .sort((a, b) => {
+        const ia = OAI_AUDIO_PREF.indexOf(a), ib = OAI_AUDIO_PREF.indexOf(b);
+        return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+      });
+
+    // 若帳號有可用音訊模型，動態同步進下拉選單，並自動切到可用模型
+    if (audioIds.length) {
+      const sel = $("oaiModel");
+      const existing = new Set([...sel.options].map(o => o.value));
+      for (const id of audioIds) {
+        if (!existing.has(id)) {
+          const opt = document.createElement("option");
+          opt.value = id; opt.textContent = `${id}（您的帳號可用）`;
+          sel.appendChild(opt);
+        }
+      }
+      if (!idSet.has(oaiCfg.model)) {
+        sel.value = audioIds[0];
+      }
+    }
+
     document.querySelector('input[name="aiEngine"][value="openai"]').checked = true;
     saveOaiCfg();
-    msg.className = "api-msg ok";
-    msg.textContent = hasModel
-      ? `✓ 連線成功！已啟用 OpenAI 原生聽音模型（${oaiCfg.model}），現在直接按紅色錄音鈕測試即可。`
-      : `✓ 金鑰有效並已啟用 OpenAI（提醒：若 ${oaiCfg.model} 無法呼叫，可改選另一個模型）。`;
+
+    if (idSet.has(oaiCfg.model)) {
+      msg.className = "api-msg ok";
+      msg.textContent = `✓ 連線成功！已自動啟用您帳號可用的原生聽音模型「${oaiCfg.model}」（共偵測到 ${audioIds.length} 個音訊模型），現在直接錄音就能實測！`;
+    } else {
+      msg.className = "api-msg bad";
+      msg.textContent = `金鑰有效，但您的帳號目前清單中找不到支援 audio 輸入的模型（建議到 OpenAI 後台確認是否已綁定計費方案以開通 gpt-audio-mini）。`;
+    }
   } catch (e) {
     msg.className = "api-msg bad";
     msg.textContent = `連線失敗：${e.message}`;
