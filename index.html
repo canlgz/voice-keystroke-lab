@@ -427,8 +427,17 @@ try {
   const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
   if (Array.isArray(saved)) records = saved;
 } catch (e) {}
+const syncLocalFile = () => {
+  if (!location.protocol.startsWith("http")) return;
+  fetch("/api/sync-voice", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(records)
+  }).catch(() => {});
+};
 const saveRecords = () => {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(records)); } catch (e) {}
+  syncLocalFile();
 };
 const whoNow = () => $("who").value.trim() || "同學甲";
 const uidGen = () => "v_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6);
@@ -1803,6 +1812,7 @@ renderEngineBadge();
 initFeatureSelects();
 drawIdleWave();
 renderExpTop();
+if (records.length) syncLocalFile();
 </script>
 </body>
 </html>

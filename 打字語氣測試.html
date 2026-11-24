@@ -568,8 +568,17 @@ try {
   if (Array.isArray(saved)) realRows = saved;
 } catch (e) {}
 
+const syncTypingFile = () => {
+  if (!location.protocol.startsWith("http")) return;
+  fetch("/api/sync-typing", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(realRows)
+  }).catch(() => {});
+};
 const saveReal = () => {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(realRows)); } catch (e) {}
+  syncTypingFile();
 };
 const whoNow = () => $("who").value.trim() || "同學甲";
 const allRows = () => demoLoaded ? [...realRows, ...demoRows] : [...realRows];
@@ -1979,6 +1988,7 @@ $("log").onclick = e => {
 
 initFeatureSelects();
 updateNavBadge();
+if (realRows.length) syncTypingFile();
 </script>
 </body>
 </html>
