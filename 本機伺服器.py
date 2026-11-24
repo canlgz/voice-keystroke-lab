@@ -7,6 +7,7 @@
   （僅存實驗數據，絕不接收或寫入任何 API Key）
 """
 import json
+import socket
 import sys
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -21,14 +22,29 @@ ALLOWED_ENDPOINTS = {
 }
 
 
+class DualStackServer(ThreadingHTTPServer):
+    address_family = socket.AF_INET6
+    allow_reuse_address = True
+
+    def server_bind(self):
+        self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+        super().server_bind()
+
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT), **kwargs)
 
     def end_headers(self):
-        # 禁止瀏覽器快取 HTML/JS/CSS，確保重新整理一律看到最新版本
         self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
         super().end_headers()
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.end_headers()
 
     def do_POST(self):
         target = ALLOWED_ENDPOINTS.get(self.path)
@@ -62,6 +78,6 @@ class Handler(SimpleHTTPRequestHandler):
 
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8766
-    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
-    print(f"Serving {ROOT} on http://localhost:{port}/ (with /api/sync-voice & /api/sync-typing)", flush=True)
+    server = DualStackServer(("::", port), Handler)
+    print(f"Serving {ROOT} on http://localhost:{port}/ (IPv4+IPv6 + CORS sync)", flush=True)
     server.serve_forever()

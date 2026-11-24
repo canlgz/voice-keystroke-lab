@@ -187,7 +187,7 @@
 <body>
 <header class="top">
   <h1>讀不出情緒的客服</h1>
-  <span class="ver-pill" id="verPill" title="網頁版本號（每次修改都會遞增，方便確認是否已更新）">v2.5 · 11/24 09:36</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號（每次修改都會遞增，方便確認是否已更新）">v2.6 · 11/24 09:41</span>
   <nav class="tabs" aria-label="頁面">
     <a href="index.html" aria-current="page">讀不出情緒的客服</a>
     <a href="打字語氣測試.html">打字藏著心情嗎？</a>
@@ -431,13 +431,13 @@ try {
   if (Array.isArray(saved)) records = saved;
 } catch (e) {}
 const syncLocalFile = () => {
-  if (!location.protocol.startsWith("http")) return;
-  fetch("/api/sync-voice", {
+  const url = location.protocol.startsWith("http") ? "/api/sync-voice" : "http://127.0.0.1:8766/api/sync-voice";
+  fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(records)
   }).then(r => r.ok ? r.json() : null).then(j => {
-    if (j && j.ok && $("verPill")) $("verPill").textContent = `v2.5 · 已同步 ${j.count} 筆`;
+    if (j && j.ok && $("verPill")) $("verPill").textContent = `v2.6 · 已同步 ${j.count} 筆`;
   }).catch(() => {});
 };
 const saveRecords = () => {
