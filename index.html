@@ -187,7 +187,7 @@
 <body>
 <header class="top">
   <h1>讀不出情緒的客服</h1>
-  <span class="ver-pill" id="verPill" title="網頁版本號（每次修改都會遞增，方便確認是否已更新）">v2.7 · 11/24 09:45</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號（每次修改都會遞增，方便確認是否已更新）">v2.8 · 雙軌融合</span>
   <nav class="tabs" aria-label="頁面">
     <a href="index.html" aria-current="page">讀不出情緒的客服</a>
     <a href="打字語氣測試.html">打字藏著心情嗎？</a>
@@ -437,7 +437,7 @@ const syncLocalFile = () => {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(records)
   }).then(r => r.ok ? r.json() : null).then(j => {
-    if (j && j.ok && $("verPill")) $("verPill").textContent = `v2.7 · 已同步 ${j.count} 筆`;
+    if (j && j.ok && $("verPill")) $("verPill").textContent = `v2.8 · 已同步 ${j.count} 筆`;
   }).catch(() => {});
 };
 const saveRecords = () => {
@@ -613,45 +613,46 @@ function inferVoiceEmotions(feats, baseline) {
   const dbDiff = hasBase ? (feats.meanDb - refDb) : 0;             // >0 大聲，<0 小聲
 
   const clamp0 = x => Math.max(0, x);
-  // 經真實語音資料校準後的平衡聲學評分（區分「明亮開心的揚聲」與「緊繃生氣／拖長嘲諷／低沉委屈」）
+  const isBrightPitch = pRatio >= 1.04;
+  // 經真實語音資料校準後的平衡聲學評分（區分「明亮開心的揚聲」與「低音唱反調／緊繃生氣／低沉委屈」）
   const raw = {
-    "真心開心": 0.40
-      + clamp0(pRatio - 1.03) * 5.2                  // 音高明顯抬升明亮
-      + clamp0(rRatio - 1.15) * 1.45                 // 音高起伏豐富有笑意
-      + clamp0(1.06 - spRatio) * 1.6                 // 語速流暢輕快
-      + (feats.pauseCount === 0 ? 0.50 : -feats.totalPauseSec * 1.1)
-      + (dbDiff >= 1.5 && dbDiff <= 5.5 && pRatio >= 1.05 ? 0.55 : 0), // 正常開朗大聲不誤判為生氣
+    "真心開心": 0.35
+      + clamp0(pRatio - 1.03) * 5.8                  // 音高明顯抬升明亮
+      + (isBrightPitch ? clamp0(rRatio - 1.15) * 1.4 : 0) // 僅音高同時上揚時，大起伏才計入開心
+      + clamp0(1.04 - spRatio) * 2.2                 // 語速流暢輕快
+      + (feats.pauseCount === 0 ? 0.45 : -feats.totalPauseSec * 1.2)
+      + (dbDiff >= 1.5 && dbDiff <= 5.5 && isBrightPitch ? 0.55 : 0),
 
     "冷淡嘲諷": 0.25
-      + clamp0(spRatio - 1.10) * 2.6                 // 明顯拖長放慢
-      + clamp0(1.07 - pRatio) * 2.2                  // 音高偏低或壓平
-      + clamp0(1.45 - rRatio) * 0.75                 // 起伏比真心收斂
+      + clamp0(spRatio - 1.08) * 3.0                 // 明顯拖長放慢
+      + clamp0(1.06 - pRatio) * 2.8                  // 音高偏低或壓平
+      + (!isBrightPitch && rRatio > 1.25 ? 0.85 : clamp0(1.40 - rRatio) * 0.6) // 低音卻大起伏＝唱反調
       + feats.pauseCount * 0.45
-      + clamp0(feats.maxPause - 0.18) * 1.1,
+      + clamp0(feats.maxPause - 0.18) * 1.0,
 
     "激動生氣": 0.18
       + clamp0(dbDiff - 5.0) * 0.45                  // 真正顯著拔高音量才加生氣分
-      + clamp0(feats.energySD - 5.9) * 0.45          // 明顯能量爆衝
-      + (pRatio < 1.10 && spRatio > 1.25 && feats.pauseCount >= 1 ? 0.95 : 0) // 壓抑低沉一字一頓咬牙感
-      + (dbDiff > 3.5 && pRatio < 1.04 ? 0.85 : 0),  // 大聲但音高壓低（怒斥而非開心）
+      + clamp0(feats.energySD - 5.8) * 0.45          // 明顯能量爆衝
+      + (pRatio < 1.12 && spRatio > 1.25 && feats.pauseCount >= 1 ? 1.1 : 0)
+      + (dbDiff > 3.5 && pRatio < 1.04 ? 0.9 : 0),
 
     "放棄委屈": 0.20
-      + clamp0(spRatio - 1.12) * 2.2                 // 語速偏慢無力
-      + clamp0(feats.totalPauseSec - 0.35) * 2.4     // 明顯長停頓嘆氣
-      + clamp0(1.09 - pRatio) * 1.8                  // 音高偏低沉
+      + clamp0(spRatio - 1.10) * 2.3                 // 語速偏慢無力
+      + clamp0(feats.totalPauseSec - 0.32) * 2.6     // 明顯長停頓嘆氣
+      + clamp0(1.08 - pRatio) * 1.8                  // 音高偏低沉
       + clamp0(1.25 - rRatio) * 1.1                  // 語調平淡下沉
-      + clamp0(2.0 - dbDiff) * 0.18,                 // 音量沒有開朗抬升、偏向收斂
+      + clamp0(1.8 - dbDiff) * 0.20,                 // 音量偏向收斂
 
     "平靜基準": 0.55
       + clamp0(0.18 - Math.abs(spRatio - 1)) * 3.0
-      + clamp0(0.10 - Math.abs(pRatio - 1)) * 4.5
+      + clamp0(0.09 - Math.abs(pRatio - 1)) * 4.5
       + clamp0(0.35 - Math.abs(rRatio - 1)) * 1.5
       + (feats.pauseCount === 0 ? 0.45 : -feats.pauseCount * 0.35)
       + clamp0(2.2 - Math.abs(dbDiff)) * 0.25
   };
 
   // Softmax 轉為百分比成分（總和 100%）
-  const temp = 0.75;
+  const temp = 0.72;
   const exps = {};
   let sumExp = 0;
   for (const k of DETECT_EMOS) {
@@ -882,31 +883,59 @@ async function analyzeWithOpenAI(audioBuf, localFallback, feats = null, who = nu
   if (!m) throw new Error("模型未回傳可解析的 JSON 格式");
   const parsed = JSON.parse(m[0]);
 
-  const probs = {};
+  const oaiProbs = {};
   let sum = 0;
   for (const k of DETECT_EMOS) {
     const v = Math.max(0, Math.round(Number(parsed?.probs?.[k]) || 0));
-    probs[k] = v;
+    oaiProbs[k] = v;
     sum += v;
   }
   if (sum <= 0) return localFallback;
-  for (const k of DETECT_EMOS) probs[k] = Math.round((probs[k] / sum) * 100);
+  for (const k of DETECT_EMOS) oaiProbs[k] = Math.round((oaiProbs[k] / sum) * 100);
+  const oaiTop = DETECT_EMOS.slice().sort((a, b) => oaiProbs[b] - oaiProbs[a])[0];
+  oaiProbs[oaiTop] += 100 - Object.values(oaiProbs).reduce((a, b) => a + b, 0);
+
+  // 雙軌融合：若已有個人平靜基準，以 60% 客觀聲學 + 40% OpenAI 聽音融合，防止小模型無視物理聲波腦補反諷；
+  // 若尚未建立個人基準（包含 V-0 本身），以 75% OpenAI + 25% 本機融合。
+  const wLoc = (!isBaselinePrompt && localFallback.hasBase) ? 0.60 : 0.25;
+  const wOai = 1 - wLoc;
+  const probs = {};
+  for (const k of DETECT_EMOS) {
+    probs[k] = Math.round((localFallback.probs[k] || 0) * wLoc + oaiProbs[k] * wOai);
+  }
   const topEmo = DETECT_EMOS.slice().sort((a, b) => probs[b] - probs[a])[0];
   probs[topEmo] += 100 - Object.values(probs).reduce((a, b) => a + b, 0);
 
   const negScore = probs["冷淡嘲諷"] + probs["激動生氣"] + probs["放棄委屈"];
-  const needHumanAI = typeof parsed.need_human === "boolean" ? parsed.need_human : negScore >= 45;
+  const needHumanAI = negScore >= 46;
 
-  const toneParts = [parsed.vocal_cues, parsed.lexical_vs_tone_conflict, parsed.tone_note].filter(Boolean);
+  // 若融合結果和 OpenAI 原始意見不同（例如 OpenAI 腦補反諷但客觀聲學很開心），用符合融合決策的回覆避免答非所問
+  const oaiNeed = (oaiProbs["冷淡嘲諷"] + oaiProbs["激動生氣"] + oaiProbs["放棄委屈"]) >= 46;
+  const voiceReply = (needHumanAI === oaiNeed && parsed.customer_service_reply)
+    ? parsed.customer_service_reply
+    : needHumanAI
+      ? (topEmo === "放棄委屈"
+          ? "聽得出來您剛才可能等太久或覺得很無奈，別自己撐著，我立刻為您轉接真人專員協助！"
+          : topEmo === "激動生氣"
+            ? "非常抱歉讓您這麼不開心！我馬上優先幫您轉接真人主管處理。"
+            : "感覺您的語氣有些保留或不太滿意，我立刻幫您轉接真人客服直接確認處理！")
+      : "謝謝您的肯定！聽起來您對這次處理很滿意，很高興能幫上忙 😊";
+
+  const toneParts = [
+    `【雙軌對照】客觀聲學判「${localFallback.topEmo} ${localFallback.probs[localFallback.topEmo]}%」× OpenAI 聽判「${oaiTop} ${oaiProbs[oaiTop]}%」→ 融合判「${topEmo} ${probs[topEmo]}%」。`,
+    parsed.vocal_cues,
+    parsed.lexical_vs_tone_conflict
+  ].filter(Boolean);
+
   return {
     ...localFallback,
     probs,
     topEmo,
     negScore,
     needHumanAI,
-    voiceReply: parsed.customer_service_reply || localFallback.voiceReply,
-    aiReason: `OpenAI（${usedModel}${refWavB64 ? "・含個人平靜基準音檔對照" : ""}）直接聆聽：主要辨識為「${topEmo}」${probs[topEmo]}%（負向成分 ${negScore}%），決定${needHumanAI ? "轉接真人客服" : "自動回覆"}。`,
-    engineLabel: `OpenAI ${usedModel}${refWavB64 ? " (含音檔對照)" : ""}`,
+    voiceReply,
+    aiReason: `雙軌融合（${Math.round(wLoc*100)}% 客觀聲學＋${Math.round(wOai*100)}% ${usedModel}）：主要辨識為「${topEmo}」${probs[topEmo]}%（負向成分 ${negScore}%），決定${needHumanAI ? "轉接真人客服" : "自動回覆"}。`,
+    engineLabel: `雙軌融合 (${usedModel})`,
     transcript: parsed.transcript || null,
     toneNote: toneParts.join(" ") || null
   };
