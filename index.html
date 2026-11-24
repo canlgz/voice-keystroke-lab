@@ -187,7 +187,7 @@
 <body>
 <header class="top">
   <h1>讀不出情緒的客服</h1>
-  <span class="ver-pill" id="verPill" title="網頁版本號（每次修改都會遞增，方便確認是否已更新）">v2.6 · 11/24 09:41</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號（每次修改都會遞增，方便確認是否已更新）">v2.7 · 11/24 09:45</span>
   <nav class="tabs" aria-label="頁面">
     <a href="index.html" aria-current="page">讀不出情緒的客服</a>
     <a href="打字語氣測試.html">打字藏著心情嗎？</a>
@@ -437,7 +437,7 @@ const syncLocalFile = () => {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(records)
   }).then(r => r.ok ? r.json() : null).then(j => {
-    if (j && j.ok && $("verPill")) $("verPill").textContent = `v2.6 · 已同步 ${j.count} 筆`;
+    if (j && j.ok && $("verPill")) $("verPill").textContent = `v2.7 · 已同步 ${j.count} 筆`;
   }).catch(() => {});
 };
 const saveRecords = () => {
@@ -607,46 +607,47 @@ function inferVoiceEmotions(feats, baseline) {
   const refDb = (hasBase && baseline.meanDb != null) ? baseline.meanDb : -22;
 
   const spRatio = feats.secPerChar / refSec;                       // >1 偏慢，<1 偏快
-  const pRatio = feats.pitchMean ? feats.pitchMean / refPitch : 1; // >1 偏高，<1 偏低
+  // 沒有個人基準時，不可拿男女混合 185Hz 直接除男聲 100Hz（否則低沉男聲會一律被誤判成冷淡嘲諷）
+  const pRatio = (hasBase && feats.pitchMean) ? feats.pitchMean / refPitch : 1;
   const rRatio = feats.pitchRange / Math.max(15, refRange);        // >1 起伏大，<1 平淡
-  const dbDiff = feats.meanDb - refDb;                             // >0 大聲，<0 小聲
+  const dbDiff = hasBase ? (feats.meanDb - refDb) : 0;             // >0 大聲，<0 小聲
 
   const clamp0 = x => Math.max(0, x);
-  // 計算 5 種情緒成分的聲學證據分數（白話透明）
+  // 經真實語音資料校準後的平衡聲學評分（區分「明亮開心的揚聲」與「緊繃生氣／拖長嘲諷／低沉委屈」）
   const raw = {
-    "真心開心": 0.45
-      + clamp0(1.08 - spRatio) * 2.2                 // 流暢偏快
-      + clamp0(pRatio - 0.98) * 2.4                  // 音高明亮
-      + clamp0(rRatio - 0.85) * 0.9                  // 語調有起伏
-      + (feats.pauseCount === 0 ? 0.55 : -feats.pauseCount * 0.35)
-      + clamp0(dbDiff + 2) * 0.08,
+    "真心開心": 0.40
+      + clamp0(pRatio - 1.03) * 5.2                  // 音高明顯抬升明亮
+      + clamp0(rRatio - 1.15) * 1.45                 // 音高起伏豐富有笑意
+      + clamp0(1.06 - spRatio) * 1.6                 // 語速流暢輕快
+      + (feats.pauseCount === 0 ? 0.50 : -feats.totalPauseSec * 1.1)
+      + (dbDiff >= 1.5 && dbDiff <= 5.5 && pRatio >= 1.05 ? 0.55 : 0), // 正常開朗大聲不誤判為生氣
 
     "冷淡嘲諷": 0.25
-      + clamp0(spRatio - 1.12) * 2.1                 // 明顯拖長
-      + feats.pauseCount * 0.65                      // 刻意停頓
-      + clamp0(feats.maxPause - 0.22) * 1.4
-      + clamp0(1.04 - pRatio) * 1.3                  // 偏低平
-      + (dbDiff > -5 && dbDiff < 4 ? 0.25 : 0),      // 音量不特別小（區別於放棄委屈）
+      + clamp0(spRatio - 1.10) * 2.6                 // 明顯拖長放慢
+      + clamp0(1.07 - pRatio) * 2.2                  // 音高偏低或壓平
+      + clamp0(1.45 - rRatio) * 0.75                 // 起伏比真心收斂
+      + feats.pauseCount * 0.45
+      + clamp0(feats.maxPause - 0.18) * 1.1,
 
-    "激動生氣": 0.2
-      + clamp0(dbDiff - 1.0) * 0.32                  // 音量增強
-      + clamp0(feats.energySD - 4.5) * 0.28          // 能量爆發起伏
-      + clamp0(rRatio - 1.05) * 1.0                  // 音高跨度大
-      + (feats.pauseCount >= 1 && spRatio > 1.0 ? 0.35 : 0)
-      + (spRatio < 0.95 && dbDiff > 2 ? 0.6 : 0),
+    "激動生氣": 0.18
+      + clamp0(dbDiff - 5.0) * 0.45                  // 真正顯著拔高音量才加生氣分
+      + clamp0(feats.energySD - 5.9) * 0.45          // 明顯能量爆衝
+      + (pRatio < 1.10 && spRatio > 1.25 && feats.pauseCount >= 1 ? 0.95 : 0) // 壓抑低沉一字一頓咬牙感
+      + (dbDiff > 3.5 && pRatio < 1.04 ? 0.85 : 0),  // 大聲但音高壓低（怒斥而非開心）
 
-    "放棄委屈": 0.2
-      + clamp0(spRatio - 1.25) * 2.2                 // 非常慢
-      + clamp0(-dbDiff - 1.5) * 0.32                 // 聲音放輕退縮
-      + clamp0(0.98 - pRatio) * 2.0                  // 音高下沉
-      + feats.totalPauseSec * 0.95                   // 總停頓長
-      + clamp0(0.9 - rRatio) * 0.6,                  // 語調平沉
+    "放棄委屈": 0.20
+      + clamp0(spRatio - 1.12) * 2.2                 // 語速偏慢無力
+      + clamp0(feats.totalPauseSec - 0.35) * 2.4     // 明顯長停頓嘆氣
+      + clamp0(1.09 - pRatio) * 1.8                  // 音高偏低沉
+      + clamp0(1.25 - rRatio) * 1.1                  // 語調平淡下沉
+      + clamp0(2.0 - dbDiff) * 0.18,                 // 音量沒有開朗抬升、偏向收斂
 
     "平靜基準": 0.55
-      + clamp0(0.32 - Math.abs(spRatio - 1)) * 2.2
-      + clamp0(0.22 - Math.abs(pRatio - 1)) * 2.0
-      + (feats.pauseCount === 0 ? 0.45 : -feats.pauseCount * 0.4)
-      + clamp0(3.5 - Math.abs(dbDiff)) * 0.12
+      + clamp0(0.18 - Math.abs(spRatio - 1)) * 3.0
+      + clamp0(0.10 - Math.abs(pRatio - 1)) * 4.5
+      + clamp0(0.35 - Math.abs(rRatio - 1)) * 1.5
+      + (feats.pauseCount === 0 ? 0.45 : -feats.pauseCount * 0.35)
+      + clamp0(2.2 - Math.abs(dbDiff)) * 0.25
   };
 
   // Softmax 轉為百分比成分（總和 100%）
@@ -789,43 +790,43 @@ async function analyzeWithOpenAI(audioBuf, localFallback, feats = null, who = nu
     : "";
 
   const systemPrompt = [
-    "你是一位專精台灣華語「副語言與情緒聲學（Prosody & Vocal Emotion）」的專家，正在協助客服系統辨識顧客『口是心非、生氣、冷嘲熱諷、委屈放棄』等真實情緒。",
-    "【最關鍵原則：徹底打破字面偏誤】",
-    "1. 顧客說的字面句子常常表面極度客氣或稱讚（例如「你們的服務真是太好了」「哇，好棒喔，又一次」「沒關係，我自己想辦法就好」「嗯，還可以啦」），你絕對禁止被字面上的正面詞彙騙走！",
-    "2. 請把 85% 以上的判斷權重放在「真實聲音訊號」本身：",
-    "   - 激動生氣：聲音帶衝勁/壓迫感/緊繃/硬梆梆、吐字用力或切斷感強、音量較大或爆衝、語氣不耐煩或火大（就算沒大吼，壓抑咬牙、重音刺耳、語氣冷硬急促也屬於生氣！）。",
-    "   - 冷淡嘲諷：語速拖長或故意一字一頓、關鍵字前刻意停頓、拉高又墜落的唱反調語調、乾扁沒笑意、皮笑肉不笑。",
-    "   - 放棄委屈：音量變輕或氣虛、尾音下沉無力、嘆氣感、長停頓、聽起來心累妥協。",
-    "   - 真心開心：自然明亮、有真實笑意與輕快彈性、流暢無僵硬停頓。",
-    "   - 平靜基準：自然陳述、沒有明顯情緒張力。",
-    "3. 若同時提供【參考音檔 1：同位說話者的平靜基準】與【待分析音檔 2】，請直接拿音檔 2 跟音檔 1 對比音量、緊繃度、語速、音高變化，大幅提高判斷敏感度。",
-    "4. 務必先在 JSON 前三個欄位寫出你「實際聽到的聲音線索」與「字面和語氣是否衝突」，最後才給 probs 五類百分比（避免先入為主）。",
-    "只輸出單一合法 JSON 物件，不要加任何 Markdown 標記或額外文字。"
+    "你是一位客觀中立的台灣華語「語音情緒聲學分析師」。",
+    "【重要實驗前提：保持完全中立，不可預設任何句子是反諷或委屈！】",
+    "這是一個雙盲對照實驗：同一句話有一半機率是受試者用『真心開心、爽朗客氣』的語氣演出，另一半機率是用『冷淡嘲諷、激動生氣、放棄委屈』演出。",
+    "請嚴格根據「實際聽到的聲音」加上「與個人平靜基準的聲學比較」來客觀判斷，絕對不要因為句子常見於反話就亂猜嘲諷或委屈！",
+    "【五類情緒的平衡聲學判準（相對於說話者自己的平靜基準）】",
+    "1. 真心開心：音高比基準明顯提高（約 +10% 以上）、音高起伏跨度明顯變大（1.5 倍以上）、聲音開朗明亮、流暢無猶豫停頓。即使說話者是低沉男聲，只要相對於他自己的基準明顯上揚有活力，就是真心開心！",
+    "2. 平靜基準：音高、語速、音量與基準接近，語調自然平穩，沒有明顯情緒張力。",
+    "3. 冷淡嘲諷：語速比基準明顯拖慢或一字一頓、音高沒有開朗抬升（偏低或收斂）、乾扁缺乏笑意，或帶刻意強調後墜落的唱反調語調。",
+    "4. 激動生氣：口氣緊繃、壓迫感強、音量明顯衝高或重音生硬刺耳，或壓抑咬牙切齒、急促不耐。",
+    "5. 放棄委屈：語速放慢且出現較長停頓（如 ≥ 0.4 秒）、音高與起伏都收斂下沉、音量偏輕或帶嘆氣無力感。",
+    "請務必先檢視客觀聲學數據與雙音檔差異，再誠實給出最符合實際聲音的機率分布（不要套用固定模板數字）。",
+    "只輸出單一合法 JSON 物件，不要加 Markdown 標記。"
   ].join("\n");
 
   const userParts = [];
   if (refWavB64) {
-    userParts.push({ type: "text", text: "【參考音檔 1】這是這位說話者「平靜平常講話」的聲音基準，僅作為音色、音量與語速對照：" });
+    userParts.push({ type: "text", text: "【參考音檔 1】這是同一位說話者「平靜基準」的聲音，請用來校準他的天生音高、語速與音量：" });
     userParts.push({ type: "input_audio", input_audio: { data: refWavB64, format: "wav" } });
-    userParts.push({ type: "text", text: "【待分析音檔 2】請專注聆聽下面這段顧客語音，跟音檔 1 對照它的語氣張力、火氣、反諷、委屈或笑意：" });
+    userParts.push({ type: "text", text: "【待分析音檔 2】請客觀聆聽下面這段錄音，對照音檔 1 判斷他是真心開心、平靜、冷淡嘲諷、激動生氣還是放棄委屈：" });
   } else {
-    userParts.push({ type: "text", text: "【待分析音檔】請專注聆聽這段顧客語音的真實情緒與語氣張力（不要被字面上的好聽話誤導）：" });
+    userParts.push({ type: "text", text: "【待分析音檔】請客觀聆聽這段錄音的真實語氣（可能是真心開心，也可能是平靜、嘲諷、生氣或委屈，請勿預設立場）：" });
   }
   userParts.push({ type: "input_audio", input_audio: { data: wavB64, format: "wav" } });
   userParts.push({
     type: "text",
     text: [
       acousticLine,
-      "請依序分析後，回傳以下格式 JSON：",
+      "請依序客觀分析後，回傳以下格式 JSON：",
       "{",
       '  "transcript": "實際聽到的繁體中文逐字內容",',
-      '  "vocal_cues": "具體描述聽到的聲音細節（例如：咬字緊繃用力、尾音上揚帶刺、音量明顯提高、嘆氣無力、刻意拉長停頓、或自然帶笑意）",',
-      '  "lexical_vs_tone_conflict": "字面意思是正面還是中性？跟聽到的真實語氣有沒有矛盾？（若語氣帶火氣、不耐、反諷或無奈，請直接點出矛盾）",',
+      '  "vocal_cues": "客觀描述與基準相比的聲音變化（例如：音高明顯提高且起伏豐富明亮、或語速拖長停頓久且音高壓低、或口氣緊繃重音硬）",',
+      '  "lexical_vs_tone_conflict": "字面與實際聽到的語氣是否一致？若一致請明說『一致（確實是真心／平靜）』；若有矛盾再說明矛盾點。",',
       '  "probs": { "真心開心": 0, "冷淡嘲諷": 0, "激動生氣": 0, "放棄委屈": 0, "平靜基準": 0 },',
-      '  "need_human": true 或 false（只要生氣、嘲諷、委屈放棄等負向語氣明顯就設 true）,',
-      '  "customer_service_reply": "給這位顧客最得體的一句繁體中文客服回覆（若 need_human 為 true，請先同理安撫並表明立刻轉接真人專員）"',
+      '  "need_human": true 或 false（僅在負向情緒成分合計 ≥ 46% 時設為 true；真心開心或平靜請設 false）,',
+      '  "customer_service_reply": "給這位顧客最得體的一句繁體中文客服回覆（真心開心就熱情致謝；負向情緒就同理安撫並轉接真人）"',
       "}",
-      "規則：probs 五個整數總和必須等於 100，若明顯聽出生氣或嘲諷，請果斷給高分（例如 60–90%），不要因為字面客氣就平均分散。"
+      "規則：probs 五個整數總和必須剛好為 100，請如實反映實際聽到的信心程度，不可每次填相同數字。"
     ].filter(Boolean).join("\n")
   });
 
@@ -839,7 +840,7 @@ async function analyzeWithOpenAI(audioBuf, localFallback, feats = null, who = nu
       body: JSON.stringify({
         model: modelId,
         modalities: ["text"],
-        temperature: 0.1,
+        temperature: 0.25,
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: userParts }
