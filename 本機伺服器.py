@@ -25,6 +25,11 @@ class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT), **kwargs)
 
+    def end_headers(self):
+        # 禁止瀏覽器快取 HTML/JS/CSS，確保重新整理一律看到最新版本
+        self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
+        super().end_headers()
+
     def do_POST(self):
         target = ALLOWED_ENDPOINTS.get(self.path)
         if not target:

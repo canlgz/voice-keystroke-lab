@@ -31,6 +31,8 @@
   .badge { display:inline-block; min-width:20px; padding:0 6px; border-radius:99px; font-size:12px;
            background:rgba(0,0,0,.09); color:inherit; text-align:center; font-variant-numeric:tabular-nums; }
   .admin-btn.active .badge { background:rgba(255,255,255,.22); }
+  .ver-pill { font-size:12px; font-weight:600; color:var(--mute); background:var(--surface-2);
+              border:1px solid var(--line); border-radius:6px; padding:2px 7px; font-variant-numeric:tabular-nums; }
 
   /* ===== 視圖一：受試者語音實測（單欄聚焦） ===== */
   .exp-wrap { max-width:860px; margin:18px auto; padding:0 16px 28px; display:flex; flex-direction:column; gap:14px; }
@@ -185,6 +187,7 @@
 <body>
 <header class="top">
   <h1>讀不出情緒的客服</h1>
+  <span class="ver-pill" id="verPill" title="網頁版本號（每次修改都會遞增，方便確認是否已更新）">v2.5 · 11/24 09:36</span>
   <nav class="tabs" aria-label="頁面">
     <a href="index.html" aria-current="page">讀不出情緒的客服</a>
     <a href="打字語氣測試.html">打字藏著心情嗎？</a>
@@ -433,6 +436,8 @@ const syncLocalFile = () => {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(records)
+  }).then(r => r.ok ? r.json() : null).then(j => {
+    if (j && j.ok && $("verPill")) $("verPill").textContent = `v2.5 · 已同步 ${j.count} 筆`;
   }).catch(() => {});
 };
 const saveRecords = () => {
