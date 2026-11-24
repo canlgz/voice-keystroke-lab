@@ -408,6 +408,7 @@ function textOnlyReply(text) {
 let records = [];
 const audioUrlMap = new Map(); // uid -> ObjectURL (僅本頁工作階段可重播原音)
 const audioBufMap = new Map(); // uid -> AudioBuffer (供切換 OpenAI 後免重錄直接重新聽辨)
+const baselineBufMap = new Map(); // who -> V-0 平靜基準 AudioBuffer（讓 OpenAI 直接對照「同一個人平靜 vs. 現在」）
 let curPromptId = "V-0";
 let currentView = "exp"; // exp | admin
 let adminTab = "scatter";
@@ -721,7 +722,7 @@ function renderEngineBadge() {
       : "AI 引擎：本機聲學（點此接入 OpenAI）";
 }
 
-function audioBufferToWavBase64(audioBuf, targetSr = 16000) {
+function audioBufferToWavBase64(audioBuf, targetSr = 24000) {
   const src = audioBuf.getChannelData(0);
   const srcSr = audioBuf.sampleRate;
   const ratio = srcSr / targetSr;
@@ -763,22 +764,56 @@ function audioBufferToWavBase64(audioBuf, targetSr = 16000) {
   return btoa(bin);
 }
 
-async function analyzeWithOpenAI(audioBuf, localFallback) {
-  const wavB64 = audioBufferToWavBase64(audioBuf, 16000);
-  const prompt = [
-    "你是一位專業的繁體中文語音情緒分析師與資深客服系統。",
-    "請直接「聆聽這段真實語音的語氣、語調、停頓、音量力道、壓抑感、反諷感或急促感」，絕對不要只看字面文字！",
-    "很多客訴顧客嘴上說「服務真好」「沒關係」「好棒喔」，但語氣其實充滿生氣、嘲諷或委屈放棄。",
-    "請只回傳一個合法 JSON 物件（不要加 Markdown 標記），欄位格式如下：",
-    "{",
-    '  "transcript": "你實際聽到的說話內容（繁體中文）",',
-    '  "probs": { "真心開心": 0, "冷淡嘲諷": 0, "激動生氣": 0, "放棄委屈": 0, "平靜基準": 0 },',
-    '  "tone_note": "用 1–2 句白話說明你從聲音裡聽出什麼線索（例如語氣緊繃、重音位置、停頓、音量或尾音）",',
-    '  "need_human": true 或 false（只要偵測到生氣、反諷、委屈放棄或不滿就設為 true）,',
-    '  "customer_service_reply": "給顧客最得體的一句繁體中文客服回覆（若 need_human 為 true，請先同理安撫並表明立刻轉接真人專員）"',
-    "}",
-    "注意：probs 五個整數加起來必須剛好等於 100。"
+async function analyzeWithOpenAI(audioBuf, localFallback, feats = null, who = null, isBaselinePrompt = false) {
+  // 使用 OpenAI 音訊模型原生取樣率 24kHz，並保留真實音量差不做正規化
+  const wavB64 = audioBufferToWavBase64(audioBuf, 24000);
+  const refBuf = (!isBaselinePrompt && who) ? baselineBufMap.get(who) : null;
+  const refWavB64 = refBuf ? audioBufferToWavBase64(refBuf, 24000) : null;
+
+  const acousticLine = feats
+    ? `【客觀聲學量測輔助】發聲長 ${feats.speechDur}s（每字 ${feats.secPerChar.toFixed(2)}s${localFallback.hasBase ? `，為個人平靜基準的 ${localFallback.spRatio} 倍` : ""}）、平均音高 ${feats.pitchMean || "—"}Hz（起伏跨度 ${feats.pitchRange}Hz${localFallback.hasBase ? `，音高為基準 ${localFallback.pRatio} 倍` : ""}）、句中停頓 ${feats.pauseCount} 次（最長 ${feats.maxPause}s、總停頓 ${feats.totalPauseSec}s）、平均音量 ${feats.meanDb}dB（動態起伏 ${feats.energySD}dB${localFallback.hasBase ? `，與基準差 ${localFallback.dbDiff >= 0 ? "+" : ""}${localFallback.dbDiff}dB` : ""}）。`
+    : "";
+
+  const systemPrompt = [
+    "你是一位專精台灣華語「副語言與情緒聲學（Prosody & Vocal Emotion）」的專家，正在協助客服系統辨識顧客『口是心非、生氣、冷嘲熱諷、委屈放棄』等真實情緒。",
+    "【最關鍵原則：徹底打破字面偏誤】",
+    "1. 顧客說的字面句子常常表面極度客氣或稱讚（例如「你們的服務真是太好了」「哇，好棒喔，又一次」「沒關係，我自己想辦法就好」「嗯，還可以啦」），你絕對禁止被字面上的正面詞彙騙走！",
+    "2. 請把 85% 以上的判斷權重放在「真實聲音訊號」本身：",
+    "   - 激動生氣：聲音帶衝勁/壓迫感/緊繃/硬梆梆、吐字用力或切斷感強、音量較大或爆衝、語氣不耐煩或火大（就算沒大吼，壓抑咬牙、重音刺耳、語氣冷硬急促也屬於生氣！）。",
+    "   - 冷淡嘲諷：語速拖長或故意一字一頓、關鍵字前刻意停頓、拉高又墜落的唱反調語調、乾扁沒笑意、皮笑肉不笑。",
+    "   - 放棄委屈：音量變輕或氣虛、尾音下沉無力、嘆氣感、長停頓、聽起來心累妥協。",
+    "   - 真心開心：自然明亮、有真實笑意與輕快彈性、流暢無僵硬停頓。",
+    "   - 平靜基準：自然陳述、沒有明顯情緒張力。",
+    "3. 若同時提供【參考音檔 1：同位說話者的平靜基準】與【待分析音檔 2】，請直接拿音檔 2 跟音檔 1 對比音量、緊繃度、語速、音高變化，大幅提高判斷敏感度。",
+    "4. 務必先在 JSON 前三個欄位寫出你「實際聽到的聲音線索」與「字面和語氣是否衝突」，最後才給 probs 五類百分比（避免先入為主）。",
+    "只輸出單一合法 JSON 物件，不要加任何 Markdown 標記或額外文字。"
   ].join("\n");
+
+  const userParts = [];
+  if (refWavB64) {
+    userParts.push({ type: "text", text: "【參考音檔 1】這是這位說話者「平靜平常講話」的聲音基準，僅作為音色、音量與語速對照：" });
+    userParts.push({ type: "input_audio", input_audio: { data: refWavB64, format: "wav" } });
+    userParts.push({ type: "text", text: "【待分析音檔 2】請專注聆聽下面這段顧客語音，跟音檔 1 對照它的語氣張力、火氣、反諷、委屈或笑意：" });
+  } else {
+    userParts.push({ type: "text", text: "【待分析音檔】請專注聆聽這段顧客語音的真實情緒與語氣張力（不要被字面上的好聽話誤導）：" });
+  }
+  userParts.push({ type: "input_audio", input_audio: { data: wavB64, format: "wav" } });
+  userParts.push({
+    type: "text",
+    text: [
+      acousticLine,
+      "請依序分析後，回傳以下格式 JSON：",
+      "{",
+      '  "transcript": "實際聽到的繁體中文逐字內容",',
+      '  "vocal_cues": "具體描述聽到的聲音細節（例如：咬字緊繃用力、尾音上揚帶刺、音量明顯提高、嘆氣無力、刻意拉長停頓、或自然帶笑意）",',
+      '  "lexical_vs_tone_conflict": "字面意思是正面還是中性？跟聽到的真實語氣有沒有矛盾？（若語氣帶火氣、不耐、反諷或無奈，請直接點出矛盾）",',
+      '  "probs": { "真心開心": 0, "冷淡嘲諷": 0, "激動生氣": 0, "放棄委屈": 0, "平靜基準": 0 },',
+      '  "need_human": true 或 false（只要生氣、嘲諷、委屈放棄等負向語氣明顯就設 true）,',
+      '  "customer_service_reply": "給這位顧客最得體的一句繁體中文客服回覆（若 need_human 為 true，請先同理安撫並表明立刻轉接真人專員）"',
+      "}",
+      "規則：probs 五個整數總和必須等於 100，若明顯聽出生氣或嘲諷，請果斷給高分（例如 60–90%），不要因為字面客氣就平均分散。"
+    ].filter(Boolean).join("\n")
+  });
 
   const callModel = async modelId => {
     const resp = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -790,15 +825,10 @@ async function analyzeWithOpenAI(audioBuf, localFallback) {
       body: JSON.stringify({
         model: modelId,
         modalities: ["text"],
-        temperature: 0.2,
+        temperature: 0.1,
         messages: [
-          {
-            role: "user",
-            content: [
-              { type: "text", text: prompt },
-              { type: "input_audio", input_audio: { data: wavB64, format: "wav" } }
-            ]
-          }
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userParts }
         ]
       })
     });
@@ -852,6 +882,7 @@ async function analyzeWithOpenAI(audioBuf, localFallback) {
   const negScore = probs["冷淡嘲諷"] + probs["激動生氣"] + probs["放棄委屈"];
   const needHumanAI = typeof parsed.need_human === "boolean" ? parsed.need_human : negScore >= 45;
 
+  const toneParts = [parsed.vocal_cues, parsed.lexical_vs_tone_conflict, parsed.tone_note].filter(Boolean);
   return {
     ...localFallback,
     probs,
@@ -859,10 +890,10 @@ async function analyzeWithOpenAI(audioBuf, localFallback) {
     negScore,
     needHumanAI,
     voiceReply: parsed.customer_service_reply || localFallback.voiceReply,
-    aiReason: `OpenAI（${usedModel}）直接聆聽音檔：主要辨識為「${topEmo}」${probs[topEmo]}%（負向成分 ${negScore}%），決定${needHumanAI ? "轉接真人客服" : "自動回覆"}。`,
-    engineLabel: `OpenAI ${usedModel}`,
+    aiReason: `OpenAI（${usedModel}${refWavB64 ? "・含個人平靜基準音檔對照" : ""}）直接聆聽：主要辨識為「${topEmo}」${probs[topEmo]}%（負向成分 ${negScore}%），決定${needHumanAI ? "轉接真人客服" : "自動回覆"}。`,
+    engineLabel: `OpenAI ${usedModel}${refWavB64 ? " (含音檔對照)" : ""}`,
     transcript: parsed.transcript || null,
-    toneNote: parsed.tone_note || null
+    toneNote: toneParts.join(" ") || null
   };
 }
 
@@ -1041,15 +1072,17 @@ async function processAudioBlob(blob, sourceType, isDemo, overridePrompt = null,
   try {
     const arrBuf = await blob.arrayBuffer();
     const audioBuf = await actx.decodeAudioData(arrBuf);
+    if (p.emo === "平靜基準") baselineBufMap.set(who, audioBuf);
     const feats = analyzeAudioBuffer(audioBuf, p.text);
     const base = getVoiceBaseline(who);
     let emoRes = inferVoiceEmotions(feats, p.emo === "平靜基準" ? null : base);
 
     const useOai = !forceLocal && oaiCfg.engine === "openai" && oaiCfg.key.length > 10;
     if (useOai) {
-      if (!overridePrompt) $("recStatus").textContent = `正在傳送 WAV 音檔給 OpenAI（${oaiCfg.model}）原生聆聽語氣…`;
+      const hasRef = p.emo !== "平靜基準" && baselineBufMap.has(who);
+      if (!overridePrompt) $("recStatus").textContent = `正在傳送 24kHz WAV${hasRef ? "（附個人平靜基準音檔對照）" : ""}給 OpenAI（${oaiCfg.model}）聆聽語氣…`;
       try {
-        emoRes = await analyzeWithOpenAI(audioBuf, emoRes);
+        emoRes = await analyzeWithOpenAI(audioBuf, emoRes, feats, who, p.emo === "平靜基準");
       } catch (oaiErr) {
         if (!overridePrompt) {
           $("recErr").textContent = `OpenAI 語音呼叫失敗（${oaiErr.message}），本次已自動退回本機聲學估算。`;
@@ -1270,7 +1303,7 @@ function renderExpResult(r) {
       if (!buf) return;
       btn.disabled = true; btn.textContent = "OpenAI 聽辨中…";
       try {
-        const res = await analyzeWithOpenAI(buf, r);
+        const res = await analyzeWithOpenAI(buf, r, r, r.who, r.trueEmo === "平靜基準");
         Object.assign(r, res);
         saveRecords();
         renderExpResult(r);
