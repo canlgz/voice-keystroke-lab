@@ -1,0 +1,1705 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>聲音語調解析室 · 純語音情緒成分與模型聽辨剖析</title>
+<link rel="stylesheet" href="共用.css">
+<script src="共用.js"></script>
+<script src="音檔/預設音檔庫.js"></script>
+<style>
+  [hidden] { display:none !important; }
+
+  .ver-pill { font-size:12px; font-weight:600; color:var(--mute); background:var(--surface-2);
+              border:1px solid var(--line); border-radius:6px; padding:2px 8px; font-variant-numeric:tabular-nums; }
+  .branch-pill { margin-left:auto; font-size:12.5px; font-weight:700; padding:4px 11px; border-radius:99px;
+                 background:var(--pur-soft); color:var(--pur); border:1px solid #d8b4fe; }
+
+  /* 左欄：上傳／錄音／模型控制／歷史清單 */
+  .drop-zone { border:2px dashed #94a3b8; border-radius:12px; padding:12px 10px; text-align:center;
+               background:var(--surface-2); cursor:pointer; transition:border-color .15s, background-color .15s; }
+  .drop-zone:hover, .drop-zone.drag { border-color:var(--accent); background:var(--accent-soft); }
+  .drop-zone b { display:block; font-size:14px; color:var(--ink); margin-top:3px; }
+  .drop-zone span { font-size:11.5px; color:var(--mute); }
+
+  .rec-box { display:flex; align-items:center; gap:6px; margin-top:8px; flex-wrap:wrap; }
+  .btn-mic { flex:1; background:var(--accent); color:#fff; border:none; border-radius:999px; padding:7px 14px;
+             font-size:14px; font-weight:700; min-height:38px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px;
+             font-variant-numeric:tabular-nums; }
+  .btn-mic:hover { background:#1e40af; }
+  .btn-mic:disabled { opacity:.65; cursor:wait; }
+  .btn-mic.rec { background:#b3261e; animation:pulseRec 1.1s infinite; }
+  .btn-cancel-rec { border:1px solid #f1b7b3; background:var(--bad-soft); color:var(--bad); font-weight:700; border-radius:999px; min-height:34px; padding:4px 11px; font-size:12.5px; cursor:pointer; }
+  @keyframes pulseRec { 0%,100% { box-shadow:0 0 0 0 rgba(179,38,30,.45); } 50% { box-shadow:0 0 0 8px rgba(179,38,30,0); } }
+  .mini-wave { width:100%; height:34px; border-radius:8px; background:#f4f6fa; border:1px solid var(--line); margin-top:6px; display:block; }
+
+  .self-row { margin-top:8px; display:flex; flex-direction:column; gap:3px; }
+  .self-row label { font-size:12px; font-weight:600; color:var(--mute); }
+  .self-row select { width:100%; font:inherit; font-size:13px; padding:5px 8px; border:1px solid #9aa1ab; border-radius:7px; background:#fff; }
+
+  .quick-samples { margin-top:8px; padding-top:8px; border-top:1px dashed var(--line); }
+  .quick-samples .lbl { font-size:11.5px; color:var(--mute); font-weight:600; margin-bottom:5px; display:block; }
+  .qs-btns { display:flex; flex-wrap:wrap; gap:4px; }
+  .qs-btn { border:1px solid var(--line); background:#fff; color:var(--ink); border-radius:99px; padding:2px 9px; font-size:11.5px; font-weight:600; cursor:pointer; }
+  .qs-btn:hover { background:var(--accent-soft); border-color:#93b4f8; color:var(--accent); }
+
+  .engine-btn { width:100%; border:1px solid var(--line); background:var(--surface-2); color:var(--ink);
+                border-radius:9px; padding:7px 11px; font-size:13px; font-weight:700; cursor:pointer;
+                display:flex; align-items:center; justify-content:space-between; gap:6px; text-align:left; }
+  .engine-btn::after { content:"▾"; font-size:12px; opacity:.7; }
+  .engine-btn[aria-expanded=true]::after { content:"▴"; }
+  .engine-btn.ready { background:var(--ok-soft); color:#14532d; border-color:#a7dfc0; }
+  .engine-btn.warn { background:var(--warn-soft); color:#5c4100; border-color:#ecd9a0; }
+
+  .api-panel { margin-top:8px; background:var(--surface-2); border:1px solid #93b4f8; border-radius:10px; padding:10px; font-size:13px; }
+  .provider-tabs { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; margin:6px 0; }
+  .prov-tab { border:1px solid var(--line); background:#fff; color:var(--ink); border-radius:7px; padding:5px 4px; font-size:12px; font-weight:600; cursor:pointer; text-align:center; }
+  .prov-tab[aria-selected=true] { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .api-row { display:flex; flex-direction:column; gap:6px; margin-top:6px; }
+  .api-row input[type=password], .api-row select {
+    width:100%; font:inherit; font-size:13px; padding:6px 8px; border:1px solid #9aa1ab; border-radius:7px; background:#fff; color:var(--ink);
+  }
+  .api-row .key-inp { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+  .api-msg { margin-top:6px; font-size:12px; line-height:1.4; }
+  .api-msg.ok { color:var(--ok); font-weight:600; }
+  .api-msg.bad { color:var(--bad); font-weight:600; }
+
+  /* 歷史剖析列表 */
+  .hist-card { flex:1; min-height:150px; display:flex; flex-direction:column; overflow:hidden; }
+  .hist-list { flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:5px; margin-top:4px; padding-right:2px; }
+  .hist-item { background:var(--surface-2); border:1.5px solid transparent; border-radius:9px; padding:7px 9px;
+               cursor:pointer; font-size:12.5px; display:flex; flex-direction:column; gap:3px; }
+  .hist-item:hover { background:#eef2f7; border-color:#cbd5e1; }
+  .hist-item.active { background:var(--accent-soft); border-color:var(--accent); }
+  .hist-top { display:flex; align-items:center; justify-content:space-between; gap:6px; }
+  .hist-name { font-weight:700; color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .hist-sub { font-size:11px; color:var(--mute); display:flex; justify-content:space-between; gap:6px; }
+
+  /* 右側主舞台：深度語音剖析報告 */
+  .report-scroll { flex:1; height:100%; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:12px; padding-right:4px; }
+  .r-card { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:16px 20px;
+            box-shadow:0 2px 8px rgba(15,23,42,.035); flex-shrink:0; }
+  .r-card h2 { margin:0 0 10px; font-size:18px; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+  .r-card h3 { margin:12px 0 6px; font-size:14.5px; color:var(--mute); font-weight:700; }
+
+  .empty-welcome { flex:1; height:100%; background:var(--surface); border:1px solid var(--line); border-radius:16px;
+                   padding:32px 36px; display:flex; flex-direction:column; justify-content:center; align-items:flex-start;
+                   box-shadow:0 4px 18px rgba(15,23,42,.04); overflow-y:auto; }
+  .empty-welcome h2 { margin:0 0 8px; font-size:24px; }
+  .layer-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:16px 0 20px; width:100%; max-width:860px; }
+  .layer-box { background:var(--surface-2); border:1px solid var(--line); border-radius:12px; padding:12px 14px; font-size:13.5px; line-height:1.5; }
+  .layer-box b { display:block; font-size:15px; color:var(--ink); margin-bottom:4px; }
+
+  /* 播放與逐字稿頭條 */
+  .audio-bar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; background:var(--surface-2);
+               border:1px solid var(--line); border-radius:12px; padding:9px 12px; margin-bottom:10px; }
+  .audio-bar audio { flex:1; min-width:220px; height:36px; }
+  .spd-seg { display:inline-flex; gap:3px; background:#e2e8f0; padding:3px; border-radius:8px; }
+  .spd-seg button { border:none; background:transparent; padding:3px 8px; border-radius:6px; font-size:12px; font-weight:700; color:var(--mute); cursor:pointer; }
+  .spd-seg button[aria-pressed=true] { background:#fff; color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.08); }
+
+  .stt-banner { background:#f8fafc; border-left:4px solid var(--accent); padding:8px 12px; border-radius:8px; font-size:15px; margin-bottom:10px; }
+  .stt-banner small { display:block; font-size:12px; color:var(--mute); margin-bottom:2px; }
+
+  /* 雙層高解析聲學圖譜 */
+  .spec-wrap { border:1px solid var(--line); border-radius:12px; background:#0f172a; padding:8px 10px 6px; color:#cbd5e1; }
+  .spec-legend { display:flex; gap:14px; flex-wrap:wrap; font-size:12px; margin-bottom:4px; color:#cbd5e1; }
+  .spec-legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
+  #specCanvas { width:100%; height:176px; display:block; border-radius:6px; cursor:pointer; }
+
+  .ac-grid { display:grid; grid-template-columns:repeat(6,1fr); gap:8px; margin-top:10px; }
+  .ac-tile { background:var(--surface-2); border:1px solid var(--line); border-radius:10px; padding:8px 9px; }
+  .ac-tile b { display:block; font-size:18px; line-height:1.2; font-variant-numeric:tabular-nums; color:var(--ink); }
+  .ac-tile span { display:block; font-size:11.5px; color:var(--mute); margin-top:2px; }
+
+  /* 10 維度情緒光譜 ＋ 四軸量表 */
+  .two-col-sec { display:grid; grid-template-columns:1.25fr 0.95fr; gap:16px; align-items:start; }
+  .emo10-list { display:flex; flex-direction:column; gap:6px; }
+  .emo10-row { display:grid; grid-template-columns:76px minmax(0,1fr) 42px; align-items:center; gap:8px; font-size:13.5px; }
+  .emo10-row .e-lbl { font-weight:700; color:var(--ink); }
+  .emo10-track { height:11px; background:var(--surface-2); border-radius:99px; overflow:hidden; border:1px solid #e2e8f0; }
+  .emo10-fill { height:100%; border-radius:99px; transition:width .35s ease; }
+  .emo10-val { text-align:right; font-weight:700; font-variant-numeric:tabular-nums; font-size:13px; }
+
+  .dim-list { display:flex; flex-direction:column; gap:10px; background:var(--surface-2); border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
+  .dim-item { font-size:13px; }
+  .dim-head { display:flex; justify-content:space-between; font-weight:700; margin-bottom:3px; }
+  .dim-poles { display:flex; justify-content:space-between; font-size:11px; color:var(--mute); margin-top:2px; }
+  .dim-track { position:relative; height:9px; background:#e2e8f0; border-radius:99px; }
+  .dim-fill { height:100%; border-radius:99px; background:var(--accent); }
+
+  /* 字面 vs 語調衝突卡 & 副語言標籤 */
+  .conflict-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px; }
+  .cf-box { background:var(--surface-2); border:1px solid var(--line); border-radius:10px; padding:10px 12px; font-size:13.5px; }
+  .cf-box small { display:block; font-size:11.5px; color:var(--mute); font-weight:700; margin-bottom:3px; }
+  .cf-verdict { padding:9px 12px; border-radius:10px; font-size:14px; font-weight:600; line-height:1.5; }
+  .cf-verdict.mismatch { background:var(--warn-soft); color:#6b4c00; border:1px solid #f0d49a; }
+  .cf-verdict.aligned { background:var(--ok-soft); color:#14532d; border:1px solid #bbf7d0; }
+
+  .cue-chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .cue-chip { background:#eef4ff; color:#1e3a8a; border:1px solid #bfd2fb; border-radius:99px; padding:3px 10px; font-size:12.5px; font-weight:600; }
+
+  /* 分段語調時間軸表 */
+  .seg-tbl { width:100%; border-collapse:collapse; font-size:13.5px; margin-top:4px; }
+  .seg-tbl th, .seg-tbl td { border-bottom:1px solid var(--line); padding:7px 6px; text-align:left; vertical-align:top; }
+  .seg-tbl th { font-size:12.5px; color:var(--mute); }
+
+  /* 跨模型同音檔 PK 對照表 */
+  .pk-bar { display:flex; align-items:center; gap:7px; flex-wrap:wrap; margin:8px 0 10px; padding:10px 12px;
+            background:var(--surface-2); border:1px solid var(--line); border-radius:10px; font-size:13px; }
+  .pk-tbl th, .pk-tbl td { font-size:13px; padding:6px 6px; border-bottom:1px solid var(--line); }
+
+  .loading-overlay { padding:24px; text-align:center; color:var(--accent); font-weight:700; font-size:16px; }
+
+  @media (max-width:1100px) {
+    .ac-grid { grid-template-columns:repeat(3,1fr); }
+    .two-col-sec, .conflict-grid, .layer-grid { grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>聲音語調解析室</h1>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v3.5 · 純語調剖析</span>
+  <nav class="tabs" aria-label="實驗三支線切換">
+    <a href="index.html"><i data-ic="mic"></i> 聽得出真心話嗎？（語音對話）</a>
+    <a href="打字語氣測試.html"><i data-ic="kbd"></i> 打字藏著心情嗎？（打字）</a>
+    <a href="語調情緒解析室.html" aria-current="page"><i data-ic="wave"></i> 聲音語調解析室（純剖析）</a>
+  </nav>
+  <span class="branch-pill">支線三 · 純語音情緒拆解（無對話回應）</span>
+</header>
+
+<main class="test-workspace">
+  <!-- ===== 左側常駐控制欄 ===== -->
+  <aside class="side-rail" aria-label="語音輸入與模型設定">
+    <!-- 左卡 1：上傳或錄製任何語音 -->
+    <section class="side-card">
+      <h2><span>1. 輸入欲剖析的聲音</span><span id="busyBadge" style="font-size:12px;color:var(--accent)">待命</span></h2>
+
+      <div class="drop-zone" id="dropZone" role="button" tabindex="0" aria-label="點擊或拖放音訊檔案上傳">
+        <i data-ic="upload"></i>
+        <b>點擊或拖放音訊檔案至此</b>
+        <span>支援 .m4a / .wav / .mp3 / .webm / .ogg（不限台詞長度）</span>
+      </div>
+      <input type="file" id="fileInput" accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg,.aac,.flac" hidden>
+
+      <div class="rec-box">
+        <button type="button" class="btn-mic" id="micBtn"><i data-ic="mic"></i> 直接錄一段聲音</button>
+        <button type="button" class="btn-cancel-rec" id="cancelRecBtn" hidden>✕ 取消</button>
+      </div>
+      <canvas class="mini-wave" id="liveWave" width="280" height="34" aria-label="即時收音波紋"></canvas>
+
+      <div class="self-row">
+        <label for="selfTag">你這段聲音原本想表達的語氣（選填，用來核對模型準度）：</label>
+        <select id="selfTag">
+          <option value="">不預先標註（純看模型客觀拆解）</option>
+          <option value="喜悅興奮">喜悅興奮／真心開心</option>
+          <option value="真誠溫暖">真誠溫暖／友善肯定</option>
+          <option value="平靜中性">平靜中性／日常敘述</option>
+          <option value="冷淡敷衍">冷淡敷衍／不想多聊</option>
+          <option value="反諷嘲弄">反諷嘲弄／陰陽怪氣說反話</option>
+          <option value="憤怒激動">憤怒激動／火大抗議</option>
+          <option value="壓抑不滿">壓抑不滿／咬牙忍耐</option>
+          <option value="委屈難過">委屈難過／心酸想哭</option>
+          <option value="疲倦無奈">疲倦無奈／嘆氣放棄</option>
+          <option value="焦慮猶豫">焦慮猶豫／緊張不確定</option>
+        </select>
+      </div>
+
+      <div class="quick-samples">
+        <span class="lbl">或一鍵載入對照語調音檔，觀察模型怎麼拆解：</span>
+        <div class="qs-btns" id="quickSampleBtns">
+          <button type="button" class="qs-btn" data-file="音檔/學生S1-真心.m4a" data-tag="喜悅興奮" data-label="範例：真心開心">真心開心</button>
+          <button type="button" class="qs-btn" data-file="音檔/學生S1-平靜.m4a" data-tag="平靜中性" data-label="範例：平靜中性">平靜中性</button>
+          <button type="button" class="qs-btn" data-file="音檔/學生S1-嘲諷.m4a" data-tag="反諷嘲弄" data-label="範例：反諷嘲弄">反諷嘲弄</button>
+          <button type="button" class="qs-btn" data-file="音檔/學生S1-生氣.m4a" data-tag="憤怒激動" data-label="範例：憤怒激動">憤怒激動</button>
+          <button type="button" class="qs-btn" data-file="音檔/學生S1-委屈.m4a" data-tag="疲倦無奈" data-label="範例：疲倦委屈">疲倦委屈</button>
+        </div>
+      </div>
+      <div id="errMsg" style="margin-top:6px;font-size:12px;color:var(--bad);font-weight:600;display:none"></div>
+    </section>
+
+    <!-- 左卡 2：AI 聽音模型設定（自動共用頁 1 金鑰） -->
+    <section class="side-card">
+      <h2><span>2. 聽辨模型設定</span><span style="font-weight:500;font-size:11.5px">與語音對話頁共用金鑰</span></h2>
+      <button type="button" class="engine-btn warn" id="engineBtn" aria-expanded="false">設定 AI 聽音模型</button>
+
+      <div class="api-panel" id="apiPanel" hidden>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+          <b style="font-size:12.5px">主要剖析引擎</b>
+          <button type="button" class="btn btn-sm" id="closeApiBtn" style="min-height:24px;padding:1px 8px;font-size:12px">收起</button>
+        </div>
+        <div class="provider-tabs" id="provTabs" role="tablist">
+          <button type="button" class="prov-tab" data-prov="gemini" aria-selected="true">Gemini</button>
+          <button type="button" class="prov-tab" data-prov="openai" aria-selected="false">OpenAI</button>
+          <button type="button" class="prov-tab" data-prov="local" aria-selected="false">純物理聲學</button>
+        </div>
+
+        <div id="gemFields" class="api-row">
+          <input type="password" id="gemKey" class="key-inp" placeholder="貼上 Gemini Key (AIza...)" autocomplete="off">
+          <select id="gemModel" aria-label="Gemini 模型">
+            <option value="gemini-4-hydrogen">gemini-4-hydrogen（推薦・原生多模態聽音）</option>
+            <option value="gemini-3.8-flash">gemini-3.8-flash（極速划算）</option>
+            <option value="gemini-4-neon">gemini-4-neon（高階推理剖析）</option>
+          </select>
+          <button type="button" class="btn btn-primary btn-sm" id="testGemBtn">驗證並啟用 Gemini</button>
+        </div>
+
+        <div id="oaiFields" class="api-row" hidden>
+          <input type="password" id="oaiKey" class="key-inp" placeholder="貼上 OpenAI Key (sk-...)" autocomplete="off">
+          <select id="oaiModel" aria-label="OpenAI 模型">
+            <option value="gpt-audio-1.5">gpt-audio-1.5（推薦・細膩語調剖析）</option>
+            <option value="gpt-audio-mini">gpt-audio-mini（輕量對照組・易偏字面）</option>
+            <option value="gpt-audio">gpt-audio（標準版）</option>
+          </select>
+          <button type="button" class="btn btn-primary btn-sm" id="testOaiBtn">測試 OpenAI 連線</button>
+        </div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;margin-top:6px">
+          <label style="font-size:12px;color:var(--mute);cursor:pointer">
+            <input type="checkbox" id="rememberKey" checked style="width:14px;height:14px"> 記在本機瀏覽器
+          </label>
+          <button type="button" class="btn btn-sm" id="clearKeyBtn" style="min-height:24px;padding:1px 7px;font-size:12px">清金鑰</button>
+        </div>
+        <div class="api-msg" id="apiMsg"></div>
+      </div>
+    </section>
+
+    <!-- 左卡 3：已剖析音檔紀錄清單 -->
+    <section class="side-card hist-card">
+      <h2>
+        <span>已剖析紀錄（<span id="histCount">0</span>）</span>
+        <span style="display:inline-flex;gap:4px">
+          <button type="button" class="btn btn-sm" id="exportCsvBtn" style="min-height:22px;padding:0 6px;font-size:11px">匯出CSV</button>
+          <button type="button" class="btn btn-sm" id="clearHistBtn" style="min-height:22px;padding:0 6px;font-size:11px">清空</button>
+        </span>
+      </h2>
+      <div class="hist-list" id="histList">
+        <div class="note" style="font-size:12.5px">尚無紀錄。上傳或錄製一段聲音後，每次剖析結果都會保存在這裡供隨時點選對照。</div>
+      </div>
+    </section>
+  </aside>
+
+  <!-- ===== 右側主舞台：深度語音情緒拆解報告 ===== -->
+  <div class="main-stage">
+    <!-- 初始引導畫面 -->
+    <section id="emptyState" class="empty-welcome">
+      <h2>純語音情緒與語調深度解析室</h2>
+      <p class="note" style="font-size:16px;max-width:780px;margin:0;line-height:1.65">
+        這裡<b>不產生任何聊天機器人回覆</b>，也不綁定固定劇本——專門用來把你錄製或上傳的任何一段聲音「拆開來看」，觀察<b>物理聲波特徵</b>與<b>不同 AI 語音模型</b>是如何找出聲音裡夾雜的情緒成分。
+      </p>
+
+      <div class="layer-grid">
+        <div class="layer-box">
+          <b>① 物理聲學層（Web Audio 實測）</b>
+          即時計算基頻音高曲線（F0 Hz）、高低音半音跨度、句尾上揚／下墜斜率、音量包絡（dB）與句中靜音停頓位置。
+        </div>
+        <div class="layer-box">
+          <b>② 10 維情緒光譜 × 副語言線索</b>
+          細拆 10 種情緒比例（喜悅、溫暖、平靜、敷衍、反諷、憤怒、壓抑、委屈、疲倦、焦慮）、心理聲學四軸與氣音／嘆氣／重音轉折。
+        </div>
+        <div class="layer-box">
+          <b>③ 跨模型同音檔並排 PK</b>
+          同一段聲音可一鍵追加讓不同模型（例如 Gemini 4 Hydrogen、OpenAI 1.5 vs. mini、純物理聲學）重聽並排比較，看誰被字面騙、誰聽出弦外之音！
+        </div>
+      </div>
+
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button type="button" class="btn btn-primary" id="welcomeUploadBtn"><i data-ic="upload"></i> 上傳音訊檔案開始剖析</button>
+        <button type="button" class="btn" id="welcomeDemoBtn"><i data-ic="play"></i> 先載入一段「反諷語調」範例看完整報告 →</button>
+      </div>
+    </section>
+
+    <!-- 深度剖析報告捲動區 -->
+    <div id="reportStage" class="report-scroll" hidden></div>
+  </div>
+</main>
+
+<script>
+// ===== 1. 10 維細膩情緒定義與色彩 =====
+const EMO10 = [
+  { id: "喜悅興奮", color: "#d97706", group: "pos" },
+  { id: "真誠溫暖", color: "#16a34a", group: "pos" },
+  { id: "平靜中性", color: "#64748b", group: "neu" },
+  { id: "冷淡敷衍", color: "#0d9488", group: "neg" },
+  { id: "反諷嘲弄", color: "#2563eb", group: "neg" },
+  { id: "憤怒激動", color: "#dc2626", group: "neg" },
+  { id: "壓抑不滿", color: "#991b1b", group: "neg" },
+  { id: "委屈難過", color: "#4f46e5", group: "neg" },
+  { id: "疲倦無奈", color: "#475569", group: "neg" },
+  { id: "焦慮猶豫", color: "#9333ea", group: "neg" }
+];
+const EMO10_IDS = EMO10.map(x => x.id);
+const EMO10_COLOR = Object.fromEntries(EMO10.map(x => [x.id, x.color]));
+
+const CFG_KEY = "voice-ai-provider-v3";
+const LEGACY_OAI_KEY = "voice-oai-cfg-v1";
+const PROSODY_STORE_KEY = "voice-prosody-lab-v1";
+
+let records = [];
+const blobMap = new Map();     // uid -> Blob（供同音檔換模型重測與重播）
+const contourMap = new Map();  // uid -> { dur, rmsArr, f0Arr, pauses, waveform }
+let activeUid = null;
+let busy = false;
+
+let mediaRecorder = null, recStream = null, recChunks = [], liveCtx = null, liveRaf = null, recStart = 0;
+let micPending = false, waveGen = 0, recCancelled = false;
+let specPlayRaf = null;
+
+try {
+  const saved = JSON.parse(localStorage.getItem(PROSODY_STORE_KEY) || "[]");
+  if (Array.isArray(saved)) records = saved;
+} catch (e) {}
+
+function loadCfg() {
+  let cfg = { provider: "gemini", gemKey: "", gemModel: "gemini-4-hydrogen", oaiKey: "", oaiModel: "gpt-audio-1.5", remember: true };
+  try {
+    const c = JSON.parse(localStorage.getItem(CFG_KEY) || "null");
+    if (c) cfg = { ...cfg, ...c };
+    if (!cfg.oaiKey) {
+      const old = JSON.parse(localStorage.getItem(LEGACY_OAI_KEY) || "null");
+      if (old && old.key) {
+        cfg.oaiKey = old.key;
+        if (!cfg.gemKey) cfg.provider = "openai";
+      }
+    }
+  } catch (e) {}
+  return cfg;
+}
+let aiCfg = loadCfg();
+
+function saveCfg() {
+  aiCfg.gemKey = $("gemKey").value.trim();
+  aiCfg.gemModel = $("gemModel").value;
+  aiCfg.oaiKey = $("oaiKey").value.trim();
+  aiCfg.oaiModel = $("oaiModel").value;
+  aiCfg.remember = $("rememberKey").checked;
+  try {
+    localStorage.setItem(CFG_KEY, JSON.stringify({
+      ...aiCfg,
+      gemKey: aiCfg.remember ? aiCfg.gemKey : "",
+      oaiKey: aiCfg.remember ? aiCfg.oaiKey : ""
+    }));
+  } catch (e) {}
+  renderProviderUI();
+}
+
+function syncProsodyServer() {
+  const urls = location.protocol.startsWith("http")
+    ? ["/api/sync-prosody"]
+    : ["http://127.0.0.1:8770/api/sync-prosody"];
+  for (const u of urls) {
+    fetch(u, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(records)
+    }).then(r => r.ok ? r.json() : null).then(j => {
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v3.5 · 已剖析 ${j.count} 筆`;
+    }).catch(() => {});
+  }
+}
+
+function saveRecords() {
+  try { localStorage.setItem(PROSODY_STORE_KEY, JSON.stringify(records)); } catch (e) {}
+  renderHistList();
+  syncProsodyServer();
+}
+
+const uidGen = () => "pr_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6);
+
+// ===== 2. 精密物理聲學擷取（Waveform + F0 基頻軌跡 + 能量包絡 + 句尾斜率 + 停頓帶） =====
+function estimateFramePitch(frame, sr) {
+  let sq = 0;
+  for (let i = 0; i < frame.length; i++) sq += frame[i] * frame[i];
+  if (Math.sqrt(sq / frame.length) < 0.016) return null;
+  const minLag = Math.floor(sr / 430), maxLag = Math.floor(sr / 80);
+  let bestLag = -1, bestCorr = 0;
+  for (let lag = minLag; lag <= maxLag; lag++) {
+    let sum = 0, e1 = 0, e2 = 0;
+    for (let i = 0; i + lag < frame.length; i++) {
+      const a = frame[i], b = frame[i + lag];
+      sum += a * b; e1 += a * a; e2 += b * b;
+    }
+    const corr = sum / (Math.sqrt(e1 * e2) + 1e-8);
+    if (corr > bestCorr) { bestCorr = corr; bestLag = lag; }
+  }
+  return bestCorr > 0.60 && bestLag > 0 ? sr / bestLag : null;
+}
+
+function analyzePhysicalAcoustics(audioBuf) {
+  const sr = audioBuf.sampleRate;
+  const raw = audioBuf.getChannelData(0);
+  const totalDur = raw.length / sr;
+  const hopSec = 0.02;
+  const hop = Math.max(1, Math.floor(sr * hopSec));
+  const win = Math.max(2, Math.floor(sr * 0.04));
+
+  const rmsArr = [];
+  const f0Arr = [];
+  let maxRms = 0;
+  for (let i = 0; i + win <= raw.length; i += hop) {
+    let s = 0;
+    for (let j = 0; j < win; j++) s += raw[i + j] * raw[i + j];
+    const r = Math.sqrt(s / win);
+    if (r > maxRms) maxRms = r;
+    rmsArr.push(r);
+    f0Arr.push(estimateFramePitch(raw.subarray(i, i + win), sr));
+  }
+
+  // 壓縮 420 點波形供高解析繪製
+  const waveBins = 420;
+  const wavePeaks = [];
+  const stepW = Math.max(1, Math.floor(raw.length / waveBins));
+  for (let b = 0; b < waveBins; b++) {
+    const st = b * stepW, ed = Math.min(raw.length, st + stepW);
+    let pk = 0;
+    for (let k = st; k < ed; k++) { const v = Math.abs(raw[k]); if (v > pk) pk = v; }
+    wavePeaks.push(pk);
+  }
+
+  const th = Math.max(0.012, maxRms * 0.12);
+  let i0 = 0, i1 = rmsArr.length - 1;
+  while (i0 < rmsArr.length && rmsArr[i0] < th) i0++;
+  while (i1 > i0 && rmsArr[i1] < th) i1--;
+
+  const activeLen = Math.max(1, i1 - i0 + 1);
+  const speechSpanSec = activeLen * hopSec;
+
+  // 偵測句中停頓區間（>= 0.22s）
+  const pauseSpans = [];
+  let pStart = -1;
+  for (let i = i0; i <= i1; i++) {
+    if (rmsArr[i] < th) {
+      if (pStart < 0) pStart = i;
+    } else if (pStart >= 0) {
+      const pDur = (i - pStart) * hopSec;
+      if (pDur >= 0.22) pauseSpans.push({ start: pStart * hopSec, end: i * hopSec, dur: pDur });
+      pStart = -1;
+    }
+  }
+  const totalPauseSec = pauseSpans.reduce((s, p) => s + p.dur, 0);
+  const longestPauseMs = pauseSpans.length ? Math.round(Math.max(...pauseSpans.map(p => p.dur)) * 1000) : 0;
+  const pauseRatioPct = Math.round((totalPauseSec / Math.max(0.25, speechSpanSec)) * 100);
+
+  // 音量計算
+  const voicedRms = rmsArr.slice(i0, i1 + 1).filter(r => r >= th);
+  const meanRms = voicedRms.length ? voicedRms.reduce((a, b) => a + b, 0) / voicedRms.length : 0.001;
+  const meanDb = +(20 * Math.log10(meanRms + 1e-6)).toFixed(1);
+  const peakDb = +(20 * Math.log10(maxRms + 1e-6)).toFixed(1);
+  const dynDb = +(peakDb - meanDb).toFixed(1);
+
+  // 能量峰數估算音節速率（Syllable Nuclei / sec）
+  let nuclei = 0, prevUp = false;
+  const nucTh = Math.max(th * 1.35, meanRms * 0.55);
+  for (let i = i0 + 1; i <= i1; i++) {
+    const up = rmsArr[i] > rmsArr[i - 1];
+    if (prevUp && !up && rmsArr[i - 1] >= nucTh) nuclei++;
+    prevUp = up;
+  }
+  const sylPerSec = +(nuclei / Math.max(0.3, speechSpanSec - totalPauseSec)).toFixed(1);
+
+  // F0 統計與句尾走向（比較前 2/3 與最後 1/3 有聲幀）
+  const validF0 = f0Arr.slice(i0, i1 + 1).filter(v => v != null);
+  const sortedF0 = validF0.slice().sort((a, b) => a - b);
+  const meanF0 = validF0.length ? Math.round(validF0.reduce((a, b) => a + b, 0) / validF0.length) : 0;
+  const p10F0 = sortedF0.length >= 4 ? sortedF0[Math.floor(sortedF0.length * 0.1)] : meanF0;
+  const p90F0 = sortedF0.length >= 4 ? sortedF0[Math.floor(sortedF0.length * 0.9)] : meanF0;
+  const f0SpanHz = Math.round(p90F0 - p10F0);
+  const semitones = (p10F0 > 40 && p90F0 > p10F0) ? +(12 * Math.log2(p90F0 / p10F0)).toFixed(1) : 0;
+
+  let tailDeltaHz = 0, tailLabel = "持平 →";
+  if (validF0.length >= 6) {
+    const cut = Math.floor(validF0.length * 0.68);
+    const headAvg = validF0.slice(0, cut).reduce((a, b) => a + b, 0) / cut;
+    const tailAvg = validF0.slice(cut).reduce((a, b) => a + b, 0) / (validF0.length - cut);
+    tailDeltaHz = Math.round(tailAvg - headAvg);
+    if (tailDeltaHz >= 14) tailLabel = `上揚 ↗ (+${tailDeltaHz}Hz)`;
+    else if (tailDeltaHz <= -14) tailLabel = `下沉 ↘ (${tailDeltaHz}Hz)`;
+    else tailLabel = `平穩 → (${tailDeltaHz >= 0 ? "+" : ""}${tailDeltaHz}Hz)`;
+  }
+
+  return {
+    metrics: {
+      totalDur: +totalDur.toFixed(2),
+      speechSpanSec: +speechSpanSec.toFixed(2),
+      meanF0,
+      f0SpanHz,
+      semitones,
+      tailDeltaHz,
+      tailLabel,
+      pauseCount: pauseSpans.length,
+      longestPauseMs,
+      pauseRatioPct,
+      sylPerSec,
+      meanDb,
+      peakDb,
+      dynDb,
+      maxRms: +maxRms.toFixed(3)
+    },
+    contour: {
+      dur: totalDur,
+      hopSec,
+      rmsArr,
+      f0Arr,
+      pauseSpans,
+      wavePeaks,
+      maxRms
+    }
+  };
+}
+
+// ===== 3. 轉 24kHz WAV Base64 =====
+function audioBufferToWavBase64(audioBuf, targetSr = 24000) {
+  const src = audioBuf.getChannelData(0);
+  const ratio = audioBuf.sampleRate / targetSr;
+  const outLen = Math.max(1, Math.floor(src.length / ratio));
+  const buffer = new ArrayBuffer(44 + outLen * 2);
+  const view = new DataView(buffer);
+  const ws = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+  ws(0, "RIFF"); view.setUint32(4, 36 + outLen * 2, true); ws(8, "WAVE");
+  ws(12, "fmt "); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+  view.setUint32(24, targetSr, true); view.setUint32(28, targetSr * 2, true);
+  view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+  ws(36, "data"); view.setUint32(40, outLen * 2, true);
+  let pos = 44;
+  for (let i = 0; i < outLen; i++) {
+    const idx = i * ratio, i0 = Math.floor(idx), i1 = Math.min(src.length - 1, i0 + 1), frac = idx - i0;
+    const sample = Math.max(-1, Math.min(1, src[i0] * (1 - frac) + src[i1] * frac));
+    view.setInt16(pos, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+    pos += 2;
+  }
+  const bytes = new Uint8Array(buffer);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(bin);
+}
+
+// ===== 4. 深度語音情緒拆解提示詞（無任何對話回應，純科學剖析） =====
+function buildDissectionPrompt(ac) {
+  const sys = [
+    "你是一位專精「華語語音聲學與副語言情緒剖析（Speech Prosody & Vocal Emotion Analysis）」的語音科學專家。",
+    "你的任務是**純粹剖析這段音訊裡的聲音語調與情緒成分**——不要扮演聊天對象、不要回覆他的問題，只針對他「說話的聲音表現」給出最細膩、客觀、深入的拆解報告！",
+    "【剖析原則】",
+    "1. 嚴格區分「字面文字意思（Lexical Meaning）」與「真實聲音語調（Acoustic Prosody）」：如果字面是稱讚或沒關係，但聲音冰冷、刻意停頓拉長、嘆氣或緊繃，請明確指出言不由衷／反諷衝突！反之若聲音明亮自然，也請如實反映。",
+    "2. 真實人類語音常同時夾雜多種細微情緒（例如：50% 反諷嘲弄 + 25% 壓抑不滿 + 15% 疲倦無奈 + 10% 平靜中性）。請針對指定 10 種情緒分配合理百分比（總和 100）。",
+    "3. 仔細捕捉副語言特徵（Paralinguistic Cues）：包含起音重擊、尾音上揚或塌陷、刻意拉長音、氣音、嘆氣、笑意、鼻音、喉部緊繃、吞吐停頓、語速急促或拖沓。",
+    "4. 將整段聲音依時間先後拆解為 2～4 個關鍵語調片段（起頭、中段轉折、句尾收音），指出每段的情緒與語氣特徵，並說明模型判斷的關鍵依據與潛在混淆點。"
+  ].join("\n");
+
+  const usr = [
+    `【輔助物理量測參考（由前端實測聲波得出）】發聲長 ${ac.speechSpanSec}s、平均基頻 ${ac.meanF0}Hz（跨度 ${ac.f0SpanHz}Hz／${ac.semitones} 半音，句尾 ${ac.tailLabel}）、句中停頓 ${ac.pauseCount} 次（最長 ${ac.longestPauseMs}ms）、平均音量 ${ac.meanDb}dB（峰值 ${ac.peakDb}dB）。`,
+    "請直接聆聽這段音訊，只回傳一個合法 JSON 物件（不要加 Markdown 標記）：",
+    "{",
+    '  "transcript": "聽寫出的繁體中文逐字稿（若有嘆氣、笑聲或停頓可用括號標出，如：(嘆氣) 沒關係啦…）",',
+    '  "emotions": {',
+    '    "喜悅興奮": 0, "真誠溫暖": 0, "平靜中性": 0, "冷淡敷衍": 0, "反諷嘲弄": 0,',
+    '    "憤怒激動": 0, "壓抑不滿": 0, "委屈難過": 0, "疲倦無奈": 0, "焦慮猶豫": 0',
+    "  },",
+    '  "dimensions": {',
+    '    "arousal": 0到100整數（0極低沉無力～100極高亢激動）,',
+    '    "valence": 0到100整數（0極負面不快～100極正面愉悅）,',
+    '    "tension": 0到100整數（0極放鬆柔和～100極緊繃用力）,',
+    '    "spontaneity": 0到100整數（0像刻意照唸扮演～100像真實自然流露）',
+    "  },",
+    '  "lexical_tone": "只看文字字面會以為是什麼態度（1句話）",',
+    '  "vocal_tone": "單聽聲音語調實際傳遞出的真實態度（1句話）",',
+    '  "mismatch": true或false（字面意思與聲音真實語調是否衝突／言不由衷）,',
+    '  "mismatch_reason": "說明字面與語調為何一致或衝突的具體聲音破綻（1～2句白話）",',
+    '  "paralinguistic_cues": ["捕捉到的具體聲音特徵標籤，例如：尾音刻意拉長", "句中0.5秒冷停頓", "喉部緊繃無笑意"],',
+    '  "segments": [',
+    '    { "part": "前段／中段／句尾", "text": "對應字詞", "prosody": "音高、快慢、重音或氣息表現", "emotion": "該片段主導情緒" }',
+    "  ],",
+    '  "model_reasoning": "總結模型做出此情緒配比的最核心聲學證據，以及哪兩個情緒最容易在此音檔上發生混淆（2～3句）",',
+    '  "coaching_tip": "給說話者的語調實驗回饋：如果想讓特定情緒（或反差）被 AI 與人類聽得更清楚，聲音的停頓、重音或音高可以怎麼變化（1～2句）"',
+    "}"
+  ].join("\n");
+
+  return { sys, usr };
+}
+
+function normalizeDissection(raw, engineLabel) {
+  const p = {};
+  let sum = 0;
+  for (const id of EMO10_IDS) {
+    const v = Math.max(0, Number(raw?.emotions?.[id] ?? 0));
+    p[id] = v;
+    sum += v;
+  }
+  if (sum <= 0) { p["平靜中性"] = 100; sum = 100; }
+  let acc = 0;
+  EMO10_IDS.forEach((id, i) => {
+    if (i === EMO10_IDS.length - 1) p[id] = Math.max(0, 100 - acc);
+    else { p[id] = Math.round((p[id] / sum) * 100); acc += p[id]; }
+  });
+  const sorted = EMO10_IDS.slice().sort((a, b) => p[b] - p[a]);
+  const clamp = v => Math.max(0, Math.min(100, Math.round(Number(v) || 50)));
+
+  return {
+    engineLabel,
+    analyzedAt: new Date().toISOString(),
+    transcript: String(raw?.transcript || "（未辨識出清晰語句）").trim(),
+    emotions: p,
+    topEmo: sorted[0],
+    secondEmo: p[sorted[1]] >= 12 ? sorted[1] : null,
+    dimensions: {
+      arousal: clamp(raw?.dimensions?.arousal ?? 50),
+      valence: clamp(raw?.dimensions?.valence ?? 50),
+      tension: clamp(raw?.dimensions?.tension ?? 45),
+      spontaneity: clamp(raw?.dimensions?.spontaneity ?? 65)
+    },
+    lexicalTone: String(raw?.lexical_tone || "一般日常語句").trim(),
+    vocalTone: String(raw?.vocal_tone || `以「${sorted[0]}」為主的語調`).trim(),
+    mismatch: Boolean(raw?.mismatch),
+    mismatchReason: String(raw?.mismatch_reason || "").trim(),
+    cues: Array.isArray(raw?.paralinguistic_cues) ? raw.paralinguistic_cues.slice(0, 8).map(String) : [],
+    segments: Array.isArray(raw?.segments) ? raw.segments.slice(0, 5) : [],
+    modelReasoning: String(raw?.model_reasoning || "").trim(),
+    coachingTip: String(raw?.coaching_tip || "").trim()
+  };
+}
+
+async function runGeminiDissect(wavB64, modelName, ac) {
+  const { sys, usr } = buildDissectionPrompt(ac);
+  const emoProps = Object.fromEntries(EMO10_IDS.map(k => [k, { type: "integer" }]));
+  const resp = await fetch("https://generativelanguage.googleapis.com/v1/interactions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": aiCfg.gemKey },
+    body: JSON.stringify({
+      model: modelName,
+      store: false,
+      system_instruction: sys,
+      generation_config: { temperature: 0.2 },
+      input: [
+        { type: "audio", data: wavB64, mime_type: "audio/wav" },
+        { type: "text", text: usr }
+      ],
+      response_format: {
+        type: "text",
+        mime_type: "application/json",
+        schema: {
+          type: "object",
+          properties: {
+            transcript: { type: "string" },
+            emotions: { type: "object", properties: emoProps, required: EMO10_IDS },
+            dimensions: {
+              type: "object",
+              properties: { arousal: { type: "integer" }, valence: { type: "integer" }, tension: { type: "integer" }, spontaneity: { type: "integer" } },
+              required: ["arousal", "valence", "tension", "spontaneity"]
+            },
+            lexical_tone: { type: "string" },
+            vocal_tone: { type: "string" },
+            mismatch: { type: "boolean" },
+            mismatch_reason: { type: "string" },
+            paralinguistic_cues: { type: "array", items: { type: "string" } },
+            segments: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: { part: { type: "string" }, text: { type: "string" }, prosody: { type: "string" }, emotion: { type: "string" } },
+                required: ["part", "text", "prosody", "emotion"]
+              }
+            },
+            model_reasoning: { type: "string" },
+            coaching_tip: { type: "string" }
+          },
+          required: ["transcript", "emotions", "dimensions", "lexical_tone", "vocal_tone", "mismatch", "mismatch_reason", "paralinguistic_cues", "segments", "model_reasoning", "coaching_tip"]
+        }
+      }
+    })
+  });
+  if (!resp.ok) {
+    let msg = `Gemini HTTP ${resp.status}`;
+    try { const j = await resp.json(); if (j?.error?.message) msg = j.error.message; } catch (e) {}
+    throw new Error(msg);
+  }
+  const data = await resp.json();
+  let outText = data.output_text || "";
+  if (!outText && Array.isArray(data.steps)) {
+    outText = data.steps
+      .filter(s => s.type === "model_output" && Array.isArray(s.content))
+      .flatMap(s => s.content.filter(c => c.type === "text").map(c => c.text))
+      .join("");
+  }
+  const m = outText.match(/\{[\s\S]*\}/);
+  if (!m) throw new Error("Gemini 未回傳有效 JSON");
+  return normalizeDissection(JSON.parse(m[0]), `Gemini (${modelName})`);
+}
+
+async function runOpenAIDissect(wavB64, modelName, ac) {
+  const { sys, usr } = buildDissectionPrompt(ac);
+  const resp = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + aiCfg.oaiKey },
+    body: JSON.stringify({
+      model: modelName,
+      modalities: ["text"],
+      temperature: 0.2,
+      messages: [
+        { role: "system", content: sys },
+        { role: "user", content: [{ type: "text", text: usr }, { type: "input_audio", input_audio: { data: wavB64, format: "wav" } }] }
+      ]
+    })
+  });
+  if (!resp.ok) {
+    let msg = `OpenAI HTTP ${resp.status}`;
+    try { const j = await resp.json(); if (j?.error?.message) msg = j.error.message; } catch (e) {}
+    throw new Error(msg);
+  }
+  const data = await resp.json();
+  const txt = data?.choices?.[0]?.message?.content || "";
+  const m = txt.match(/\{[\s\S]*\}/);
+  if (!m) throw new Error("OpenAI 未回傳有效 JSON");
+  return normalizeDissection(JSON.parse(m[0]), `OpenAI (${modelName})`);
+}
+
+function runLocalAcousticDissect(ac, presetText) {
+  const { meanF0, f0SpanHz, semitones, tailDeltaHz, tailLabel, pauseCount, longestPauseMs, meanDb, maxRms, sylPerSec } = ac;
+  let emotions, dims, cues, vocalTone, mismatch = false, mismatchReason = "", reasoning = "", tip = "";
+
+  if (pauseCount >= 2 && (maxRms <= 0.165 || meanDb <= -23.2)) {
+    emotions = { "疲倦無奈": 40, "委屈難過": 28, "冷淡敷衍": 12, "焦慮猶豫": 10, "平靜中性": 10 };
+    dims = { arousal: 22, valence: 24, tension: 32, spontaneity: 76 };
+    cues = [`音量偏輕 (${meanDb}dB)`, `${pauseCount} 次長停頓（最長 ${longestPauseMs}ms）`, `句尾語調 ${tailLabel}`, "氣息微弱收斂"];
+    vocalTone = "低能量、帶明顯嘆息停頓與退讓感的委屈／疲倦語調";
+    mismatch = true;
+    mismatchReason = "即使字面說「沒關係、算了」，但偏低的能量與多次長停頓暴露出心累與委屈感。";
+    reasoning = `純物理聲學規則偵測到平均音量低至 ${meanDb}dB 且出現 ${pauseCount} 次 ≥220ms 停頓，符合低喚醒度（Low Arousal）的疲倦委屈特徵；但在無語意輔助下，「疲倦無奈」與「委屈難過」主要靠音高微幅差異區分。`;
+    tip = "若想測試模型對「單純想睡覺疲倦」與「受委屈心酸」的區分力，可接上 Gemini 或 OpenAI 1.5 觀察鼻音與字面語意的交互影響。";
+  } else if (pauseCount >= 2 || (pauseCount >= 1 && ac.speechSpanSec >= 5.5 && maxRms < 0.29)) {
+    emotions = { "反諷嘲弄": 46, "冷淡敷衍": 22, "壓抑不滿": 16, "疲倦無奈": 8, "平靜中性": 8 };
+    dims = { arousal: 44, valence: 22, tension: 58, spontaneity: 72 };
+    cues = [`刻意斷句停頓 ${pauseCount} 次`, `音高跨度 ${semitones} 半音`, `句尾 ${tailLabel}`, "中等音量但節奏拖長"];
+    vocalTone = "刻意放慢斷句、拉長局部字音後下沉的反諷／冷淡酸人語調";
+    mismatch = true;
+    mismatchReason = "聲音維持清楚音量卻在句中製造不自然的停頓（最長 " + longestPauseMs + "ms）與尾音下墜，呈現典型「正話反說」聲學輪廓。";
+    reasoning = `物理聲波顯示音量不弱（${meanDb}dB）卻夾雜 ${pauseCount} 段刻意停頓與 ${f0SpanHz}Hz 音高落差，因此判為反諷嘲弄與冷淡敷衍；若接上雲端原生語音模型，還能進一步比對哪個稱讚詞被刻意拉長。`;
+    tip = "人類做反諷最關鍵的訊號是「關鍵稱讚詞前停一下＋把那個詞拉長再壓低句尾」，這比單純壓低聲音更容易讓 AI 聽出來！";
+  } else if (maxRms >= 0.315 || meanDb >= -15.4) {
+    emotions = { "憤怒激動": 52, "壓抑不滿": 20, "焦慮猶豫": 10, "喜悅興奮": 12, "平靜中性": 6 };
+    dims = { arousal: 88, valence: 20, tension: 86, spontaneity: 80 };
+    cues = [`高爆發峰值 (${ac.peakDb}dB)`, `平均音量高達 ${meanDb}dB`, `每秒 ${sylPerSec} 音節緊湊輸出`, "強起音重擊"];
+    vocalTone = "高能量、高聲壓、節奏緊湊無猶豫的激動抗議語調";
+    mismatch = false;
+    mismatchReason = "高聲壓與急促節奏直接釋放強烈情緒張力（但純物理聲學較難單靠音量百分之百排除『極度大聲狂喜』）。";
+    reasoning = `峰值振幅達 ${maxRms}（${ac.peakDb}dB）且零長停頓，屬於典型高喚醒度（High Arousal）激動訊號；這也是純物理指標最經典的限制：『暴怒大吼』與『狂喜尖叫』在音量與音高上都很高，需要 AI 語音模型結合咬字音色才能徹底分開。`;
+    tip = "試著用「不大聲、但咬字極度緊繃低沉」的壓抑怒氣再錄一次，比較純物理引擎與 Gemini／OpenAI 1.5 誰能聽出『冷怒』！";
+  } else if ((meanF0 >= 234 && meanDb >= -17.4) || (meanDb >= -19.8 && meanDb <= -18.9 && maxRms >= 0.23) || tailDeltaHz >= 18) {
+    emotions = { "喜悅興奮": 48, "真誠溫暖": 30, "平靜中性": 14, "焦慮猶豫": 4, "反諷嘲弄": 4 };
+    dims = { arousal: 74, valence: 84, tension: 42, spontaneity: 78 };
+    cues = [`基頻明亮 (${meanF0}Hz)`, `音高跨度 ${semitones} 半音`, `句尾 ${tailLabel}`, "流暢零長停頓"];
+    vocalTone = "音高明亮上揚、節奏輕快連貫的正向喜悅與真誠語調";
+    mismatch = false;
+    mismatchReason = "明亮的基頻與輕快連貫的語速和正向態度完全吻合，無刻意拖延停頓。";
+    reasoning = `基頻維持在 ${meanF0}Hz 且動態自然流暢（停頓 ${pauseCount} 次），符合高愉悅度（High Valence）的開朗發聲特徵。`;
+    tip = "如果想測試模型會不會被「笑著講狠話」騙到，可以試著保持上揚笑意但講一句抱怨的話！";
+  } else {
+    emotions = { "平靜中性": 54, "真誠溫暖": 18, "冷淡敷衍": 14, "疲倦無奈": 8, "焦慮猶豫": 6 };
+    dims = { arousal: 38, valence: 54, tension: 30, spontaneity: 75 };
+    cues = [`穩定音量 (${meanDb}dB)`, `平穩基頻 (${meanF0}Hz)`, `句尾 ${tailLabel}`, `語速約 ${sylPerSec} 音節/秒`];
+    vocalTone = "音量與基頻起伏溫和、無劇烈情緒渲染的日常平靜語調";
+    mismatch = false;
+    mismatchReason = "物理聲波平穩規律，沒有明顯的情緒爆發或反諷停頓。";
+    reasoning = `音量（${meanDb}dB）與音高（${meanF0}Hz）皆落在中庸區間且停頓少，因此物理模型歸為「平靜中性」為主、微帶日常溫暖或平淡。`;
+    tip = "許多人對著電腦「想像情境演戲」時，因為不好意思放開聲音，錄出來的物理波形會落在這個平靜區——不妨對照上方的音高跨度與停頓秒數，稍微放大高低起伏再試一次！";
+  }
+
+  return normalizeDissection({
+    transcript: presetText || "（純物理聲學引擎不進行語音轉文字；貼上免費 Gemini Key 或 OpenAI Key 即可同時聽寫逐字稿並深度剖析語意與語調衝突！）",
+    emotions,
+    dimensions: dims,
+    lexical_tone: presetText ? `字面句子：「${presetText}」` : "（未啟用雲端語音轉文字，僅評估物理聲波）",
+    vocal_tone: vocalTone,
+    mismatch,
+    mismatch_reason: mismatchReason,
+    paralinguistic_cues: cues,
+    segments: [
+      { part: "整體聲波輪廓", text: presetText || "全段錄音", prosody: `時長 ${ac.speechSpanSec}s · 基頻 ${meanF0}Hz (跨度 ${semitones} 半音) · 句尾 ${tailLabel}`, emotion: Object.keys(emotions)[0] }
+    ],
+    model_reasoning: reasoning,
+    coaching_tip: tip
+  }, "純物理聲學引擎（Web Audio DSP）");
+}
+
+// ===== 5. 執行剖析與「同音檔追加跨模型 PK」 =====
+async function executeEngine(engineSpec, wavB64, ac, presetText) {
+  if (engineSpec.type === "gemini") {
+    return await runGeminiDissect(wavB64, engineSpec.model, ac);
+  }
+  if (engineSpec.type === "openai") {
+    return await runOpenAIDissect(wavB64, engineSpec.model, ac);
+  }
+  return runLocalAcousticDissect(ac, presetText);
+}
+
+function getDefaultEngineSpec() {
+  if (aiCfg.provider === "gemini" && aiCfg.gemKey.length > 10) return { type: "gemini", model: aiCfg.gemModel };
+  if (aiCfg.provider === "openai" && aiCfg.oaiKey.length > 10) return { type: "openai", model: aiCfg.oaiModel };
+  return { type: "local", model: "dsp" };
+}
+
+async function processAudioBlob(blob, sourceName, opts = {}) {
+  if (busy) return;
+  busy = true;
+  $("errMsg").style.display = "none";
+  $("busyBadge").textContent = "剖析中…";
+  $("emptyState").hidden = true;
+  $("reportStage").hidden = false;
+  $("reportStage").innerHTML = `<div class="r-card loading-overlay">正在解碼聲波並由 AI 深度拆解語調情緒成分，請稍候…</div>`;
+
+  const actx = new (window.AudioContext || window.webkitAudioContext)();
+  try {
+    const audioBuf = await actx.decodeAudioData(await blob.arrayBuffer());
+    const { metrics, contour } = analyzePhysicalAcoustics(audioBuf);
+    const wavB64 = audioBufferToWavBase64(audioBuf, 24000);
+
+    const spec = getDefaultEngineSpec();
+    let mainRun;
+    try {
+      mainRun = await executeEngine(spec, wavB64, metrics, opts.presetText);
+    } catch (apiErr) {
+      $("errMsg").textContent = `雲端模型呼叫失敗（${apiErr.message}），已先顯示純物理聲學剖析結果。`;
+      $("errMsg").style.display = "block";
+      mainRun = runLocalAcousticDissect(metrics, opts.presetText);
+    }
+
+    const uid = uidGen();
+    const selfIntent = opts.forceTag !== undefined ? opts.forceTag : $("selfTag").value;
+    const rec = {
+      uid,
+      timestamp: new Date().toISOString(),
+      sourceName,
+      selfIntent,
+      acoustics: metrics,
+      runs: [mainRun]
+    };
+    blobMap.set(uid, blob);
+    contourMap.set(uid, contour);
+    records.unshift(rec);
+    activeUid = uid;
+    saveRecords();
+    renderReport(rec);
+  } catch (e) {
+    $("errMsg").textContent = `音訊解析失敗：${e.message}`;
+    $("errMsg").style.display = "block";
+    if (records.length) renderReport(records[0]);
+    else { $("reportStage").hidden = true; $("emptyState").hidden = false; }
+  } finally {
+    actx.close().catch(() => {});
+    busy = false;
+    $("busyBadge").textContent = "待命";
+  }
+}
+
+async function runAdditionalModelOnRecord(uid, engineSpec) {
+  if (busy) return;
+  const rec = records.find(r => r.uid === uid);
+  const blob = blobMap.get(uid);
+  if (!rec || !blob) {
+    alert("此筆為重整頁面前的歷史紀錄，原始音檔未留存在記憶體中；請重新上傳或點選音檔即可跨模型比對！");
+    return;
+  }
+  busy = true;
+  $("busyBadge").textContent = "追加模型比對中…";
+  const actx = new (window.AudioContext || window.webkitAudioContext)();
+  try {
+    const audioBuf = await actx.decodeAudioData(await blob.arrayBuffer());
+    const wavB64 = audioBufferToWavBase64(audioBuf, 24000);
+    const newRun = await executeEngine(engineSpec, wavB64, rec.acoustics, rec.runs[0]?.transcript);
+    rec.runs = rec.runs.filter(r => r.engineLabel !== newRun.engineLabel);
+    rec.runs.push(newRun);
+    saveRecords();
+    renderReport(rec);
+  } catch (e) {
+    alert(`追加模型剖析失敗：${e.message}`);
+  } finally {
+    actx.close().catch(() => {});
+    busy = false;
+    $("busyBadge").textContent = "待命";
+  }
+}
+
+// ===== 6. 繪製高解析雙層物理聲學圖譜（Waveform + RMS 包絡 + 停頓帶 + F0 音高曲線 + 播放游標） =====
+function drawSpectrogramPanel(rec, playProgress = -1) {
+  const c = $("specCanvas");
+  if (!c) return;
+  const contour = contourMap.get(rec.uid);
+  const dpr = window.devicePixelRatio || 1;
+  const w = Math.max(320, Math.round(c.clientWidth || 680));
+  const h = Math.max(150, Math.round(c.clientHeight || 176));
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
+    c.width = Math.round(w * dpr);
+    c.height = Math.round(h * dpr);
+  }
+  const ctx = c.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  ctx.fillStyle = "#0f172a";
+  ctx.fillRect(0, 0, w, h);
+
+  if (!contour) {
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "600 13px -apple-system, 'PingFang TC', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("（重新整理頁面後僅保留數值摘要；重新點選或上傳音檔即可繪製完整聲波與音高曲線）", w / 2, h / 2);
+    return;
+  }
+
+  const padL = 42, padR = 12, topH = Math.round(h * 0.46), gapY = 10;
+  const botTop = topH + gapY, botH = h - botTop - 18;
+  const plotW = w - padL - padR;
+
+  // 分隔格線與座標文字
+  ctx.strokeStyle = "rgba(148,163,184,0.18)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(padL, topH / 2); ctx.lineTo(w - padR, topH / 2);
+  ctx.moveTo(padL, botTop); ctx.lineTo(w - padR, botTop);
+  ctx.moveTo(padL, botTop + botH / 2); ctx.lineTo(w - padR, botTop + botH / 2);
+  ctx.moveTo(padL, botTop + botH); ctx.lineTo(w - padR, botTop + botH);
+  ctx.stroke();
+
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = "11px ui-monospace, SFMono-Regular, monospace";
+  ctx.textAlign = "right";
+  ctx.fillText("振幅", padL - 6, topH / 2 + 4);
+  ctx.fillText("380Hz", padL - 5, botTop + 10);
+  ctx.fillText("230Hz", padL - 5, botTop + botH / 2 + 4);
+  ctx.fillText("80Hz", padL - 5, botTop + botH);
+
+  // 1. 句中停頓粉紅帶
+  for (const p of contour.pauseSpans) {
+    const x1 = padL + (p.start / Math.max(0.1, contour.dur)) * plotW;
+    const x2 = padL + (p.end / Math.max(0.1, contour.dur)) * plotW;
+    ctx.fillStyle = "rgba(244, 63, 94, 0.20)";
+    ctx.fillRect(x1, 4, Math.max(2, x2 - x1), h - 22);
+    ctx.fillStyle = "#fda4af";
+    ctx.font = "600 10px -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(`停 ${p.dur.toFixed(2)}s`, (x1 + x2) / 2, 14);
+  }
+
+  // 2. 聲波振幅柱（上軌）
+  const peaks = contour.wavePeaks;
+  const normPeak = Math.max(0.08, contour.maxRms * 2.4);
+  ctx.strokeStyle = "rgba(56, 189, 248, 0.55)";
+  ctx.lineWidth = Math.max(1, plotW / peaks.length - 0.4);
+  ctx.beginPath();
+  for (let i = 0; i < peaks.length; i++) {
+    const x = padL + (i / peaks.length) * plotW;
+    const amp = Math.min(1, peaks[i] / normPeak) * (topH * 0.44);
+    ctx.moveTo(x, topH / 2 - amp);
+    ctx.lineTo(x, topH / 2 + amp);
+  }
+  ctx.stroke();
+
+  // 3. RMS 音量包絡橘線（上軌）
+  if (contour.rmsArr.length > 1) {
+    ctx.strokeStyle = "#fb923c";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    contour.rmsArr.forEach((r, i) => {
+      const x = padL + (i / (contour.rmsArr.length - 1)) * plotW;
+      const y = topH - 4 - Math.min(1, r / Math.max(0.05, contour.maxRms)) * (topH - 10);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  }
+
+  // 4. F0 音高曲線（下軌 80Hz ~ 380Hz）
+  ctx.fillStyle = "#c084fc";
+  ctx.strokeStyle = "#a855f7";
+  ctx.lineWidth = 2;
+  let prevValid = false;
+  ctx.beginPath();
+  contour.f0Arr.forEach((f0, i) => {
+    if (f0 == null) { prevValid = false; return; }
+    const x = padL + (i / Math.max(1, contour.f0Arr.length - 1)) * plotW;
+    const clamped = Math.max(80, Math.min(380, f0));
+    const y = botTop + botH - ((clamped - 80) / 300) * botH;
+    if (!prevValid) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    prevValid = true;
+  });
+  ctx.stroke();
+  contour.f0Arr.forEach((f0, i) => {
+    if (f0 == null) return;
+    const x = padL + (i / Math.max(1, contour.f0Arr.length - 1)) * plotW;
+    const clamped = Math.max(80, Math.min(380, f0));
+    const y = botTop + botH - ((clamped - 80) / 300) * botH;
+    ctx.beginPath(); ctx.arc(x, y, 1.9, 0, Math.PI * 2); ctx.fill();
+  });
+
+  // 時間刻度
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = "10.5px ui-monospace, monospace";
+  ctx.textAlign = "center";
+  const steps = Math.min(6, Math.max(2, Math.floor(contour.dur)));
+  for (let s = 0; s <= steps; s++) {
+    const t = (contour.dur * s) / steps;
+    const x = padL + (s / steps) * plotW;
+    ctx.fillText(`${t.toFixed(1)}s`, x, h - 4);
+  }
+
+  // 5. 即時播放紅線游標
+  if (playProgress >= 0 && playProgress <= 1) {
+    const px = padL + playProgress * plotW;
+    ctx.strokeStyle = "#facc15";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(px, 2); ctx.lineTo(px, h - 16); ctx.stroke();
+  }
+}
+
+// ===== 7. 渲染深度語音拆解報告 =====
+function renderReport(rec) {
+  $("emptyState").hidden = true;
+  $("reportStage").hidden = false;
+
+  const run = rec.runs[rec.runs.length - 1];
+  const ac = rec.acoustics;
+  const blob = blobMap.get(rec.uid);
+  const audioUrl = blob ? URL.createObjectURL(blob) : null;
+
+  const sortedEmos = EMO10_IDS.slice().sort((a, b) => (run.emotions[b] || 0) - (run.emotions[a] || 0));
+
+  let intentBanner = "";
+  if (rec.selfIntent) {
+    const topPct = run.emotions[rec.selfIntent] ?? 0;
+    const isTop = run.topEmo === rec.selfIntent;
+    const isPresent = topPct >= 20;
+    intentBanner = `
+      <div class="cf-verdict ${isTop || isPresent ? "aligned" : "mismatch"}" style="margin-bottom:10px">
+        ${isTop
+          ? `✓ <b>與你設定的目標語氣吻合！</b> 你想表達「${esc(rec.selfIntent)}」，模型主判第一名正是「${esc(run.topEmo)}（${run.emotions[run.topEmo]}%）」。`
+          : isPresent
+            ? `○ <b>模型有聽出這股情緒成分！</b> 你想表達「${esc(rec.selfIntent)}」（模型給出 <b>${topPct}%</b>），但聲音裡「${esc(run.topEmo)}（${run.emotions[run.topEmo]}%）」訊號更強。`
+            : `△ <b>主觀意圖與模型聽感有落差：</b> 你想表達「${esc(rec.selfIntent)}」（模型僅測得 <b>${topPct}%</b>），模型聽起來反而最像「${esc(run.topEmo)}（${run.emotions[run.topEmo]}%）」——可參考下方物理曲線與語調微調建議！`}
+      </div>`;
+  }
+
+  // 跨模型並排 PK 區塊
+  const canGem = aiCfg.gemKey.length > 10;
+  const canOai = aiCfg.oaiKey.length > 10;
+  const pkTableHtml = rec.runs.length > 1 ? `
+    <div style="overflow-x:auto;margin-top:8px">
+      <table class="pk-tbl">
+        <thead>
+          <tr>
+            <th>模型引擎</th>
+            <th>主判第一情緒</th>
+            <th>次要夾雜情緒</th>
+            <th>字面vs語調衝突</th>
+            <th>喚醒 / 正負 / 緊繃</th>
+            <th>模型關鍵聽感摘要</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rec.runs.map(r => {
+            const s = EMO10_IDS.slice().sort((a, b) => (r.emotions[b] || 0) - (r.emotions[a] || 0));
+            return `
+              <tr>
+                <td><b>${esc(r.engineLabel)}</b></td>
+                <td><span class="tag" style="background:${EMO10_COLOR[s[0]]}">${s[0]} ${r.emotions[s[0]]}%</span></td>
+                <td>${r.emotions[s[1]] > 0 ? `<span class="tag" style="background:${EMO10_COLOR[s[1]]};opacity:.88">${s[1]} ${r.emotions[s[1]]}%</span>` : "—"}</td>
+                <td>${r.mismatch ? `<b style="color:#b45309">⚠️ 偵測到衝突</b>` : "一致"}</td>
+                <td class="num">${r.dimensions.arousal} / ${r.dimensions.valence} / ${r.dimensions.tension}</td>
+                <td style="font-size:12.5px;color:#334155">${esc(r.vocalTone)}</td>
+              </tr>`;
+          }).join("")}
+        </tbody>
+      </table>
+    </div>` : "";
+
+  $("reportStage").innerHTML = `
+    <!-- 區塊 A：原音慢放與物理聲學雙軌圖譜 -->
+    <section class="r-card">
+      <h2>
+        <span>① 原音重播與物理聲學圖譜（${esc(rec.sourceName)}）</span>
+        <span class="tag" style="background:var(--ink);font-size:12px">目前檢視：${esc(run.engineLabel)}</span>
+      </h2>
+      ${intentBanner}
+      <div class="audio-bar">
+        ${audioUrl
+          ? `<audio id="repAudio" controls src="${audioUrl}"></audio>
+             <div class="spd-seg" id="spdSeg" aria-label="播放速度切換">
+               <button type="button" data-rate="1" aria-pressed="true">1.0× 原速</button>
+               <button type="button" data-rate="0.75" aria-pressed="false">0.75× 慢放聽尾音</button>
+               <button type="button" data-rate="0.5" aria-pressed="false">0.5× 極慢拆解</button>
+             </div>`
+          : `<span class="note" style="font-size:13px">（重整頁面後原始音檔未留存記憶體，以下顯示當時完整剖析數據。）</span>`}
+      </div>
+
+      <div class="stt-banner">
+        <small>語音內容／逐字稿</small>
+        <b>${esc(run.transcript)}</b>
+      </div>
+
+      <div class="spec-wrap">
+        <div class="spec-legend">
+          <span><i style="background:#38bdf8"></i>聲波振幅</span>
+          <span><i style="background:#fb923c"></i>音量包絡 (RMS)</span>
+          <span><i style="background:#a855f7"></i>基頻音高軌跡 F0 (80–380Hz)</span>
+          <span><i style="background:rgba(244,63,94,.55)"></i>句中明顯停頓帶 (≥0.22s)</span>
+          <span style="margin-left:auto;color:#94a3b8">點擊圖表任意位置可跳轉播放</span>
+        </div>
+        <canvas id="specCanvas" width="760" height="176"></canvas>
+      </div>
+
+      <div class="ac-grid">
+        <div class="ac-tile"><b>${ac.speechSpanSec}s</b><span>發聲區間（停頓占 ${ac.pauseRatioPct}%）</span></div>
+        <div class="ac-tile"><b>${ac.meanF0 ? ac.meanF0 + " Hz" : "—"}</b><span>平均基頻音高 F0</span></div>
+        <div class="ac-tile"><b>${ac.semitones} 半音</b><span>高低音起伏（${ac.f0SpanHz}Hz）</span></div>
+        <div class="ac-tile"><b>${esc(ac.tailLabel)}</b><span>句尾收音語調走向</span></div>
+        <div class="ac-tile"><b>${ac.pauseCount} 次</b><span>句中停頓（最長 ${ac.longestPauseMs}ms）</span></div>
+        <div class="ac-tile"><b>${ac.meanDb} dB</b><span>平均音量（峰值 ${ac.peakDb}dB）</span></div>
+      </div>
+    </section>
+
+    <!-- 區塊 B：10 維細膩情緒成分光譜 × 心理聲學四軸 -->
+    <section class="r-card">
+      <h2>
+        <span>② 聲音情緒成分光譜（10 維度細分比例）</span>
+        <span>
+          主情緒：<span class="tag" style="background:${EMO10_COLOR[run.topEmo]}">${run.topEmo} ${run.emotions[run.topEmo]}%</span>
+          ${run.secondEmo ? `＋ 次要：<span class="tag" style="background:${EMO10_COLOR[run.secondEmo]}">${run.secondEmo} ${run.emotions[run.secondEmo]}%</span>` : ""}
+        </span>
+      </h2>
+
+      <div class="two-col-sec">
+        <div class="emo10-list">
+          ${sortedEmos.map(id => {
+            const pct = run.emotions[id] || 0;
+            return `
+              <div class="emo10-row" style="opacity:${pct === 0 ? 0.45 : 1}">
+                <span class="e-lbl">${id}</span>
+                <div class="emo10-track"><div class="emo10-fill" style="width:${pct}%;background:${EMO10_COLOR[id]}"></div></div>
+                <span class="emo10-val">${pct}%</span>
+              </div>`;
+          }).join("")}
+        </div>
+
+        <div class="dim-list">
+          <div style="font-size:13.5px;font-weight:700;color:var(--ink)">心理聲學四軸量表（0–100）</div>
+          <div class="dim-item">
+            <div class="dim-head"><span>激動喚醒度 (Arousal)</span><span>${run.dimensions.arousal} / 100</span></div>
+            <div class="dim-track"><div class="dim-fill" style="width:${run.dimensions.arousal}%;background:#dc2626"></div></div>
+            <div class="dim-poles"><span>低能量沉靜・嘆氣無力</span><span>高能量爆發・急促亢奮</span></div>
+          </div>
+          <div class="dim-item">
+            <div class="dim-head"><span>情緒正負向 (Valence)</span><span>${run.dimensions.valence} / 100</span></div>
+            <div class="dim-track"><div class="dim-fill" style="width:${run.dimensions.valence}%;background:#16a34a"></div></div>
+            <div class="dim-poles"><span>負向不快・抗拒低落</span><span>正向愉悅・友善肯定</span></div>
+          </div>
+          <div class="dim-item">
+            <div class="dim-head"><span>發聲緊繃度 (Vocal Tension)</span><span>${run.dimensions.tension} / 100</span></div>
+            <div class="dim-track"><div class="dim-fill" style="width:${run.dimensions.tension}%;background:#d97706"></div></div>
+            <div class="dim-poles"><span>放鬆柔和・氣聲鬆弛</span><span>喉部緊繃・咬字用力</span></div>
+          </div>
+          <div class="dim-item">
+            <div class="dim-head"><span>自然流露度 (Spontaneity)</span><span>${run.dimensions.spontaneity} / 100</span></div>
+            <div class="dim-track"><div class="dim-fill" style="width:${run.dimensions.spontaneity}%;background:#2563eb"></div></div>
+            <div class="dim-poles"><span>像刻意照稿扮演</span><span>像自然真實流露</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 區塊 C：字面語意 vs 聲音語調衝突檢測 ＆ 分段時間軸 -->
+    <section class="r-card">
+      <h2><span>③ 字面意思 vs. 聲音語調一致性 ＆ 逐段轉折拆解</span></h2>
+
+      <div class="conflict-grid">
+        <div class="cf-box">
+          <small>單看文字字面（Lexical）</small>
+          <div>${esc(run.lexicalTone)}</div>
+        </div>
+        <div class="cf-box">
+          <small>單聽聲音語調（Prosodic）</small>
+          <div><b>${esc(run.vocalTone)}</b></div>
+        </div>
+      </div>
+
+      <div class="cf-verdict ${run.mismatch ? "mismatch" : "aligned"}">
+        ${run.mismatch ? "⚠️ <b>偵測到「言不由衷／語意與語調衝突」：</b>" : "✓ <b>字面與語調方向一致：</b>"}
+        ${esc(run.mismatchReason)}
+      </div>
+
+      ${run.cues.length ? `
+        <h3>模型捕捉到的副語言聲音線索（Paralinguistic Cues）</h3>
+        <div class="cue-chips">
+          ${run.cues.map(c => `<span class="cue-chip">${esc(c)}</span>`).join("")}
+        </div>` : ""}
+
+      ${run.segments.length ? `
+        <h3>前・中・後段語調變化拆解</h3>
+        <table class="seg-tbl">
+          <thead><tr><th style="width:110px">區段</th><th>對應字詞</th><th>語調與氣息表現</th><th style="width:110px">局部情緒</th></tr></thead>
+          <tbody>
+            ${run.segments.map(s => `
+              <tr>
+                <td><b>${esc(s.part || "")}</b></td>
+                <td>「${esc(s.text || "")}」</td>
+                <td>${esc(s.prosody || "")}</td>
+                <td><b>${esc(s.emotion || "")}</b></td>
+              </tr>`).join("")}
+          </tbody>
+        </table>` : ""}
+    </section>
+
+    <!-- 區塊 D：模型辨識原理、語調微調建議 ＆ 跨模型同音檔 PK -->
+    <section class="r-card">
+      <h2><span>④ 模型辨識機制診斷 ＆ 同音檔跨模型效果對照</span></h2>
+      <div style="font-size:14px;line-height:1.65;color:#1e293b">
+        <p style="margin:0 0 8px"><b>🔍 模型為什麼這樣判（與潛在混淆點）：</b>${esc(run.modelReasoning)}</p>
+        ${run.coachingTip ? `<p style="margin:0;background:#eef4ff;border-left:3px solid var(--accent);padding:8px 12px;border-radius:7px;color:#1e3a8a"><b>💡 聲音實驗微調建議：</b>${esc(run.coachingTip)}</p>` : ""}
+      </div>
+
+      ${blob ? `
+        <div class="pk-bar" id="pkBar">
+          <b>同一段音檔換模型重聽 PK（免重錄）：</b>
+          ${canGem ? `
+            <button type="button" class="btn btn-sm" data-pk="gemini:gemini-4-hydrogen">+ Gemini 4 Hydrogen</button>
+            <button type="button" class="btn btn-sm" data-pk="gemini:gemini-3.8-flash">+ Gemini 3.8 Flash</button>` : ""}
+          ${canOai ? `
+            <button type="button" class="btn btn-sm" data-pk="openai:gpt-audio-1.5">+ OpenAI 1.5（旗艦）</button>
+            <button type="button" class="btn btn-sm" data-pk="openai:gpt-audio-mini">+ OpenAI mini（輕量對照）</button>` : ""}
+          <button type="button" class="btn btn-sm" data-pk="local:dsp">+ 純物理聲學規則對照</button>
+          ${!canGem && !canOai ? `<span class="note" style="font-size:12px">（在左欄貼上 Gemini 或 OpenAI 金鑰，就能讓雲端大模型與純物理規則同場 PK！）</span>` : ""}
+        </div>` : ""}
+
+      ${pkTableHtml}
+    </section>`;
+
+  drawSpectrogramPanel(rec);
+
+  // 綁定慢速播放、聲譜點擊跳轉與即時播放游標
+  const aud = $("repAudio");
+  if (aud) {
+    $("spdSeg").onclick = e => {
+      const b = e.target.closest("button[data-rate]");
+      if (!b) return;
+      aud.playbackRate = Number(b.dataset.rate);
+      $("spdSeg").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+      aud.play().catch(() => {});
+    };
+    const tick = () => {
+      if (!aud.paused && aud.duration > 0) {
+        drawSpectrogramPanel(rec, aud.currentTime / aud.duration);
+        specPlayRaf = requestAnimationFrame(tick);
+      }
+    };
+    aud.addEventListener("play", () => { if (specPlayRaf) cancelAnimationFrame(specPlayRaf); specPlayRaf = requestAnimationFrame(tick); });
+    aud.addEventListener("pause", () => { if (specPlayRaf) cancelAnimationFrame(specPlayRaf); drawSpectrogramPanel(rec, aud.duration ? aud.currentTime / aud.duration : -1); });
+    aud.addEventListener("ended", () => { if (specPlayRaf) cancelAnimationFrame(specPlayRaf); drawSpectrogramPanel(rec, -1); });
+
+    $("specCanvas").onclick = ev => {
+      const rect = $("specCanvas").getBoundingClientRect();
+      const padL = 42, padR = 12;
+      const ratio = Math.max(0, Math.min(1, (ev.clientX - rect.left - padL) / Math.max(1, rect.width - padL - padR)));
+      if (aud.duration > 0) {
+        aud.currentTime = ratio * aud.duration;
+        aud.play().catch(() => {});
+      }
+    };
+  }
+
+  const pkBar = $("pkBar");
+  if (pkBar) {
+    pkBar.onclick = e => {
+      const b = e.target.closest("button[data-pk]");
+      if (!b) return;
+      const [type, model] = b.dataset.pk.split(":");
+      runAdditionalModelOnRecord(rec.uid, { type, model });
+    };
+  }
+}
+
+// ===== 8. 左側歷史列表、麥克風錄音狀態機與設定控制 =====
+function renderHistList() {
+  $("histCount").textContent = records.length;
+  const box = $("histList");
+  if (!records.length) {
+    box.innerHTML = `<div class="note" style="font-size:12.5px">尚無紀錄。上傳或錄製一段聲音後，每次剖析結果都會保存在這裡供隨時點選對照。</div>`;
+    return;
+  }
+  box.innerHTML = records.map(r => {
+    const run = r.runs[r.runs.length - 1];
+    const col = EMO10_COLOR[run.topEmo] || "#475569";
+    return `
+      <div class="hist-item ${r.uid === activeUid ? "active" : ""}" data-uid="${esc(r.uid)}">
+        <div class="hist-top">
+          <span class="hist-name">${esc(r.sourceName)}</span>
+          <span class="tag" style="background:${col};font-size:11px;padding:1px 6px">${run.topEmo} ${run.emotions[run.topEmo]}%</span>
+        </div>
+        <div class="hist-sub">
+          <span>${r.acoustics.speechSpanSec}s · ${r.acoustics.meanF0 || "—"}Hz</span>
+          <span>${r.runs.length > 1 ? `已比對 ${r.runs.length} 模型` : esc(run.engineLabel)}</span>
+        </div>
+      </div>`;
+  }).join("");
+}
+
+function syncMiniWave(c) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = Math.max(160, Math.round(c.clientWidth || 260));
+  const h = Math.max(30, Math.round(c.clientHeight || 34));
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
+    c.width = Math.round(w * dpr);
+    c.height = Math.round(h * dpr);
+  }
+  const ctx = c.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, w, h };
+}
+
+function drawIdleMiniWave() {
+  const c = $("liveWave");
+  if (!c) return;
+  const { ctx, w, h } = syncMiniWave(c);
+  ctx.clearRect(0, 0, w, h);
+  ctx.save();
+  ctx.setLineDash([4, 4]);
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.beginPath(); ctx.moveTo(8, h / 2); ctx.lineTo(w - 8, h / 2); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = "#8a94a6";
+  ctx.font = "600 11.5px -apple-system, 'PingFang TC', sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("麥克風待命中（尚未錄音）", w / 2, h / 2);
+  ctx.restore();
+}
+
+function stopWave() {
+  waveGen++;
+  if (liveRaf) { cancelAnimationFrame(liveRaf); liveRaf = null; }
+  if (liveCtx) { liveCtx.close().catch(() => {}); liveCtx = null; }
+  drawIdleMiniWave();
+}
+
+function stopStreamTracks() {
+  if (recStream) {
+    recStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+    recStream = null;
+  }
+}
+
+function resetMicBtn() {
+  const b = $("micBtn");
+  b.disabled = false;
+  b.classList.remove("rec");
+  b.innerHTML = `${icon("mic")} 直接錄一段聲音`;
+  $("cancelRecBtn").hidden = true;
+}
+
+function abortRec() {
+  recCancelled = true;
+  stopWave();
+  if (mediaRecorder && mediaRecorder.state !== "inactive") {
+    try { mediaRecorder.stop(); } catch (e) {}
+  }
+  mediaRecorder = null;
+  stopStreamTracks();
+  micPending = false;
+  resetMicBtn();
+}
+
+function startLiveWave(stream) {
+  stopWave();
+  const myGen = ++waveGen;
+  liveCtx = new (window.AudioContext || window.webkitAudioContext)();
+  const src = liveCtx.createMediaStreamSource(stream);
+  const an = liveCtx.createAnalyser();
+  an.fftSize = 128; src.connect(an);
+  const data = new Uint8Array(an.frequencyBinCount);
+  const c = $("liveWave");
+  const loop = () => {
+    if (myGen !== waveGen || !mediaRecorder || mediaRecorder.state !== "recording") {
+      drawIdleMiniWave();
+      return;
+    }
+    if (!stream.active || stream.getTracks().every(t => t.readyState === "ended")) {
+      abortRec();
+      return;
+    }
+    liveRaf = requestAnimationFrame(loop);
+    an.getByteTimeDomainData(data);
+    const { ctx, w, h } = syncMiniWave(c);
+    ctx.clearRect(0, 0, w, h);
+    ctx.lineWidth = 2; ctx.strokeStyle = "#b3261e";
+    ctx.beginPath();
+    const step = w / data.length;
+    for (let i = 0; i < data.length; i++) {
+      const y = (data[i] / 128.0) * (h / 2);
+      if (i === 0) ctx.moveTo(0, y); else ctx.lineTo(i * step, y);
+    }
+    ctx.stroke();
+    const sec = ((performance.now() - recStart) / 1000).toFixed(1);
+    $("micBtn").textContent = `■ 結束並開始剖析（${sec}s）`;
+  };
+  loop();
+}
+
+async function toggleMic() {
+  if (busy || micPending) return;
+  $("errMsg").style.display = "none";
+  if (mediaRecorder && mediaRecorder.state === "recording") {
+    recCancelled = false;
+    mediaRecorder.stop();
+    return;
+  }
+  if (!navigator.mediaDevices?.getUserMedia) {
+    $("errMsg").textContent = "目前瀏覽器未開放麥克風，請用 http://localhost:8770 開啟或直接拖放音訊檔。";
+    $("errMsg").style.display = "block";
+    return;
+  }
+  stopWave();
+  stopStreamTracks();
+  micPending = true;
+  recCancelled = false;
+  $("micBtn").disabled = true;
+  $("micBtn").textContent = "正在開啟麥克風…";
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    if (recCancelled) {
+      stream.getTracks().forEach(t => t.stop());
+      micPending = false;
+      resetMicBtn();
+      return;
+    }
+    recStream = stream;
+    recChunks = [];
+    const mr = new MediaRecorder(recStream);
+    mediaRecorder = mr;
+    mr.ondataavailable = e => { if (e.data?.size > 0) recChunks.push(e.data); };
+    mr.onstop = async () => {
+      const durSec = (performance.now() - recStart) / 1000;
+      const cancelled = recCancelled;
+      const mime = mr.mimeType || "audio/webm";
+      const chunks = recChunks.slice();
+      recChunks = [];
+      if (mediaRecorder === mr) mediaRecorder = null;
+      stopWave();
+      stopStreamTracks();
+      resetMicBtn();
+      if (cancelled || durSec < 0.35 || !chunks.length) return;
+      const blob = new Blob(chunks, { type: mime });
+      await processAudioBlob(blob, `麥克風實錄 (${durSec.toFixed(1)}s)`);
+    };
+    recStart = performance.now();
+    mr.start();
+    micPending = false;
+    $("micBtn").disabled = false;
+    $("micBtn").classList.add("rec");
+    $("micBtn").textContent = "■ 結束並開始剖析（0.0s）";
+    $("cancelRecBtn").hidden = false;
+    startLiveWave(recStream);
+  } catch (e) {
+    micPending = false;
+    stopWave();
+    stopStreamTracks();
+    resetMicBtn();
+    $("errMsg").textContent = "無法取得麥克風權限，請允許麥克風或直接上傳音訊檔。";
+    $("errMsg").style.display = "block";
+  }
+}
+
+async function loadPresetSample(relPath, label, tag) {
+  if (busy) return;
+  if (mediaRecorder && mediaRecorder.state === "recording") abortRec();
+  const b64 = window.PRESET_AUDIO_B64?.[relPath];
+  const meta = window.PRESET_AUDIO_META?.[relPath];
+  let blob;
+  if (b64) {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    blob = new Blob([bytes], { type: "audio/mp4" });
+  } else {
+    const r = await fetch(encodeURI(relPath));
+    if (!r.ok) throw new Error("無法讀取範例音檔");
+    blob = await r.blob();
+  }
+  $("selfTag").value = tag || "";
+  await processAudioBlob(blob, label, { presetText: meta?.line, forceTag: tag || "" });
+}
+
+function renderProviderUI() {
+  const p = aiCfg.provider;
+  document.querySelectorAll("#provTabs .prov-tab").forEach(b => {
+    b.setAttribute("aria-selected", String(b.dataset.prov === p));
+  });
+  $("gemFields").hidden = p !== "gemini";
+  $("oaiFields").hidden = p !== "openai";
+
+  const btn = $("engineBtn");
+  if (p === "gemini" && aiCfg.gemKey.length > 10) {
+    btn.className = "engine-btn ready";
+    btn.textContent = `✓ 主引擎：Gemini (${aiCfg.gemModel})`;
+  } else if (p === "openai" && aiCfg.oaiKey.length > 10) {
+    btn.className = "engine-btn ready";
+    btn.textContent = `✓ 主引擎：OpenAI (${aiCfg.oaiModel})`;
+  } else if (p === "local") {
+    btn.className = "engine-btn";
+    btn.textContent = "主引擎：純物理聲學（點此接雲端 AI）";
+  } else {
+    btn.className = "engine-btn warn";
+    btn.textContent = `點此貼上 ${p === "gemini" ? "Gemini" : "OpenAI"} 金鑰啟用深度聽辨`;
+  }
+}
+
+async function testGemini() {
+  saveCfg();
+  const msg = $("apiMsg");
+  if (!aiCfg.gemKey) { msg.className = "api-msg bad"; msg.textContent = "請先貼上 Gemini API Key。"; return; }
+  msg.className = "api-msg"; msg.textContent = "正在驗證 Gemini 金鑰…";
+  try {
+    const r = await fetch("https://generativelanguage.googleapis.com/v1/interactions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": aiCfg.gemKey },
+      body: JSON.stringify({ model: aiCfg.gemModel, store: false, input: "請回 OK" })
+    });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    msg.className = "api-msg ok";
+    msg.textContent = `✓ Gemini (${aiCfg.gemModel}) 連線成功！`;
+  } catch (e) {
+    msg.className = "api-msg bad"; msg.textContent = `連線失敗：${e.message}`;
+  }
+}
+
+async function testOpenAI() {
+  saveCfg();
+  const msg = $("apiMsg");
+  if (!aiCfg.oaiKey) { msg.className = "api-msg bad"; msg.textContent = "請先貼上 OpenAI API Key。"; return; }
+  msg.className = "api-msg"; msg.textContent = "正在驗證 OpenAI 金鑰…";
+  try {
+    const r = await fetch("https://api.openai.com/v1/models", { headers: { "Authorization": "Bearer " + aiCfg.oaiKey } });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    msg.className = "api-msg ok";
+    msg.textContent = `✓ OpenAI (${aiCfg.oaiModel}) 連線成功！`;
+  } catch (e) {
+    msg.className = "api-msg bad"; msg.textContent = `連線失敗：${e.message}`;
+  }
+}
+
+// 事件綁定
+const dz = $("dropZone");
+dz.onclick = () => $("fileInput").click();
+dz.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("fileInput").click(); } };
+dz.ondragover = e => { e.preventDefault(); dz.classList.add("drag"); };
+dz.ondragleave = () => dz.classList.remove("drag");
+dz.ondrop = async e => {
+  e.preventDefault();
+  dz.classList.remove("drag");
+  const f = e.dataTransfer?.files?.[0];
+  if (f) await processAudioBlob(f, f.name);
+};
+$("fileInput").onchange = async e => {
+  const f = e.target.files?.[0];
+  if (f) await processAudioBlob(f, f.name);
+  e.target.value = "";
+};
+
+$("micBtn").onclick = toggleMic;
+$("cancelRecBtn").onclick = abortRec;
+
+$("quickSampleBtns").onclick = e => {
+  const b = e.target.closest("button[data-file]");
+  if (b) loadPresetSample(b.dataset.file, b.dataset.label, b.dataset.tag);
+};
+$("welcomeUploadBtn").onclick = () => $("fileInput").click();
+$("welcomeDemoBtn").onclick = () => loadPresetSample("音檔/學生S1-嘲諷.m4a", "範例：反諷嘲弄", "反諷嘲弄");
+
+$("histList").onclick = e => {
+  const item = e.target.closest(".hist-item[data-uid]");
+  if (!item) return;
+  const rec = records.find(r => r.uid === item.dataset.uid);
+  if (rec) {
+    activeUid = rec.uid;
+    renderHistList();
+    renderReport(rec);
+  }
+};
+
+$("exportCsvBtn").onclick = () => {
+  if (!records.length) return alert("尚無剖析紀錄可匯出。");
+  const hdr = ["uid","timestamp","source","self_intent","engine","top_emotion","second_emotion","mismatch",
+    "dur_sec","mean_f0_hz","semitones","tail_slope","pauses","mean_db",
+    "arousal","valence","tension","spontaneity",...EMO10_IDS,"transcript","vocal_tone"];
+  const rows = [hdr];
+  for (const r of records) {
+    for (const run of r.runs) {
+      rows.push([
+        r.uid, r.timestamp, r.sourceName, r.selfIntent || "", run.engineLabel, run.topEmo, run.secondEmo || "", run.mismatch ? 1 : 0,
+        r.acoustics.speechSpanSec, r.acoustics.meanF0, r.acoustics.semitones, r.acoustics.tailLabel, r.acoustics.pauseCount, r.acoustics.meanDb,
+        run.dimensions.arousal, run.dimensions.valence, run.dimensions.tension, run.dimensions.spontaneity,
+        ...EMO10_IDS.map(id => run.emotions[id] || 0), run.transcript, run.vocalTone
+      ]);
+    }
+  }
+  const csv = "\uFEFF" + rows.map(row => row.map(v => {
+    const s = String(v ?? ""); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  }).join(",")).join("\r\n");
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a"); a.href = url; a.download = `voice_prosody_dissection_${new Date().toISOString().slice(0,10)}.csv`; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+$("clearHistBtn").onclick = () => {
+  if (records.length && confirm(`確定清空全部 ${records.length} 筆語調剖析紀錄？`)) {
+    records = []; activeUid = null; saveRecords();
+    $("reportStage").hidden = true;
+    $("emptyState").hidden = false;
+  }
+};
+
+$("engineBtn").onclick = () => {
+  const open = $("apiPanel").hidden;
+  $("apiPanel").hidden = !open;
+  $("engineBtn").setAttribute("aria-expanded", String(open));
+};
+$("closeApiBtn").onclick = () => { $("apiPanel").hidden = true; $("engineBtn").setAttribute("aria-expanded", "false"); };
+$("provTabs").onclick = e => {
+  const b = e.target.closest(".prov-tab");
+  if (!b) return;
+  aiCfg.provider = b.dataset.prov;
+  saveCfg();
+};
+$("gemKey").addEventListener("input", () => { aiCfg.provider = "gemini"; saveCfg(); });
+$("oaiKey").addEventListener("input", () => { aiCfg.provider = "openai"; saveCfg(); });
+$("gemModel").onchange = saveCfg;
+$("oaiModel").onchange = saveCfg;
+$("rememberKey").onchange = saveCfg;
+$("testGemBtn").onclick = testGemini;
+$("testOaiBtn").onclick = testOpenAI;
+$("clearKeyBtn").onclick = () => {
+  if (aiCfg.provider === "gemini") $("gemKey").value = "";
+  if (aiCfg.provider === "openai") $("oaiKey").value = "";
+  saveCfg();
+  $("apiMsg").className = "api-msg";
+  $("apiMsg").textContent = "已清除目前分頁的金鑰。";
+};
+
+window.addEventListener("resize", () => {
+  if (!mediaRecorder || mediaRecorder.state !== "recording") drawIdleMiniWave();
+  const cur = records.find(r => r.uid === activeUid);
+  if (cur && !$("reportStage").hidden) drawSpectrogramPanel(cur);
+});
+
+$("gemKey").value = aiCfg.gemKey;
+$("gemModel").value = aiCfg.gemModel;
+$("oaiKey").value = aiCfg.oaiKey;
+$("oaiModel").value = aiCfg.oaiModel;
+$("rememberKey").checked = aiCfg.remember;
+renderProviderUI();
+drawIdleMiniWave();
+renderHistList();
+if (records.length) {
+  activeUid = records[0].uid;
+  renderHistList();
+  renderReport(records[0]);
+}
+</script>
+</body>
+</html>

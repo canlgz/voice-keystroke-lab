@@ -232,10 +232,11 @@
 <body>
 <header class="top">
   <h1>聽得出真心話嗎？</h1>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v3.4 · 校園語音篇</span>
-  <nav class="tabs" aria-label="實驗雙頁切換">
-    <a href="index.html" aria-current="page"><i data-ic="mic"></i> 聽得出真心話嗎？（語音）</a>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v3.5 · 校園語音篇</span>
+  <nav class="tabs" aria-label="實驗三支線切換">
+    <a href="index.html" aria-current="page"><i data-ic="mic"></i> 聽得出真心話嗎？（語音對話）</a>
     <a href="打字語氣測試.html"><i data-ic="kbd"></i> 打字藏著心情嗎？（打字）</a>
+    <a href="語調情緒解析室.html"><i data-ic="wave"></i> 聲音語調解析室（純剖析）</a>
   </nav>
   <div class="role-bar">
     <span class="role-pill" id="rolePill">受試者對話</span>
@@ -567,7 +568,7 @@ const syncLocalFile = () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v3.4 · 已同步 ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v3.5 · 已同步 ${j.count} 筆`;
     }).catch(() => {});
   }
 };

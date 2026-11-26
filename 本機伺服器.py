@@ -19,6 +19,7 @@ DATA_DIR.mkdir(exist_ok=True)
 ALLOWED_ENDPOINTS = {
     "/api/sync-voice": DATA_DIR / "語音實測紀錄.json",
     "/api/sync-typing": DATA_DIR / "打字實測紀錄.json",
+    "/api/sync-prosody": DATA_DIR / "語調剖析紀錄.json",
 }
 
 
