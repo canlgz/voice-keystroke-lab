@@ -1,31 +1,31 @@
 /* 反話客服台、打字語氣測試 兩頁共用的樣式。顏色都用下面的變數，文字對比至少 4.5:1（投影機也看得清楚）。 */
 :root {
-  --bg:#f2f4f7; --surface:#fff; --surface-2:#f5f6f8; --ink:#1c1f24; --mute:#5b616b; --line:#d5d9e0;
-  --accent:#2456c9; --accent-soft:#e8eefc;
-  --ok:#1e7a46; --ok-soft:#e3f4ea; --bad:#b3261e; --bad-soft:#fbe9e7;
+  --bg:#eef1f6; --surface:#fff; --surface-2:#f4f6fa; --ink:#181c22; --mute:#555d69; --line:#d6dce6;
+  --accent:#2456c9; --accent-soft:#e8effe;
+  --ok:#197542; --ok-soft:#e3f5eb; --bad:#b3261e; --bad-soft:#fbe9e7;
   --warn:#8a6100; --warn-soft:#fbf1d6; --pur:#6b2a8c; --pur-soft:#f1e6f7;
   --t-sincere:#b4530f; --t-sarcasm:#2456c9; --t-angry:#b3261e; --t-giveup:#44546a;
   --t-vague:#7a5c00; --t-noise:#6b2a8c; --t-plain:#5b616b;
-  --r:12px; --r-sm:8px;
+  --r:14px; --r-sm:9px;
 }
 * { box-sizing:border-box; }
 body { margin:0; font-family:"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;
-       background:var(--bg); color:var(--ink); font-size:18px; line-height:1.55; }
+       background:var(--bg); color:var(--ink); font-size:18px; line-height:1.55; -webkit-font-smoothing:antialiased; }
 
 /* 頁首與頁籤 */
-.top { display:flex; align-items:center; gap:12px 20px; flex-wrap:wrap; padding:10px 24px;
-       background:var(--surface); border-bottom:1px solid var(--line); min-height:64px; }
-.top h1 { margin:0; font-size:26px; letter-spacing:.02em; }
+.top { display:flex; align-items:center; gap:10px 16px; flex-wrap:wrap; padding:10px 24px;
+       background:var(--surface); border-bottom:1px solid var(--line); min-height:64px; box-shadow:0 1px 4px rgba(15,23,42,.03); }
+.top h1 { margin:0; font-size:23px; letter-spacing:.01em; font-weight:800; }
 .top .sub { color:var(--mute); font-size:16px; flex:1 1 320px; }
-.tabs { display:flex; gap:4px; background:var(--surface-2); padding:4px; border-radius:10px; }
-.tabs a { padding:6px 14px; border-radius:7px; font-size:16px; color:var(--ink); text-decoration:none; }
-.tabs a:hover { background:#e6e9ee; }
-.tabs a[aria-current=page] { background:var(--ink); color:#fff; font-weight:600; }
+.tabs { display:inline-flex; gap:4px; background:var(--surface-2); padding:4px; border-radius:11px; border:1px solid var(--line); }
+.tabs a { display:inline-flex; align-items:center; gap:6px; padding:6px 14px; border-radius:8px; font-size:15px; color:var(--mute); font-weight:600; text-decoration:none; transition:background-color .15s, color .15s; }
+.tabs a:hover { background:#e6eaf0; color:var(--ink); }
+.tabs a[aria-current=page] { background:var(--ink); color:#fff; box-shadow:0 1px 3px rgba(0,0,0,.14); }
 .top label { font-size:16px; cursor:pointer; white-space:nowrap; }
 
 /* 版面 */
 .cols { display:grid; gap:16px; padding:16px 24px; height:calc(100vh - 66px); }
-.card { background:var(--surface); border:1px solid var(--line); border-radius:var(--r); padding:16px; overflow:auto; }
+.card { background:var(--surface); border:1px solid var(--line); border-radius:var(--r); padding:16px 18px; overflow:auto; box-shadow:0 2px 8px rgba(15,23,42,.035); }
 .card h2 { margin:0 0 10px; font-size:19px; display:flex; align-items:center; gap:8px; }
 .card h2:not(:first-child) { margin-top:20px; }
 .card h3 { margin:14px 0 6px; font-size:16px; color:var(--mute); font-weight:600; }

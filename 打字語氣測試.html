@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>打字藏著心情嗎？ · 擊鍵動態實驗</title>
+<title>打字藏著心情嗎？ · 校園擊鍵動態實測</title>
 <link rel="stylesheet" href="共用.css">
 <script src="共用.js"></script>
 <style>
@@ -68,6 +68,11 @@
   }
   .setup-actions { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-top:16px; }
   .setup-actions .btn-lg { font-size:18px; padding:10px 24px; min-height:48px; }
+  .flow-preview { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin:14px 0 18px; }
+  .flow-step { background:var(--surface-2); border:1px solid var(--line); border-radius:10px; padding:9px 10px; font-size:13px; }
+  .flow-step b { display:block; color:var(--ink); font-size:14px; margin-bottom:2px; }
+  .flow-step span { color:var(--mute); line-height:1.35; display:block; }
+  .kbd-hint { display:inline-block; font-size:11px; padding:0 5px; border-radius:4px; background:rgba(0,0,0,.08); margin-right:4px; font-family:ui-monospace,monospace; }
   .script-opts { margin-top:14px; }
   .script-opts label { display:flex; align-items:flex-start; gap:8px; padding:6px 4px; font-size:15px; cursor:pointer; }
   .script-opts small { display:block; color:var(--mute); font-size:13px; }
@@ -221,10 +226,10 @@
 <body>
 <header class="top">
   <h1>打字藏著心情嗎？</h1>
-  <span class="ver-pill" id="verPill" title="網頁版本號（每次修改都會遞增，方便確認是否已更新）">v2.5 · 11/24 09:36</span>
-  <nav class="tabs" aria-label="頁面">
-    <a href="index.html">讀不出情緒的客服</a>
-    <a href="打字語氣測試.html" aria-current="page">打字藏著心情嗎？</a>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v3.1 · 校園打字篇</span>
+  <nav class="tabs" aria-label="實驗雙頁切換">
+    <a href="index.html"><i data-ic="mic"></i> 聽得出真心話嗎？（語音）</a>
+    <a href="打字語氣測試.html" aria-current="page"><i data-ic="kbd"></i> 打字藏著心情嗎？（打字）</a>
   </nav>
   <div class="role-bar">
     <span class="role-pill" id="rolePill">受試者視圖</span>
@@ -240,9 +245,16 @@
   <section id="simSetup" class="setup-card">
     <h2>情境對話打字模擬</h2>
     <p class="lead">
-      接下來你會進入幾段日常訊息對話，就像平常跟同學傳訊息一樣。<br>
-      請依照當下的情境自然回覆，系統只會在背景安靜記錄打字節奏。
+      接下來你會進入 4 段校園日常訊息對話（共 10 回合，約 3 分鐘）。<br>
+      請依照當下的同學互動情境自然打字回覆，系統會在背景安靜記錄你的毫秒級擊鍵節奏。
     </p>
+
+    <div class="flow-preview" aria-label="四段對話流程預覽">
+      <div class="flow-step"><b>① 日常約集合</b><span>2 回合・建立你平靜時的個人打字基準</span></div>
+      <div class="flow-step"><b>② 班級活動群組</b><span>3 回合・同一句稱讚測開心／嘲諷／敷衍</span></div>
+      <div class="flow-step"><b>③ 報告截稿前夕</b><span>3 回合・同一句質問測生氣／焦慮／玩笑</span></div>
+      <div class="flow-step"><b>④ 求助與分心對照</b><span>2 回合・測委屈無奈與邊心算邊打字</span></div>
+    </div>
 
     <div class="form-grid">
       <div>
@@ -1068,28 +1080,37 @@ function submitReply() {
     }, 320));
   }
 
-  // 換成超輕量 1 秒自評列（點完自動進入下一回合）
+  // 換成超輕量 1 秒自評列（支援鍵盤按 3 / 2 / 1 秒選，雙手不必離開鍵盤！）
   $("replyDock").innerHTML = `
     <div class="rate-dock">
-      <span class="q">剛才回這句時，情緒有帶入嗎？</span>
+      <span class="q">剛才回這句時，心情有帶入嗎？（可直接按數字鍵 3／2／1）</span>
       <div class="rate-choices" id="quickRate">
-        <button type="button" class="btn btn-primary" data-val="3">很入戲</button>
-        <button type="button" class="btn" data-val="2">有一點</button>
-        <button type="button" class="btn" data-val="1">純照打</button>
+        <button type="button" class="btn btn-primary" data-val="3"><span class="kbd-hint" style="background:rgba(255,255,255,.22)">3</span>很入戲</button>
+        <button type="button" class="btn" data-val="2"><span class="kbd-hint">2</span>有一點</button>
+        <button type="button" class="btn" data-val="1"><span class="kbd-hint">1</span>純照打</button>
       </div>
       <label style="font-size:14px;color:var(--mute);cursor:pointer;margin-left:auto">
         <input type="checkbox" id="quickDist" ${record.distracted ? "checked" : ""}> 剛才有分心／選字卡住
       </label>
     </div>`;
 
-  $("quickRate").onclick = e => {
-    const btn = e.target.closest("button[data-val]");
-    if (!btn) return;
-    record.immersion = Number(btn.dataset.val);
+  const chooseRate = val => {
+    window.removeEventListener("keydown", onRateKey);
+    record.immersion = Number(val);
     record.distracted = Boolean($("quickDist")?.checked);
     saveReal();
     simIndex++;
     runCurrentTurn();
+  };
+  const onRateKey = ev => {
+    if (!$("quickRate")) { window.removeEventListener("keydown", onRateKey); return; }
+    if (["1", "2", "3"].includes(ev.key)) { ev.preventDefault(); chooseRate(ev.key); }
+  };
+  window.addEventListener("keydown", onRateKey);
+
+  $("quickRate").onclick = e => {
+    const btn = e.target.closest("button[data-val]");
+    if (btn) chooseRate(btn.dataset.val);
   };
 }
 
@@ -1540,9 +1561,9 @@ function renderStatsAndModel(records) {
     <div class="bridge-card">
       <h3>跨模態對照：打字節奏 vs. 真人說話語氣</h3>
       <p class="note" style="margin:0 0 8px;color:#1e3a8a">
-        這一頁檢驗「打字節奏（擊鍵動態）」藏著多少情緒；點下方可切換到另一半對照實驗，直接用麥克風唸出客服句子，實測 AI 能不能從語音辨識出真實情緒！
+        這一頁檢驗「打字節奏（擊鍵動態）」藏著多少心情；點下方可切換到另一半校園對照實驗，直接用麥克風跟 AI 隊友講話，看 AI 聽不聽得出反話與真心話！
       </p>
-      <a class="btn btn-primary btn-sm" href="index.html" id="goCsBtn">前往「讀不出情緒的客服（語音實測）」對照 →</a>
+      <a class="btn btn-primary btn-sm" href="index.html" id="goCsBtn">前往「聽得出真心話嗎？（校園語音篇）」對照 →</a>
     </div>` : "";
 
   $("statsBox").innerHTML = `
