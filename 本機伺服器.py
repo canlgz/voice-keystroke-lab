@@ -73,7 +73,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.wfile.write(json.dumps({"ok": False, "error": str(e)}).encode("utf-8"))
 
     def log_message(self, fmt, *args):
-        sys.stderr.write(f"[8766] {fmt % args}\n")
+        sys.stderr.write(f"[{self.server.server_port}] {fmt % args}\n")
 
 
 if __name__ == "__main__":
