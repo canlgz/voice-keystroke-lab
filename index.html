@@ -32,53 +32,61 @@
            background:rgba(0,0,0,.09); color:inherit; text-align:center; font-variant-numeric:tabular-nums; }
   .admin-btn.active .badge { background:rgba(255,255,255,.22); }
 
-  /* ===== 視圖一：校園對話語音實測 ===== */
-  .chat-page { max-width:860px; margin:14px auto; padding:0 16px 22px; display:flex; flex-direction:column; gap:10px; }
+  /* ===== 視圖一：左側常駐資訊欄 ＋ 右側專注對話視窗 ===== */
+  .who-row { display:flex; align-items:center; gap:6px; margin-bottom:8px; }
+  .who-row input[type=text] { flex:1; min-width:0; font-size:14px; padding:5px 8px; }
+  .mini-stat { font-size:12px; color:var(--mute); background:var(--surface-2); border-radius:6px; padding:2px 7px; font-weight:600; }
 
-  /* 頂部受測者＋引擎狀態條 */
-  .ctrl-strip { display:flex; align-items:center; gap:8px; flex-wrap:wrap; background:var(--surface);
-                border:1px solid var(--line); border-radius:12px; padding:8px 14px; font-size:14px; }
-  .ctrl-strip label { font-weight:700; color:var(--mute); font-size:13px; }
-  .ctrl-strip input[type=text] { width:6.5em; font-size:14px; padding:4px 8px; }
-  .engine-btn { margin-left:auto; border:1px solid var(--line); background:var(--surface-2); color:var(--ink);
-                border-radius:99px; padding:5px 13px; font-size:13px; font-weight:700; cursor:pointer; }
+  .engine-btn { width:100%; border:1px solid var(--line); background:var(--surface-2); color:var(--ink);
+                border-radius:9px; padding:7px 11px; font-size:13px; font-weight:700; cursor:pointer;
+                display:flex; align-items:center; justify-content:space-between; gap:6px; text-align:left; }
+  .engine-btn::after { content:"▾"; font-size:12px; opacity:.7; }
+  .engine-btn[aria-expanded=true]::after { content:"▴"; }
   .engine-btn.ready { background:var(--ok-soft); color:#14532d; border-color:#a7dfc0; }
   .engine-btn.warn { background:var(--warn-soft); color:#5c4100; border-color:#ecd9a0; }
 
-  /* 4 張校園對話情境選擇卡（直覺一目了然） */
-  .scene-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
-  .sc-card { text-align:left; background:var(--surface); border:1.5px solid var(--line); border-radius:12px;
-             padding:9px 11px; cursor:pointer; transition:border-color .15s, background-color .15s, transform .08s;
-             display:flex; flex-direction:column; gap:3px; }
-  .sc-card:hover { border-color:#94a3b8; background:#fafbfd; }
-  .sc-card[aria-selected=true] { border-color:var(--accent); background:var(--accent-soft); box-shadow:0 2px 6px rgba(36,86,201,.10); }
-  .sc-card .sc-top { display:flex; align-items:center; gap:6px; font-size:14px; font-weight:700; color:var(--ink); }
-  .sc-card .dot-av { width:22px; height:22px; border-radius:50%; color:#fff; font-size:12px; font-weight:700; display:grid; place-items:center; flex:none; }
-  .sc-card .sc-sub { font-size:12px; color:var(--mute); line-height:1.35; }
+  /* 未設 API 金鑰時的輕巧提示 */
+  .key-nudge { margin-top:7px; background:#eef4ff; border:1px solid #bfd2fb; border-radius:9px;
+               padding:7px 10px; font-size:12px; color:#1e3a8a; line-height:1.45; }
+  .key-nudge .nudge-link { border:none; background:none; color:var(--accent); font-weight:700; padding:0;
+                           font-size:12px; text-decoration:underline; cursor:pointer; margin-left:4px; }
 
-  /* 未設 API 金鑰時的友善橫幅 */
-  .key-nudge { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;
-               background:#eef4ff; border:1px solid #bfd2fb; border-radius:11px; padding:8px 14px; font-size:13px; color:#1e3a8a; }
-
-  /* AI 模型設定抽屜 */
-  .api-panel { background:var(--surface); border:1.5px solid #93b4f8; border-radius:12px; padding:14px 16px;
-               box-shadow:0 4px 14px rgba(36,86,201,.09); font-size:14px; }
-  .provider-tabs { display:flex; gap:6px; flex-wrap:wrap; margin:8px 0; }
-  .prov-tab { border:1px solid var(--line); background:var(--surface-2); color:var(--ink); border-radius:8px;
-              padding:6px 12px; font-size:14px; font-weight:600; cursor:pointer; }
+  /* 左欄內嵌式 AI 模型設定抽屜 */
+  .api-panel { margin-top:8px; background:var(--surface-2); border:1px solid #93b4f8; border-radius:10px;
+               padding:10px; font-size:13px; }
+  .provider-tabs { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; margin:6px 0; }
+  .prov-tab { border:1px solid var(--line); background:#fff; color:var(--ink); border-radius:7px;
+              padding:5px 4px; font-size:12px; font-weight:600; cursor:pointer; text-align:center; }
   .prov-tab[aria-selected=true] { background:var(--accent); color:#fff; border-color:var(--accent); }
-  .api-row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:8px; }
+  .api-row { display:flex; flex-direction:column; gap:6px; margin-top:6px; }
   .api-row input[type=password], .api-row select {
-    font:inherit; font-size:14px; padding:6px 10px; border:1px solid #9aa1ab; border-radius:7px; background:#fff; color:var(--ink);
+    width:100%; font:inherit; font-size:13px; padding:6px 8px; border:1px solid #9aa1ab; border-radius:7px; background:#fff; color:var(--ink);
   }
-  .api-row .key-inp { flex:1; min-width:220px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
-  .api-msg { margin-top:6px; font-size:13px; }
+  .api-row .key-inp { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+  .api-msg { margin-top:6px; font-size:12px; line-height:1.4; }
   .api-msg.ok { color:var(--ok); font-weight:600; }
   .api-msg.bad { color:var(--bad); font-weight:600; }
 
-  /* 聊天室主視窗 */
+  /* 左欄垂直校園對話頻道清單 */
+  .scene-grid { display:flex; flex-direction:column; gap:6px; }
+  .sc-card { text-align:left; background:var(--surface-2); border:1.5px solid transparent; border-radius:10px;
+             padding:8px 10px; cursor:pointer; transition:border-color .15s, background-color .15s;
+             display:flex; flex-direction:column; gap:2px; width:100%; }
+  .sc-card:hover { border-color:#cbd5e1; background:#eef2f7; }
+  .sc-card[aria-selected=true] { border-color:var(--accent); background:var(--accent-soft); box-shadow:0 1px 4px rgba(36,86,201,.10); }
+  .sc-card .sc-top { display:flex; align-items:center; gap:7px; font-size:14px; font-weight:700; color:var(--ink); }
+  .sc-card .dot-av { width:24px; height:24px; border-radius:50%; color:#fff; font-size:12px; font-weight:700; display:grid; place-items:center; flex:none; }
+  .sc-card .sc-cnt { margin-left:auto; font-size:11px; font-weight:600; padding:1px 6px; border-radius:99px; background:#fff; color:var(--ok); border:1px solid #bbf7d0; }
+  .sc-card .sc-sub { font-size:12px; color:var(--mute); padding-left:31px; line-height:1.35; }
+
+  /* 左欄常駐參考台詞與語氣演法小抄 */
+  .acting-tip { font-size:13px; color:#334155; line-height:1.5; display:flex; flex-direction:column; gap:6px; }
+  .acting-tip .ref-box { background:var(--surface-2); border-left:3px solid var(--accent); padding:7px 10px; border-radius:6px; font-size:14px; font-weight:700; color:var(--ink); }
+  .acting-tip .how { color:#1e3a8a; background:#eef4ff; padding:7px 9px; border-radius:7px; font-size:12.5px; font-weight:600; }
+
+  /* 右欄全高聊天室主視窗 */
   .chat-shell { background:var(--surface); border:1px solid var(--line); border-radius:16px; overflow:hidden;
-                display:flex; flex-direction:column; height:calc(100vh - 235px); min-height:480px;
+                display:flex; flex-direction:column; flex:1; height:100%; min-height:0;
                 box-shadow:0 4px 18px rgba(15,23,42,.05); }
   .chat-top { background:#1e293b; color:#fff; padding:10px 16px; display:flex; align-items:center; gap:10px; }
   .chat-av { width:36px; height:36px; border-radius:50%; background:#2563eb; color:#fff; display:grid;
@@ -145,14 +153,15 @@
   .fit-btn[aria-pressed=true].miss { background:var(--bad); color:#fff; border-color:var(--bad); }
   .fit-btn[aria-pressed=true].mid  { background:#64748b; color:#fff; border-color:#64748b; }
 
-  /* 底部清晰兩步式操作台 */
-  .voice-dock { background:#fff; border-top:1px solid var(--line); padding:10px 16px 12px; display:flex; flex-direction:column; gap:8px; }
-  .step-box { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:13px; }
+  /* 底部精簡固定操作台 */
+  .voice-dock { background:#fff; border-top:1px solid var(--line); padding:9px 16px 10px; display:flex; flex-direction:column; gap:7px; flex-shrink:0; }
+  .step-box { display:flex; align-items:center; gap:7px; flex-wrap:wrap; font-size:13px; }
   .step-num { display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; border-radius:50%;
               background:var(--ink); color:#fff; font-size:12px; font-weight:700; flex:none; }
   .step-lbl { font-weight:700; color:var(--ink); }
+  .inline-ref { margin-left:auto; font-size:12.5px; color:var(--mute); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:340px; }
   .emo-pick { border:1px solid var(--line); background:var(--surface-2); color:var(--ink); border-radius:99px;
-              padding:4px 12px; font-size:13px; font-weight:600; cursor:pointer; transition:transform .08s; }
+              padding:3px 11px; font-size:13px; font-weight:600; cursor:pointer; transition:transform .08s; }
   .emo-pick:hover { background:#e6eaf0; }
   .emo-pick[aria-pressed=true] { color:#fff; border-color:transparent; box-shadow:0 2px 5px rgba(0,0,0,.15); }
   .emo-pick[data-emo="真心開心"][aria-pressed=true] { background:#b45309; }
@@ -161,28 +170,23 @@
   .emo-pick[data-emo="激動生氣"][aria-pressed=true] { background:#b3261e; }
   .emo-pick[data-emo="放棄委屈"][aria-pressed=true] { background:#334155; }
 
-  .acting-tip { font-size:13px; color:#334155; background:#f8fafc; padding:6px 11px; border-radius:8px;
-                border:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
-  .acting-tip b { color:var(--ink); }
-  .acting-tip .how { color:var(--accent); font-weight:600; }
-
   .input-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-  .btn-mic { background:var(--accent); color:#fff; border:none; border-radius:999px; padding:9px 22px;
-             font-size:16px; font-weight:700; min-height:46px; cursor:pointer; display:inline-flex; align-items:center; gap:7px;
+  .btn-mic { background:var(--accent); color:#fff; border:none; border-radius:999px; padding:7px 20px;
+             font-size:15px; font-weight:700; min-height:42px; cursor:pointer; display:inline-flex; align-items:center; gap:7px;
              box-shadow:0 2px 8px rgba(29,78,216,.22); font-variant-numeric:tabular-nums; }
   .btn-mic:hover { background:#1e40af; }
   .btn-mic:disabled { opacity:.65; cursor:wait; }
   .btn-mic.rec { background:#b3261e; animation:pulseRec 1.1s infinite; }
   .btn-mic.rec:hover { background:#961d17; }
-  .btn-cancel-rec { border-color:#f1b7b3; background:var(--bad-soft); color:var(--bad); font-weight:700; border-radius:999px; min-height:38px; padding:6px 14px; }
+  .btn-cancel-rec { border-color:#f1b7b3; background:var(--bad-soft); color:var(--bad); font-weight:700; border-radius:999px; min-height:36px; padding:5px 13px; }
   .btn-cancel-rec:hover { background:#f8d2cf; }
   @keyframes pulseRec { 0%,100% { box-shadow:0 0 0 0 rgba(179,38,30,.45); } 50% { box-shadow:0 0 0 9px rgba(179,38,30,0); } }
-  .mini-wave { flex:1; min-width:140px; height:40px; border-radius:8px; background:#f4f6fa; border:1px solid var(--line); }
+  .mini-wave { flex:1; min-width:140px; height:38px; border-radius:8px; background:#f4f6fa; border:1px solid var(--line); }
   .dock-err { font-size:13px; color:var(--bad); font-weight:600; display:none; }
 
   /* ===== 視圖二：管理者後台 ===== */
   .ana-cols { display:grid; grid-template-columns:minmax(0, 1.1fr) minmax(0, 0.9fr); gap:16px;
-              padding:16px 24px; height:calc(100vh - 66px); }
+              padding:12px 18px 14px; height:calc(100vh - 55px); min-height:0; }
   .kpi-row { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:12px; }
   .kpi-row .tile b { font-size:24px; }
   .cm-tbl { font-size:13px; margin-top:6px; }
@@ -198,16 +202,18 @@
   .del-row { border:none; background:transparent; color:var(--mute); cursor:pointer; padding:2px 5px; border-radius:4px; }
   .del-row:hover { color:var(--bad); background:var(--bad-soft); }
 
-  @media (max-width:980px) {
+  @media (max-width:960px) {
     .ana-cols { grid-template-columns:1fr; height:auto; }
-    .scene-grid, .kpi-row { grid-template-columns:repeat(2,1fr); }
+    .chat-shell { height:72vh; min-height:480px; }
+    .kpi-row { grid-template-columns:repeat(2,1fr); }
+    .inline-ref { display:none; }
   }
 </style>
 </head>
 <body>
 <header class="top">
   <h1>聽得出真心話嗎？</h1>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v3.2 · 校園語音篇</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v3.3 · 校園語音篇</span>
   <nav class="tabs" aria-label="實驗雙頁切換">
     <a href="index.html" aria-current="page"><i data-ic="mic"></i> 聽得出真心話嗎？（語音）</a>
     <a href="打字語氣測試.html"><i data-ic="kbd"></i> 打字藏著心情嗎？（打字）</a>
@@ -220,108 +226,123 @@
   </div>
 </header>
 
-<!-- ===== 視圖一：校園同學語音訊息對話實測 ===== -->
-<main id="view-chat" class="chat-page">
-  <section class="ctrl-strip">
-    <label for="who">受測者代稱</label>
-    <input type="text" id="who" value="同學甲" maxlength="16">
-    <button type="button" class="btn btn-sm" id="nextWho">換下一位</button>
-    <span class="note" style="font-size:13px">選擇下方一段校園對話，用「說話語音」或「上傳音檔」測試 AI 隊友聽不聽得懂你的語氣！</span>
-    <button type="button" class="engine-btn warn" id="engineBtn" aria-expanded="false">設定 AI 聽音模型</button>
-  </section>
-
-  <!-- 未設定 API Key 時的友善引導條（設好後自動隱藏） -->
-  <div class="key-nudge" id="keyNudge">
-    <span><b>建議先接上 AI 原生聽音模型：</b>Google AI Studio 的 Gemini 金鑰有免費額度，能直接聽出反諷、怒氣與委屈（也可接 OpenAI 1.5）。</span>
-    <button type="button" class="btn btn-primary btn-sm" id="nudgeOpenBtn">點此貼上金鑰 →</button>
-  </div>
-
-  <!-- AI 聽音模型設定抽屜 -->
-  <section class="api-panel" id="apiPanel" hidden>
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-      <b>選擇直接聽音檔辨識情緒的 AI 模型</b>
-      <button type="button" class="btn btn-sm" id="closeApiBtn">收起</button>
-    </div>
-    <div class="provider-tabs" id="provTabs" role="tablist">
-      <button type="button" class="prov-tab" data-prov="gemini" aria-selected="true">Google Gemini（首選・有免費額度／高性價比）</button>
-      <button type="button" class="prov-tab" data-prov="openai" aria-selected="false">OpenAI Audio（建議選 1.5 旗艦版）</button>
-      <button type="button" class="prov-tab" data-prov="local" aria-selected="false">本機聲學備援（免金鑰・較粗略）</button>
-    </div>
-
-    <div id="gemFields" class="api-row">
-      <input type="password" id="gemKey" class="key-inp" placeholder="貼上 Gemini API Key（AIza...，Google AI Studio 可免費申請）" autocomplete="off">
-      <select id="gemModel" aria-label="Gemini 模型">
-        <option value="gemini-4-hydrogen">gemini-4-hydrogen（推薦・有免費額度・多模態聽音強）</option>
-        <option value="gemini-3.8-flash">gemini-3.8-flash（極速划算 $0.75/1M）</option>
-        <option value="gemini-4-neon">gemini-4-neon（高階推理）</option>
-      </select>
-      <button type="button" class="btn btn-primary btn-sm" id="testApiBtn">驗證並啟用</button>
-    </div>
-
-    <div id="oaiFields" class="api-row" hidden>
-      <input type="password" id="oaiKey" class="key-inp" placeholder="貼上 OpenAI API Key（sk-...）" autocomplete="off">
-      <select id="oaiModel" aria-label="OpenAI 模型">
-        <option value="gpt-audio-1.5">gpt-audio-1.5（推薦・中文反諷與怒氣較準）</option>
-        <option value="gpt-audio-mini">gpt-audio-mini（較省額度，但短句易受字面影響）</option>
-        <option value="gpt-audio">gpt-audio（標準版）</option>
-      </select>
-      <button type="button" class="btn btn-primary btn-sm" id="testOaiBtn">測試連線</button>
-    </div>
-
-    <div class="api-row" style="margin-top:6px;justify-content:space-between">
-      <label style="font-size:13px;color:var(--mute);cursor:pointer">
-        <input type="checkbox" id="rememberKey" checked> 記住金鑰在此瀏覽器本機（僅直連官方 API，絕不外傳）
-      </label>
-      <button type="button" class="btn btn-sm" id="clearKeyBtn">清除金鑰</button>
-    </div>
-    <div class="api-msg" id="apiMsg"></div>
-  </section>
-
-  <!-- 4 張直覺校園情境切換卡 -->
-  <div class="scene-grid" id="sceneGrid" role="tablist" aria-label="選擇校園對話情境"></div>
-
-  <!-- 校園通訊對話視窗 -->
-  <section class="chat-shell" aria-label="校園語音訊息對話視窗">
-    <div class="chat-top">
-      <div class="chat-av" id="chatAv">凱</div>
-      <div class="meta">
-        <div class="partner" id="chatTitle">報告組員 阿凱</div>
-        <div class="sub" id="chatSub">直接錄語音或上傳音訊檔回覆他，看 AI 能不能讀懂你的空氣！</div>
+<!-- ===== 視圖一：左側常駐資訊欄 ＋ 右側專注對話視窗 ===== -->
+<main id="view-chat" class="test-workspace">
+  <aside class="side-rail" aria-label="受測設定與情境導覽">
+    <!-- 左卡 1：受測者代稱 ＋ AI 聽音模型設定 -->
+    <section class="side-card">
+      <h2>
+        <span>受測者與 AI 聽音引擎</span>
+        <span class="mini-stat" id="sideStat">已測 0 則</span>
+      </h2>
+      <div class="who-row">
+        <input type="text" id="who" value="同學甲" maxlength="16" aria-label="受測者代稱">
+        <button type="button" class="btn btn-sm" id="nextWho">換下一位</button>
       </div>
-      <button type="button" class="reset-btn" id="resetChatBtn">重開這段對話</button>
-    </div>
 
-    <div class="chat-feed" id="chatFeed" aria-live="polite"></div>
+      <button type="button" class="engine-btn warn" id="engineBtn" aria-expanded="false">設定 AI 聽音模型</button>
 
-    <!-- 底部清晰兩步操作台 -->
-    <div class="voice-dock">
-      <div class="step-box">
-        <span class="step-num">1</span>
-        <span class="step-lbl">先選這句你想表達的真實心情：</span>
-        <div id="emoPickBar" style="display:flex;gap:5px;flex-wrap:wrap">
-          <button type="button" class="emo-pick" data-emo="真心開心" aria-pressed="false">真心開心</button>
-          <button type="button" class="emo-pick" data-emo="平靜自然" aria-pressed="false">平靜自然</button>
-          <button type="button" class="emo-pick" data-emo="冷淡嘲諷" aria-pressed="true">冷淡嘲諷</button>
-          <button type="button" class="emo-pick" data-emo="激動生氣" aria-pressed="false">激動生氣</button>
-          <button type="button" class="emo-pick" data-emo="放棄委屈" aria-pressed="false">放棄委屈</button>
+      <div class="key-nudge" id="keyNudge">
+        建議接上免費額度的 <b>Gemini</b>（或 OpenAI 1.5）直接聽聲音辨識反話！
+        <button type="button" class="nudge-link" id="nudgeOpenBtn">點此貼金鑰</button>
+      </div>
+
+      <div class="api-panel" id="apiPanel" hidden>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+          <b style="font-size:12.5px">選擇聽音模型</b>
+          <button type="button" class="btn btn-sm" id="closeApiBtn" style="min-height:24px;padding:1px 8px;font-size:12px">收起</button>
         </div>
-      </div>
+        <div class="provider-tabs" id="provTabs" role="tablist">
+          <button type="button" class="prov-tab" data-prov="gemini" aria-selected="true">Gemini</button>
+          <button type="button" class="prov-tab" data-prov="openai" aria-selected="false">OpenAI</button>
+          <button type="button" class="prov-tab" data-prov="local" aria-selected="false">本機備援</button>
+        </div>
 
+        <div id="gemFields" class="api-row">
+          <input type="password" id="gemKey" class="key-inp" placeholder="貼上 Gemini Key (AIza...)" autocomplete="off">
+          <select id="gemModel" aria-label="Gemini 模型">
+            <option value="gemini-4-hydrogen">gemini-4-hydrogen（有免費額度・推薦）</option>
+            <option value="gemini-3.8-flash">gemini-3.8-flash（極速划算）</option>
+            <option value="gemini-4-neon">gemini-4-neon（高階推理）</option>
+          </select>
+          <button type="button" class="btn btn-primary btn-sm" id="testApiBtn">驗證並啟用 Gemini</button>
+        </div>
+
+        <div id="oaiFields" class="api-row" hidden>
+          <input type="password" id="oaiKey" class="key-inp" placeholder="貼上 OpenAI Key (sk-...)" autocomplete="off">
+          <select id="oaiModel" aria-label="OpenAI 模型">
+            <option value="gpt-audio-1.5">gpt-audio-1.5（推薦・中文反諷準）</option>
+            <option value="gpt-audio-mini">gpt-audio-mini（較省但易偏字面）</option>
+            <option value="gpt-audio">gpt-audio（標準版）</option>
+          </select>
+          <button type="button" class="btn btn-primary btn-sm" id="testOaiBtn">測試 OpenAI 連線</button>
+        </div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;margin-top:6px">
+          <label style="font-size:12px;color:var(--mute);cursor:pointer">
+            <input type="checkbox" id="rememberKey" checked style="width:14px;height:14px"> 記在本機瀏覽器
+          </label>
+          <button type="button" class="btn btn-sm" id="clearKeyBtn" style="min-height:24px;padding:1px 7px;font-size:12px">清金鑰</button>
+        </div>
+        <div class="api-msg" id="apiMsg"></div>
+      </div>
+    </section>
+
+    <!-- 左卡 2：常駐校園對話頻道清單 -->
+    <section class="side-card">
+      <h2><span>選擇校園對話對象</span><span style="font-weight:500;font-size:12px">點選切換</span></h2>
+      <div class="scene-grid" id="sceneGrid" role="tablist" aria-label="選擇校園對話情境"></div>
+    </section>
+
+    <!-- 左卡 3：常駐參考台詞與演法小抄 -->
+    <section class="side-card">
+      <h2><span>參考台詞與語氣小抄</span><span style="font-weight:500;font-size:12px">亦可自由發揮</span></h2>
       <div class="acting-tip" id="actingTip"></div>
+    </section>
+  </aside>
 
-      <div class="input-actions">
-        <span class="step-num">2</span>
-        <button type="button" class="btn-mic" id="micBtn"><i data-ic="mic"></i> 點此開始錄音</button>
-        <button type="button" class="btn btn-sm btn-cancel-rec" id="cancelRecBtn" hidden>✕ 取消重錄</button>
-        <button type="button" class="btn" id="uploadBtn"><i data-ic="upload"></i> 上傳音訊檔</button>
-        <input type="file" id="uploadInput" accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg" hidden>
-        <button type="button" class="btn btn-sm" id="sampleBtn" title="沒麥克風時，一鍵送出對應心情的示範語音">代入示範語音</button>
-        <canvas class="mini-wave" id="liveWave" width="240" height="40" aria-label="錄音即時波形"></canvas>
+  <!-- 右欄：專注全高對話歷程 ＋ 底部固定錄音操作列 -->
+  <div class="main-stage">
+    <section class="chat-shell" aria-label="校園語音訊息對話視窗">
+      <div class="chat-top">
+        <div class="chat-av" id="chatAv">凱</div>
+        <div class="meta">
+          <div class="partner" id="chatTitle">報告組員 阿凱</div>
+          <div class="sub" id="chatSub">直接錄語音或上傳音訊檔回覆他，看 AI 能不能讀懂你的空氣！</div>
+        </div>
+        <button type="button" class="reset-btn" id="resetChatBtn">重開這段對話</button>
       </div>
-      <div class="note" id="dockStatus" style="font-size:13px">目前尚未錄音 — 點藍色「點此開始錄音」開始說話，或按「上傳音訊檔」。</div>
-      <div class="dock-err" id="dockErr"></div>
-    </div>
-  </section>
+
+      <div class="chat-feed" id="chatFeed" aria-live="polite"></div>
+
+      <div class="voice-dock">
+        <div class="step-box">
+          <span class="step-num">1</span>
+          <span class="step-lbl">想表達的心情：</span>
+          <div id="emoPickBar" style="display:flex;gap:5px;flex-wrap:wrap">
+            <button type="button" class="emo-pick" data-emo="真心開心" aria-pressed="false">真心開心</button>
+            <button type="button" class="emo-pick" data-emo="平靜自然" aria-pressed="false">平靜自然</button>
+            <button type="button" class="emo-pick" data-emo="冷淡嘲諷" aria-pressed="true">冷淡嘲諷</button>
+            <button type="button" class="emo-pick" data-emo="激動生氣" aria-pressed="false">激動生氣</button>
+            <button type="button" class="emo-pick" data-emo="放棄委屈" aria-pressed="false">放棄委屈</button>
+          </div>
+          <span class="inline-ref" id="inlineRef"></span>
+        </div>
+
+        <div class="input-actions">
+          <span class="step-num">2</span>
+          <button type="button" class="btn-mic" id="micBtn"><i data-ic="mic"></i> 點此開始錄音</button>
+          <button type="button" class="btn btn-sm btn-cancel-rec" id="cancelRecBtn" hidden>✕ 取消重錄</button>
+          <button type="button" class="btn" id="uploadBtn"><i data-ic="upload"></i> 上傳音訊檔</button>
+          <input type="file" id="uploadInput" accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg" hidden>
+          <button type="button" class="btn btn-sm" id="sampleBtn" title="沒麥克風時，一鍵送出對應心情的示範語音">代入示範語音</button>
+          <canvas class="mini-wave" id="liveWave" width="240" height="38" aria-label="錄音即時波形"></canvas>
+        </div>
+        <div class="note" id="dockStatus" style="font-size:12.5px">目前尚未錄音 — 點藍色「點此開始錄音」開始說話，或按「上傳音訊檔」。</div>
+        <div class="dock-err" id="dockErr"></div>
+      </div>
+    </section>
+  </div>
 </main>
 
 <!-- ===== 視圖二：管理者數據後台 ===== -->
@@ -501,13 +522,14 @@ const syncLocalFile = () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v3.2 · 已同步 ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v3.3 · 已同步 ${j.count} 筆`;
     }).catch(() => {});
   }
 };
 const saveRecords = () => {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(records)); } catch (e) {}
   $("navCount").textContent = records.length;
+  renderSceneGrid();
   syncLocalFile();
 };
 
@@ -750,21 +772,32 @@ function localFallbackAnalyze(audioBuf, scene) {
 
 // ===== 5. 校園情境卡片與對話互動 =====
 function renderSceneGrid() {
-  $("sceneGrid").innerHTML = SCENES.map(s => `
+  const me = whoNow();
+  const myRecs = records.filter(r => r.who === me);
+  const matchN = myRecs.filter(r => r.intendedEmo === r.topEmo).length;
+  if ($("sideStat")) {
+    $("sideStat").textContent = myRecs.length ? `已測 ${myRecs.length} 則 · 吻合 ${matchN}` : "尚未測試";
+  }
+  $("sceneGrid").innerHTML = SCENES.map(s => {
+    const cnt = myRecs.filter(r => r.sceneId === s.id).length;
+    return `
     <button type="button" class="sc-card" data-id="${s.id}" aria-selected="${s.id === curSceneId}">
       <div class="sc-top">
         <span class="dot-av" style="background:${s.avColor}">${s.av}</span>
         <span>${esc(s.shortTitle)}</span>
+        ${cnt ? `<span class="sc-cnt">✓ ${cnt} 則</span>` : ""}
       </div>
       <div class="sc-sub">${esc(s.shortDesc)}</div>
-    </button>`).join("");
+    </button>`;
+  }).join("");
 }
 
 function updateActingTip() {
   const sc = SCENES.find(s => s.id === curSceneId) || SCENES[0];
   $("actingTip").innerHTML = `
-    <span><b>參考台詞：</b>「${esc(sc.refLine)}」</span>
-    <span class="how">💡 ${pickedEmo}演法：${esc(EMO_TIPS[pickedEmo] || "")}</span>`;
+    <div class="ref-box">「${esc(sc.refLine)}」</div>
+    <div class="how">💡 ${pickedEmo}演法：${esc(EMO_TIPS[pickedEmo] || "")}</div>`;
+  if ($("inlineRef")) $("inlineRef").textContent = `台詞：「${sc.refLine}」`;
 }
 
 function setPickedEmo(emo) {
@@ -1364,6 +1397,7 @@ $("sceneGrid").onclick = e => {
 $("resetChatBtn").onclick = () => startScene(curSceneId);
 
 const ALIAS_SEQ = ["同學甲","同學乙","同學丙","同學丁","同學戊","同學己","同學庚","同學辛"];
+$("who").addEventListener("input", renderSceneGrid);
 $("nextWho").onclick = () => {
   const idx = ALIAS_SEQ.indexOf(whoNow());
   $("who").value = idx >= 0 && idx < ALIAS_SEQ.length - 1 ? ALIAS_SEQ[idx + 1] : `同學${records.length + 1}`;

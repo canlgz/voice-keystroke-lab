@@ -53,33 +53,47 @@
   .bridge-card .vals { display:flex; gap:10px; flex-wrap:wrap; margin:6px 0 9px; font-size:13px; color:#1e3a8a; }
   .bridge-card .vals span { background:#fff; padding:2px 8px; border-radius:6px; border:1px solid #c7d7fa; }
 
-  /* ===== 模式一：專注無干擾的情境對話模擬 ===== */
-  .sim-wrap { max-width:740px; margin:20px auto; padding:0 16px 24px; }
-  .setup-card { background:var(--surface); border:1px solid var(--line); border-radius:16px;
-                padding:24px 28px; box-shadow:0 2px 10px rgba(0,0,0,.03); }
-  .setup-card h2 { margin:0 0 6px; font-size:24px; }
-  .setup-card .lead { color:var(--mute); font-size:16px; margin:0 0 18px; line-height:1.6; }
-
-  .form-grid { display:grid; grid-template-columns:1.2fr 1fr 1fr; gap:12px; margin-bottom:16px; }
-  .form-grid label { display:block; font-size:14px; color:var(--mute); font-weight:600; margin-bottom:4px; }
-  .form-grid input[type=text], .form-grid select {
-    width:100%; font:inherit; font-size:16px; padding:8px 10px; border:1px solid #9aa1ab;
-    border-radius:var(--r-sm); background:#fff; color:var(--ink);
+  /* ===== 模式一：左側常駐資訊欄 ＋ 右側全高情境對話視窗 ===== */
+  .side-form { display:flex; flex-direction:column; gap:8px; }
+  .side-form .f-row { display:grid; grid-template-columns:1fr 1fr; gap:7px; }
+  .side-form label { display:block; font-size:12px; color:var(--mute); font-weight:600; margin-bottom:3px; }
+  .side-form input[type=text], .side-form select {
+    width:100%; font:inherit; font-size:14px; padding:5px 8px; border:1px solid #9aa1ab;
+    border-radius:7px; background:#fff; color:var(--ink);
   }
-  .setup-actions { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-top:16px; }
-  .setup-actions .btn-lg { font-size:18px; padding:10px 24px; min-height:48px; }
-  .flow-preview { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin:14px 0 18px; }
-  .flow-step { background:var(--surface-2); border:1px solid var(--line); border-radius:10px; padding:9px 10px; font-size:13px; }
+  .base-pill { margin-top:4px; padding:6px 9px; border-radius:8px; font-size:12.5px; font-weight:600;
+               background:var(--surface-2); color:var(--mute); border:1px solid var(--line); }
+  .base-pill.ok { background:var(--ok-soft); color:#14532d; border-color:#a7dfc0; }
+
+  .stage-list { display:flex; flex-direction:column; gap:6px; margin-top:8px; }
+  .stage-item { display:flex; align-items:center; gap:8px; padding:7px 9px; border-radius:9px;
+                background:var(--surface-2); border:1.5px solid transparent; font-size:13px; transition:border-color .15s, background-color .15s; }
+  .stage-item .s-av { width:24px; height:24px; border-radius:50%; color:#fff; font-size:12px; font-weight:700; display:grid; place-items:center; flex:none; }
+  .stage-item .s-meta { flex:1; min-width:0; }
+  .stage-item .s-meta b { display:block; font-size:13.5px; color:var(--ink); line-height:1.25; }
+  .stage-item .s-meta span { display:block; font-size:11.5px; color:var(--mute); }
+  .stage-item .s-st { font-size:11px; font-weight:700; padding:1px 6px; border-radius:99px; white-space:nowrap; }
+  .stage-item.active { border-color:var(--accent); background:var(--accent-soft); }
+  .stage-item.active .s-st { background:var(--accent); color:#fff; }
+  .stage-item.done .s-st { background:var(--ok-soft); color:#14532d; border:1px solid #bbf7d0; }
+
+  .setup-card { background:var(--surface); border:1px solid var(--line); border-radius:16px;
+                padding:32px 36px; box-shadow:0 4px 18px rgba(15,23,42,.05);
+                flex:1; height:100%; min-height:0; overflow-y:auto;
+                display:flex; flex-direction:column; justify-content:center; align-items:flex-start; }
+  .setup-card h2 { margin:0 0 8px; font-size:25px; }
+  .setup-card .lead { color:var(--mute); font-size:16px; margin:0 0 18px; line-height:1.65; max-width:640px; }
+  .setup-actions { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-top:8px; }
+  .setup-actions .btn-lg { font-size:18px; padding:11px 26px; min-height:48px; }
+  .flow-preview { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin:4px 0 20px; width:100%; max-width:680px; }
+  .flow-step { background:var(--surface-2); border:1px solid var(--line); border-radius:10px; padding:10px 12px; font-size:13px; }
   .flow-step b { display:block; color:var(--ink); font-size:14px; margin-bottom:2px; }
   .flow-step span { color:var(--mute); line-height:1.35; display:block; }
   .kbd-hint { display:inline-block; font-size:11px; padding:0 5px; border-radius:4px; background:rgba(0,0,0,.08); margin-right:4px; font-family:ui-monospace,monospace; }
-  .script-opts { margin-top:14px; }
-  .script-opts label { display:flex; align-items:flex-start; gap:8px; padding:6px 4px; font-size:15px; cursor:pointer; }
-  .script-opts small { display:block; color:var(--mute); font-size:13px; }
 
-  /* 模擬聊天室容器 */
+  /* 右欄全高模擬聊天室容器 */
   .chat-shell { background:var(--surface); border:1px solid var(--line); border-radius:16px; overflow:hidden;
-                display:flex; flex-direction:column; height:calc(100vh - 104px); min-height:540px;
+                display:flex; flex-direction:column; flex:1; height:100%; min-height:0;
                 box-shadow:0 4px 18px rgba(0,0,0,.05); }
   .chat-top { background:#243040; color:#fff; padding:11px 16px; display:flex; align-items:center; gap:12px; }
   .chat-av { width:38px; height:38px; border-radius:50%; background:#3b82f6; color:#fff; display:grid;
@@ -133,14 +147,15 @@
   .rate-choices .btn { min-height:40px; }
 
   /* 完成收尾卡 */
-  .done-card { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:24px 28px; }
+  .done-card { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:28px 34px;
+               flex:1; height:100%; min-height:0; overflow-y:auto; display:flex; flex-direction:column; justify-content:center; }
   .done-card h2 { margin:0 0 8px; font-size:24px; color:var(--ok); display:flex; align-items:center; gap:8px; }
   .mini-highlights { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:16px 0 20px; }
   .mini-highlights .tile b { font-size:22px; }
 
   /* ===== 模式二：數據分析室（兩欄式工作台） ===== */
   .ana-cols { display:grid; grid-template-columns:minmax(0, 1.1fr) minmax(0, 0.9fr); gap:16px;
-              padding:16px 24px; height:calc(100vh - 66px); }
+              padding:12px 18px 14px; height:calc(100vh - 55px); min-height:0; }
   .ds-banner { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;
                background:var(--surface-2); border:1px solid var(--line); border-radius:10px; padding:8px 10px; margin-bottom:10px; font-size:14px; }
   .seg { display:inline-flex; background:#e5e8ee; padding:3px; border-radius:8px; gap:2px; }
@@ -217,16 +232,17 @@
   @keyframes blink { 50% { opacity:0; } }
   svg text { font-family:inherit; }
 
-  @media (max-width:1080px) {
+  @media (max-width:960px) {
     .ana-cols { grid-template-columns:1fr; height:auto; }
-    .form-grid, .mini-highlights { grid-template-columns:1fr; }
+    .chat-shell { height:72vh; min-height:480px; }
+    .flow-preview, .mini-highlights { grid-template-columns:1fr; }
   }
 </style>
 </head>
 <body>
 <header class="top">
   <h1>打字藏著心情嗎？</h1>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v3.1 · 校園打字篇</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v3.3 · 校園打字篇</span>
   <nav class="tabs" aria-label="實驗雙頁切換">
     <a href="index.html"><i data-ic="mic"></i> 聽得出真心話嗎？（語音）</a>
     <a href="打字語氣測試.html" aria-current="page"><i data-ic="kbd"></i> 打字藏著心情嗎？（打字）</a>
@@ -239,92 +255,109 @@
   </div>
 </header>
 
-<!-- ===== 視圖一：受試者專注情境對話模擬（預設畫面，完全隱藏數據分析） ===== -->
-<main id="view-sim" class="sim-wrap">
-  <!-- 階段 1：極簡開場設定 -->
-  <section id="simSetup" class="setup-card">
-    <h2>情境對話打字模擬</h2>
-    <p class="lead">
-      接下來你會進入 4 段校園日常訊息對話（共 10 回合，約 3 分鐘）。<br>
-      請依照當下的同學互動情境自然打字回覆，系統會在背景安靜記錄你的毫秒級擊鍵節奏。
-    </p>
-
-    <div class="flow-preview" aria-label="四段對話流程預覽">
-      <div class="flow-step"><b>① 日常約集合</b><span>2 回合・建立你平靜時的個人打字基準</span></div>
-      <div class="flow-step"><b>② 班級活動群組</b><span>3 回合・同一句稱讚測開心／嘲諷／敷衍</span></div>
-      <div class="flow-step"><b>③ 報告截稿前夕</b><span>3 回合・同一句質問測生氣／焦慮／玩笑</span></div>
-      <div class="flow-step"><b>④ 求助與分心對照</b><span>2 回合・測委屈無奈與邊心算邊打字</span></div>
-    </div>
-
-    <div class="form-grid">
-      <div>
-        <label for="who">受測者代稱（不要寫真名）</label>
-        <input type="text" id="who" value="同學甲" maxlength="16">
+<!-- ===== 視圖一：左側常駐設定與進度欄 ＋ 右側專注對話歷程視窗 ===== -->
+<main id="view-sim" class="test-workspace">
+  <aside class="side-rail" aria-label="受測者設定與對話章節進度">
+    <!-- 左卡 1：常駐受測者資料 -->
+    <section class="side-card">
+      <h2>
+        <span>受測者資料</span>
+        <button type="button" class="btn btn-sm" id="sideNextWho" style="min-height:24px;padding:1px 8px;font-size:12px">換下一位</button>
+      </h2>
+      <div class="side-form">
+        <div>
+          <label for="who">受測者代稱（不要寫真名）</label>
+          <input type="text" id="who" value="同學甲" maxlength="16">
+        </div>
+        <div class="f-row">
+          <div>
+            <label for="imeType">輸入法</label>
+            <select id="imeType">
+              <option value="注音">注音</option>
+              <option value="倉頡・速成">倉頡・速成</option>
+              <option value="拼音・英文">拼音・英文</option>
+              <option value="觸控鍵盤">觸控鍵盤</option>
+            </select>
+          </div>
+          <div>
+            <label for="styleType">打字習慣</label>
+            <select id="styleType">
+              <option value="雙手盲打">雙手盲打</option>
+              <option value="看鍵盤打">看鍵盤打</option>
+              <option value="單指慢打">單指慢打</option>
+            </select>
+          </div>
+        </div>
+        <div class="base-pill" id="baseStatusPill">個人平靜基準：尚未建立（第 1 段自動建立）</div>
       </div>
-      <div>
-        <label for="imeType">使用的輸入法</label>
-        <select id="imeType">
-          <option value="注音">注音</option>
-          <option value="倉頡・速成">倉頡・速成</option>
-          <option value="拼音・英文">拼音・英文</option>
-          <option value="觸控鍵盤">手機／平板觸控</option>
+    </section>
+
+    <!-- 左卡 2：常駐 4 段校園對話章節與即時進度 -->
+    <section class="side-card">
+      <h2><span>校園對話章節與進度</span><span id="sideRoundLbl" style="font-weight:600;font-size:12px">待開始</span></h2>
+      <div class="side-form">
+        <select id="scriptPickSel" aria-label="選擇測試劇本範圍">
+          <option value="full" selected>完整 4 段對話（推薦・共 10 回合）</option>
+          <option value="S1">只測劇本 1｜日常聯絡（平靜基準・2回合）</option>
+          <option value="S2">只測劇本 2｜活動籌備群組（稱讚句・3回合）</option>
+          <option value="S3">只測劇本 3｜報告截稿前夕（質問句・3回合）</option>
+          <option value="S4">只測劇本 4｜求助與心算干擾（3回合）</option>
         </select>
       </div>
-      <div>
-        <label for="styleType">平常打字習慣</label>
-        <select id="styleType">
-          <option value="雙手盲打">雙手盲打</option>
-          <option value="看鍵盤打">看鍵盤打</option>
-          <option value="單指慢打">單指慢打</option>
-        </select>
+      <div class="stage-list" id="sideStages"></div>
+    </section>
+
+    <!-- 左卡 3：免滑鼠操作提示 -->
+    <section class="side-card">
+      <h2><span>快速操作小抄</span><span>免動滑鼠</span></h2>
+      <div class="note" style="font-size:12.5px;line-height:1.55">
+        1. 照提示句打完字，直接按 <b>Enter</b> 送出（注音選字按 Enter 不會誤送）。<br>
+        2. 送出後直接敲數字鍵 <b>3 / 2 / 1</b> 秒評入戲度，自動進入下一題！
       </div>
-    </div>
+    </section>
+  </aside>
 
-    <div class="setup-actions">
-      <button class="btn btn-primary btn-lg" id="startSimBtn">開始對話模擬 →</button>
-    </div>
+  <div class="main-stage">
+    <!-- 階段 1：右側對話準備開場卡 -->
+    <section id="simSetup" class="setup-card">
+      <h2>校園日常訊息打字模擬</h2>
+      <p class="lead">
+        左側確認好你的代稱與輸入法後，點下方按鈕開始。<br>
+        右側聊天視窗會模擬同學傳訊息給你，請照當下情境自然打字回覆，背景會安靜記錄毫秒級擊鍵節奏。
+      </p>
 
-    <details class="fold script-opts">
-      <summary>選擇測試劇本（預設完整 4 段對話）<span class="val" id="scriptVal">完整 4 段對話（10 回合）</span></summary>
-      <div class="body">
-        <label><input type="radio" name="scriptPick" value="full" checked>
-          <span><b>完整模擬（推薦）</b><small>先做 2 回合日常對話建立個人基準，接著隨機進入 3 段情緒與分心對照對話（共 10 回合，約 3 分鐘）。</small></span>
-        </label>
-        <label><input type="radio" name="scriptPick" value="S1">
-          <span><b>劇本 1｜日常聯絡（平靜基準）</b><small>2 回合：跟組員確認集合時間與檔案進度。</small></span>
-        </label>
-        <label><input type="radio" name="scriptPick" value="S2">
-          <span><b>劇本 2｜活動籌備群組（開心／嘲諷／敷衍）</b><small>3 回合：同一句稱讚話，在三個不同發展下打出。</small></span>
-        </label>
-        <label><input type="radio" name="scriptPick" value="S3">
-          <span><b>劇本 3｜報告截稿前夕（生氣／焦慮／玩笑）</b><small>3 回合：同一句質問話，在三種不同張力下打出。</small></span>
-        </label>
-        <label><input type="radio" name="scriptPick" value="S4">
-          <span><b>劇本 4｜開口求助與分心對照（平靜／猶豫無奈／心算干擾）</b><small>3 回合：感受婉拒的兩種心情，加上心算干擾對照。</small></span>
-        </label>
+      <div class="flow-preview" aria-label="四段對話流程預覽">
+        <div class="flow-step"><b>① 日常約集合（2 回合）</b><span>建立你平靜時的個人打字基準速度與停留時間</span></div>
+        <div class="flow-step"><b>② 班級活動群組（3 回合）</b><span>同一句稱讚，分別在開心、嘲諷、敷衍下打出</span></div>
+        <div class="flow-step"><b>③ 報告截稿前夕（3 回合）</b><span>同一句質問，分別在生氣、焦慮、開玩笑下打出</span></div>
+        <div class="flow-step"><b>④ 求助與分心對照（2 回合）</b><span>測試心累委屈無奈，以及邊心算邊打字干擾對照</span></div>
       </div>
-    </details>
-  </section>
 
-  <!-- 階段 2：沉浸式對話歷程視窗 -->
-  <section id="simChat" class="chat-shell" hidden>
-    <div class="chat-top">
-      <div class="chat-av" id="chatAv">安</div>
-      <div class="meta">
-        <div class="partner" id="chatPartner">班上組員 小安</div>
-        <div class="sub" id="chatProgress">回合 1 / 10</div>
+      <div class="setup-actions">
+        <button class="btn btn-primary btn-lg" id="startSimBtn">開始對話模擬 →</button>
       </div>
-      <button type="button" class="quit-btn" id="quitSimBtn">結束模擬</button>
-    </div>
-    <div class="thin-prog"><i id="chatProgBar" style="width:0%"></i></div>
+    </section>
 
-    <div class="chat-feed" id="chatFeed" aria-live="polite"></div>
+    <!-- 階段 2：全高沉浸式對話歷程視窗（獨立捲動） -->
+    <section id="simChat" class="chat-shell" hidden>
+      <div class="chat-top">
+        <div class="chat-av" id="chatAv">安</div>
+        <div class="meta">
+          <div class="partner" id="chatPartner">班上組員 小安</div>
+          <div class="sub" id="chatProgress">回合 1 / 10</div>
+        </div>
+        <button type="button" class="quit-btn" id="quitSimBtn">結束模擬</button>
+      </div>
+      <div class="thin-prog"><i id="chatProgBar" style="width:0%"></i></div>
 
-    <div class="reply-dock" id="replyDock"></div>
-  </section>
+      <div class="chat-feed" id="chatFeed" aria-live="polite"></div>
 
-  <!-- 階段 3：完成後的個人小結與銜接按鈕 -->
-  <section id="simDone" class="done-card" hidden></section>
+      <div class="reply-dock" id="replyDock"></div>
+    </section>
+
+    <!-- 階段 3：完成後的個人小結與銜接按鈕 -->
+    <section id="simDone" class="done-card" hidden></section>
+  </div>
 </main>
 
 <!-- ===== 視圖二：管理者後台（測試結束後檢視打字節奏、情緒分布與數據科學分析） ===== -->
@@ -597,6 +630,7 @@ const syncTypingFile = () => {
 };
 const saveReal = () => {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(realRows)); } catch (e) {}
+  if (typeof renderSideSimState === "function") renderSideSimState();
   syncTypingFile();
 };
 const whoNow = () => $("who").value.trim() || "同學甲";
@@ -867,9 +901,62 @@ function buildSimQueue(pick) {
   return queue;
 }
 
+function renderSideSimState() {
+  const me = whoNow();
+  const baseRows = realRows.filter(r => r.who === me && r.emo === "平靜基準" && r.msPerChar > 0);
+  const bp = $("baseStatusPill");
+  if (bp) {
+    if (baseRows.length) {
+      const sp = Math.round(mean(baseRows.map(r => r.msPerChar)));
+      const dw = Math.round(mean(baseRows.map(r => r.meanDwell).filter(Boolean)) || 0);
+      bp.className = "base-pill ok";
+      bp.textContent = `✓ ${me}平靜基準：${sp} ms/字 · 停留 ${dw} ms`;
+    } else {
+      bp.className = "base-pill";
+      bp.textContent = "個人平靜基準：尚未建立（第 1 段自動建立）";
+    }
+  }
+
+  const isRunning = !$("simChat").hidden && simQueue.length > 0 && simIndex < simQueue.length;
+  const curKey = isRunning ? simQueue[simIndex].scriptKey : null;
+  const doneKeys = new Set();
+  if (isRunning) {
+    const passedKeys = new Set(simQueue.slice(0, simIndex).map(q => q.scriptKey));
+    const remainKeys = new Set(simQueue.slice(simIndex).map(q => q.scriptKey));
+    passedKeys.forEach(k => { if (!remainKeys.has(k)) doneKeys.add(k); });
+  } else if (!$("simDone").hidden) {
+    simQueue.forEach(q => doneKeys.add(q.scriptKey));
+  }
+
+  if ($("sideRoundLbl")) {
+    $("sideRoundLbl").textContent = isRunning
+      ? `回合 ${simIndex + 1} / ${simQueue.length}`
+      : !$("simDone").hidden ? "已完成" : "待開始";
+  }
+
+  const stageMeta = [
+    { key:"S1", title:"① 日常約集合", desc:"平靜基準 · 2 回合", sc:SCRIPTS.S1 },
+    { key:"S2", title:"② 班級活動群組", desc:"開心／嘲諷／敷衍 · 3 回合", sc:SCRIPTS.S2 },
+    { key:"S3", title:"③ 報告截稿前夕", desc:"生氣／焦慮／玩笑 · 3 回合", sc:SCRIPTS.S3 },
+    { key:"S4", title:"④ 求助與分心對照", desc:"委屈無奈／心算干擾", sc:SCRIPTS.S4 }
+  ];
+  if ($("sideStages")) {
+    $("sideStages").innerHTML = stageMeta.map(m => {
+      const st = curKey === m.key ? "active" : doneKeys.has(m.key) ? "done" : "";
+      const pill = curKey === m.key ? `<span class="s-st">進行中</span>` : doneKeys.has(m.key) ? `<span class="s-st">✓ 完成</span>` : "";
+      return `
+        <div class="stage-item ${st}">
+          <span class="s-av" style="background:${m.sc.avColor}">${m.sc.av}</span>
+          <div class="s-meta"><b>${m.title}</b><span>${m.desc}</span></div>
+          ${pill}
+        </div>`;
+    }).join("");
+  }
+}
+
 function startSimulation() {
   clearSimTimers();
-  const pick = document.querySelector('input[name="scriptPick"]:checked')?.value || "full";
+  const pick = $("scriptPickSel")?.value || "full";
   simQueue = buildSimQueue(pick);
   simIndex = 0;
   simSessionRecords = [];
@@ -917,6 +1004,7 @@ function runCurrentTurn() {
   $("chatPartner").textContent = sc.partner;
   $("chatProgress").textContent = `回合 ${simIndex + 1} / ${simQueue.length} · ${sc.name}`;
   $("chatProgBar").style.width = `${Math.round((simIndex / simQueue.length) * 100)}%`;
+  renderSideSimState();
 
   $("replyDock").innerHTML = `<div class="note" style="text-align:center;padding:12px 0">對方正在傳訊息…</div>`;
 
@@ -1120,6 +1208,7 @@ function finishSimulation() {
   if (realRows.length) saveBridge(allRows());
   $("simChat").hidden = true;
   $("simDone").hidden = false;
+  renderSideSimState();
 
   const recs = simSessionRecords;
   const totalKeys = recs.reduce((s, r) => s + r.keyCount, 0);
@@ -1150,6 +1239,7 @@ function finishSimulation() {
     $("who").value = idx >= 0 && idx < seq.length - 1 ? seq[idx + 1] : `同學${realRows.length + 1}`;
     $("simDone").hidden = true;
     $("simSetup").hidden = false;
+    renderSideSimState();
   };
 }
 
@@ -1940,15 +2030,22 @@ $("quitSimBtn").onclick = () => {
   clearSimTimers();
   activeTrial = null;
   if (simSessionRecords.length) finishSimulation();
-  else { $("simChat").hidden = true; $("simSetup").hidden = false; }
+  else { $("simChat").hidden = true; $("simSetup").hidden = false; renderSideSimState(); }
 };
 
-document.querySelectorAll('input[name="scriptPick"]').forEach(r => {
-  r.onchange = () => {
-    const map = { full:"完整 4 段對話（10 回合）", S1:"劇本 1（2 回合）", S2:"劇本 2（3 回合）", S3:"劇本 3（3 回合）", S4:"劇本 4（3 回合）" };
-    $("scriptVal").textContent = map[r.value] || "";
-  };
-});
+const cycleTypingAlias = () => {
+  const seq = ["同學甲","同學乙","同學丙","同學丁","同學戊","同學己","同學庚","同學辛","同學壬","同學癸"];
+  const idx = seq.indexOf(whoNow());
+  $("who").value = idx >= 0 && idx < seq.length - 1 ? seq[idx + 1] : `同學${realRows.length + 1}`;
+  renderSideSimState();
+};
+$("sideNextWho").onclick = cycleTypingAlias;
+$("who").addEventListener("input", renderSideSimState);
+$("scriptPickSel").onchange = () => {
+  const txt = $("scriptPickSel").selectedOptions[0]?.textContent || "完整 4 段對話";
+  $("startSimBtn").textContent = `開始對話模擬（${txt.split("｜")[1] || "10 回合"}）→`;
+  if (!$("simChat").hidden) startSimulation();
+};
 
 $("toggleDemoBtn").onclick = () => {
   demoLoaded = !demoLoaded;
@@ -2016,6 +2113,7 @@ $("log").onclick = e => {
 
 initFeatureSelects();
 updateNavBadge();
+renderSideSimState();
 if (realRows.length) syncTypingFile();
 </script>
 </body>
