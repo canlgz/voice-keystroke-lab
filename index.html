@@ -167,13 +167,17 @@
   .acting-tip .how { color:var(--accent); font-weight:600; }
 
   .input-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-  .btn-mic { background:#b3261e; color:#fff; border:none; border-radius:999px; padding:9px 22px;
+  .btn-mic { background:var(--accent); color:#fff; border:none; border-radius:999px; padding:9px 22px;
              font-size:16px; font-weight:700; min-height:46px; cursor:pointer; display:inline-flex; align-items:center; gap:7px;
-             box-shadow:0 2px 8px rgba(179,38,30,.25); }
-  .btn-mic:hover { background:#961d17; }
-  .btn-mic.rec { background:#181c22; animation:pulseRec 1.1s infinite; }
+             box-shadow:0 2px 8px rgba(29,78,216,.22); font-variant-numeric:tabular-nums; }
+  .btn-mic:hover { background:#1e40af; }
+  .btn-mic:disabled { opacity:.65; cursor:wait; }
+  .btn-mic.rec { background:#b3261e; animation:pulseRec 1.1s infinite; }
+  .btn-mic.rec:hover { background:#961d17; }
+  .btn-cancel-rec { border-color:#f1b7b3; background:var(--bad-soft); color:var(--bad); font-weight:700; border-radius:999px; min-height:38px; padding:6px 14px; }
+  .btn-cancel-rec:hover { background:#f8d2cf; }
   @keyframes pulseRec { 0%,100% { box-shadow:0 0 0 0 rgba(179,38,30,.45); } 50% { box-shadow:0 0 0 9px rgba(179,38,30,0); } }
-  .mini-wave { flex:1; min-width:120px; height:40px; border-radius:8px; background:#f4f6fa; border:1px solid var(--line); }
+  .mini-wave { flex:1; min-width:140px; height:40px; border-radius:8px; background:#f4f6fa; border:1px solid var(--line); }
   .dock-err { font-size:13px; color:var(--bad); font-weight:600; display:none; }
 
   /* ===== 視圖二：管理者後台 ===== */
@@ -203,7 +207,7 @@
 <body>
 <header class="top">
   <h1>聽得出真心話嗎？</h1>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v3.1 · 校園語音篇</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v3.2 · 校園語音篇</span>
   <nav class="tabs" aria-label="實驗雙頁切換">
     <a href="index.html" aria-current="page"><i data-ic="mic"></i> 聽得出真心話嗎？（語音）</a>
     <a href="打字語氣測試.html"><i data-ic="kbd"></i> 打字藏著心情嗎？（打字）</a>
@@ -307,13 +311,14 @@
 
       <div class="input-actions">
         <span class="step-num">2</span>
-        <button type="button" class="btn-mic" id="micBtn"><i data-ic="mic"></i> 開始錄音說話</button>
+        <button type="button" class="btn-mic" id="micBtn"><i data-ic="mic"></i> 點此開始錄音</button>
+        <button type="button" class="btn btn-sm btn-cancel-rec" id="cancelRecBtn" hidden>✕ 取消重錄</button>
         <button type="button" class="btn" id="uploadBtn"><i data-ic="upload"></i> 上傳音訊檔</button>
         <input type="file" id="uploadInput" accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg" hidden>
         <button type="button" class="btn btn-sm" id="sampleBtn" title="沒麥克風時，一鍵送出對應心情的示範語音">代入示範語音</button>
         <canvas class="mini-wave" id="liveWave" width="240" height="40" aria-label="錄音即時波形"></canvas>
       </div>
-      <div class="note" id="dockStatus" style="font-size:13px">可照上方參考台詞唸，也可以完全用你平常跟同學講話的方式自由發揮！</div>
+      <div class="note" id="dockStatus" style="font-size:13px">目前尚未錄音 — 點藍色「點此開始錄音」開始說話，或按「上傳音訊檔」。</div>
       <div class="dock-err" id="dockErr"></div>
     </div>
   </section>
@@ -446,6 +451,7 @@ let inspectedUid = null;
 let busy = false;
 
 let mediaRecorder = null, recStream = null, recChunks = [], liveCtx = null, liveRaf = null, recStart = 0;
+let micPending = false, waveGen = 0, recCancelled = false;
 
 try {
   const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
@@ -495,7 +501,7 @@ const syncLocalFile = () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v3.1 · 已同步 ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v3.2 · 已同步 ${j.count} 筆`;
     }).catch(() => {});
   }
 };
@@ -770,6 +776,7 @@ function setPickedEmo(emo) {
 }
 
 function startScene(sceneId) {
+  if (mediaRecorder && mediaRecorder.state === "recording") abortActiveRecording();
   curSceneId = sceneId;
   const sc = SCENES.find(s => s.id === sceneId) || SCENES[0];
   renderSceneGrid();
@@ -799,14 +806,65 @@ function appendChatHtml(html) {
   return el;
 }
 
+const IDLE_STATUS = "目前尚未錄音 — 點藍色「點此開始錄音」開始說話，或按「上傳音訊檔」。";
+
 function drawIdleWave() {
-  const c = $("liveWave"), ctx = c.getContext("2d");
+  const c = $("liveWave");
+  if (!c) return;
+  const ctx = c.getContext("2d");
   ctx.clearRect(0, 0, c.width, c.height);
+  ctx.save();
+  ctx.setLineDash([4, 4]);
   ctx.strokeStyle = "#cbd5e1";
-  ctx.beginPath(); ctx.moveTo(0, c.height / 2); ctx.lineTo(c.width, c.height / 2); ctx.stroke();
+  ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(8, c.height / 2); ctx.lineTo(c.width - 8, c.height / 2); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = "600 12px -apple-system, BlinkMacSystemFont, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("待命中（尚未錄音）", c.width / 2, c.height / 2);
+  ctx.restore();
+}
+
+function resetMicButtonUI() {
+  const btn = $("micBtn");
+  btn.disabled = false;
+  btn.classList.remove("rec");
+  btn.innerHTML = `${icon("mic")} 點此開始錄音`;
+  $("cancelRecBtn").hidden = true;
+}
+
+function stopWave() {
+  waveGen++;
+  if (liveRaf) { cancelAnimationFrame(liveRaf); liveRaf = null; }
+  if (liveCtx) { liveCtx.close().catch(() => {}); liveCtx = null; }
+  drawIdleWave();
+}
+
+function stopStreamTracks() {
+  if (recStream) {
+    recStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+    recStream = null;
+  }
+}
+
+function abortActiveRecording(customMsg) {
+  recCancelled = true;
+  stopWave();
+  if (mediaRecorder && mediaRecorder.state !== "inactive") {
+    try { mediaRecorder.stop(); } catch (e) {}
+  }
+  mediaRecorder = null;
+  stopStreamTracks();
+  micPending = false;
+  resetMicButtonUI();
+  $("dockStatus").textContent = customMsg || IDLE_STATUS;
 }
 
 function startWave(stream) {
+  stopWave();
+  const myGen = ++waveGen;
   liveCtx = new (window.AudioContext || window.webkitAudioContext)();
   const src = liveCtx.createMediaStreamSource(stream);
   const an = liveCtx.createAnalyser();
@@ -814,6 +872,14 @@ function startWave(stream) {
   const data = new Uint8Array(an.frequencyBinCount);
   const c = $("liveWave"), ctx = c.getContext("2d");
   const loop = () => {
+    if (myGen !== waveGen || !mediaRecorder || mediaRecorder.state !== "recording") {
+      drawIdleWave();
+      return;
+    }
+    if (!stream.active || stream.getTracks().every(t => t.readyState === "ended")) {
+      abortActiveRecording("麥克風連線已中斷，請重新點擊「點此開始錄音」。");
+      return;
+    }
     liveRaf = requestAnimationFrame(loop);
     an.getByteTimeDomainData(data);
     ctx.clearRect(0, 0, c.width, c.height);
@@ -825,21 +891,18 @@ function startWave(stream) {
       if (i === 0) ctx.moveTo(0, y); else ctx.lineTo(i * step, y);
     }
     ctx.stroke();
-    $("dockStatus").textContent = `錄音中 ${((performance.now() - recStart) / 1000).toFixed(1)} 秒… 講完再按一次紅色按鈕即送出！`;
+    const sec = ((performance.now() - recStart) / 1000).toFixed(1);
+    $("micBtn").textContent = `■ 講完了，送出（${sec}s）`;
+    $("dockStatus").textContent = `正在收音中 ${sec} 秒… 講完再按一次紅色按鈕即送出（或按旁邊「取消重錄」）。`;
   };
   loop();
 }
 
-function stopWave() {
-  if (liveRaf) { cancelAnimationFrame(liveRaf); liveRaf = null; }
-  if (liveCtx) { liveCtx.close().catch(() => {}); liveCtx = null; }
-  drawIdleWave();
-}
-
 async function toggleMic() {
-  if (busy) return;
+  if (busy || micPending) return;
   $("dockErr").style.display = "none";
   if (mediaRecorder && mediaRecorder.state === "recording") {
+    recCancelled = false;
     mediaRecorder.stop();
     return;
   }
@@ -848,25 +911,62 @@ async function toggleMic() {
     $("dockErr").style.display = "block";
     return;
   }
+  stopWave();
+  stopStreamTracks();
+  micPending = true;
+  recCancelled = false;
+  $("micBtn").disabled = true;
+  $("micBtn").textContent = "正在開啟麥克風…";
+  $("dockStatus").textContent = "正在向瀏覽器請求麥克風權限…";
   try {
-    recStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    if (recCancelled || currentView !== "chat") {
+      stream.getTracks().forEach(t => t.stop());
+      micPending = false;
+      resetMicButtonUI();
+      $("dockStatus").textContent = IDLE_STATUS;
+      return;
+    }
+    recStream = stream;
     recChunks = [];
-    mediaRecorder = new MediaRecorder(recStream);
-    mediaRecorder.ondataavailable = e => { if (e.data?.size > 0) recChunks.push(e.data); };
-    mediaRecorder.onstop = async () => {
+    const mr = new MediaRecorder(recStream);
+    mediaRecorder = mr;
+    mr.ondataavailable = e => { if (e.data?.size > 0) recChunks.push(e.data); };
+    mr.onstop = async () => {
+      const durSec = (performance.now() - recStart) / 1000;
+      const wasCancelled = recCancelled;
+      const mime = mr.mimeType || "audio/webm";
+      const chunks = recChunks.slice();
+      recChunks = [];
+      if (mediaRecorder === mr) mediaRecorder = null;
       stopWave();
-      if (recStream) { recStream.getTracks().forEach(t => t.stop()); recStream = null; }
-      $("micBtn").classList.remove("rec");
-      $("micBtn").innerHTML = `${icon("mic")} 開始錄音說話`;
-      const blob = new Blob(recChunks, { type: mediaRecorder.mimeType || "audio/webm" });
+      stopStreamTracks();
+      resetMicButtonUI();
+      if (wasCancelled) {
+        $("dockStatus").textContent = "已取消剛才的錄音，尚未送出。";
+        return;
+      }
+      const blob = new Blob(chunks, { type: mime });
+      if (durSec < 0.35 || blob.size < 400) {
+        $("dockStatus").textContent = "剛才錄音不到 0.4 秒，已略過未送出；準備好再點藍色按鈕開始說話！";
+        return;
+      }
       await handleUserAudio(blob, "麥克風語音");
     };
     recStart = performance.now();
-    mediaRecorder.start();
-    startWave(recStream);
+    mr.start();
+    micPending = false;
+    $("micBtn").disabled = false;
     $("micBtn").classList.add("rec");
-    $("micBtn").textContent = "■ 講完了，送出語音";
+    $("micBtn").textContent = "■ 講完了，送出（0.0s）";
+    $("cancelRecBtn").hidden = false;
+    startWave(recStream);
   } catch (e) {
+    micPending = false;
+    stopWave();
+    stopStreamTracks();
+    resetMicButtonUI();
+    $("dockStatus").textContent = IDLE_STATUS;
     $("dockErr").textContent = "無法取得麥克風權限，請允許麥克風或直接點「上傳音訊檔」。";
     $("dockErr").style.display = "block";
   }
@@ -1087,6 +1187,9 @@ async function testGemini() {
 
 // ===== 7. 管理者後台 =====
 function setView(v) {
+  if (v !== "chat" && ((mediaRecorder && mediaRecorder.state === "recording") || micPending)) {
+    abortActiveRecording();
+  }
   currentView = v;
   const isAdmin = v === "admin";
   $("view-chat").hidden = isAdmin;
@@ -1273,7 +1376,11 @@ $("emoPickBar").onclick = e => {
 };
 
 $("micBtn").onclick = toggleMic;
-$("uploadBtn").onclick = () => $("uploadInput").click();
+$("cancelRecBtn").onclick = () => abortActiveRecording("已取消剛才的錄音，尚未送出。");
+$("uploadBtn").onclick = () => {
+  if (mediaRecorder && mediaRecorder.state === "recording") abortActiveRecording();
+  $("uploadInput").click();
+};
 $("uploadInput").onchange = async e => {
   const f = e.target.files?.[0];
   if (f) await handleUserAudio(f, `上傳音檔 (${f.name})`);
@@ -1282,6 +1389,7 @@ $("uploadInput").onchange = async e => {
 
 $("sampleBtn").onclick = async () => {
   if (busy) return;
+  if (mediaRecorder && mediaRecorder.state === "recording") abortActiveRecording();
   const sc = SCENES.find(s => s.id === curSceneId) || SCENES[0];
   const file = sc.samples?.[pickedEmo] || Object.values(sc.samples || {})[0];
   if (!file) return;
