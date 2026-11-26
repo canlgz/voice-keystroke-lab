@@ -572,12 +572,16 @@ try {
 } catch (e) {}
 
 const syncTypingFile = () => {
-  if (!location.protocol.startsWith("http")) return;
-  fetch("/api/sync-typing", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(realRows)
-  }).catch(() => {});
+  const urls = location.protocol.startsWith("http")
+    ? ["/api/sync-typing"]
+    : ["http://127.0.0.1:8770/api/sync-typing", "http://127.0.0.1:8766/api/sync-typing"];
+  for (const url of urls) {
+    fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(realRows)
+    }).catch(() => {});
+  }
 };
 const saveReal = () => {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(realRows)); } catch (e) {}
