@@ -63,6 +63,9 @@ def normalize_tw_text(text):
     t = t.translate(_S2T_MAP)
     for sc, tc in (("整周", "整週"), ("这周", "這週"), ("這周", "這週"), ("下周", "下週"), ("上周", "上週"), ("每周", "每週"), ("周遭", "週遭"), ("周末", "週末")):
         t = t.replace(sc, tc)
+    if any(k in t for k in ("幫了", "忙", "謝")):
+        t = re.sub(r"太[糟躁]了吧", "太罩了吧", t)
+    t = re.sub(r"^(?:Oh\s*one|oh\s*one)[，,\s]*", "喔哇，", t)
     t = re.sub(r"\s*,\s*", "，", t)
     t = re.sub(r"\s*\?\s*", "？", t)
     t = re.sub(r"\s*!\s*", "！", t)

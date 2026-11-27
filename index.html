@@ -214,7 +214,7 @@
 <body>
 <header class="top">
   <h1>聽得出真心話嗎？</h1>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.0</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.1</span>
   <nav class="tabs" aria-label="實驗三支線切換">
     <a href="index.html" aria-current="page"><i data-ic="mic"></i> 語音對話測試</a>
     <a href="打字語氣測試.html"><i data-ic="kbd"></i> 打字節奏測試</a>
@@ -238,8 +238,9 @@
         <span class="mini-stat" id="sideStat">尚未測試</span>
       </h2>
       <div class="who-row">
-        <input type="text" id="who" value="同學甲" maxlength="16" aria-label="受測者代稱">
-        <button type="button" class="btn btn-sm" id="nextWho">換人</button>
+        <input type="text" id="who" value="同學甲" maxlength="24" aria-label="受測者代稱">
+        <button type="button" class="btn btn-sm" id="nextRoundBtn" title="同一人測第 2 輪（保留你的平靜音準，自動標記 #R2 方便對照）">＋第2輪</button>
+        <button type="button" class="btn btn-sm" id="nextWho" title="同一台共用電腦換下一位同學並產生新代號">換人</button>
       </div>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11.5px;color:var(--mute);margin-bottom:6px">
         <span>課堂：<b data-cloud-room-label style="color:var(--ink)">課堂實測</b></span>
@@ -346,7 +347,7 @@
       <div class="voice-dock">
         <div class="step-box">
           <span class="step-num">1</span>
-          <span class="step-lbl">心情：</span>
+          <span class="step-lbl">想演心情（對答案用）：</span>
           <div id="emoPickBar" style="display:flex;gap:5px;flex-wrap:wrap">
             <button type="button" class="emo-pick" data-emo="真心開心" aria-pressed="false">真心開心</button>
             <button type="button" class="emo-pick" data-emo="平靜自然" aria-pressed="false">平靜自然</button>
@@ -354,7 +355,7 @@
             <button type="button" class="emo-pick" data-emo="激動生氣" aria-pressed="false">激動生氣</button>
             <button type="button" class="emo-pick" data-emo="放棄委屈" aria-pressed="false">放棄委屈</button>
           </div>
-          <span class="inline-ref" id="inlineRef"></span>
+          <span class="inline-ref" id="inlineRef" title="此標記只用來對照比較，AI 模型在辨識前不會偷看">只做對答案標籤（AI 盲測不偷看）</span>
         </div>
 
         <div class="input-actions">
@@ -586,7 +587,7 @@ const syncLocalFile = () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.0 · ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.1 · ${j.count} 筆`;
     }).catch(() => {});
   }
 };
@@ -878,6 +879,7 @@ function localFallbackAnalyze(ac, scene, baseline, presetLine, isPreset = false,
     "平靜自然": "好喔收到！聽起來進度滿穩的，有需要幫忙隨時跟我說一聲～"
   };
   const top = EMOS.slice().sort((a, b) => probs[b] - probs[a])[0];
+  const negTop = ["冷淡嘲諷", "激動生氣", "放棄委屈"].sort((a, b) => probs[b] - probs[a])[0];
   const cleanStt = (sttText || "").trim();
   const freeFormLocal = !isPreset && scene.id === "S4" && !presetLine && !cleanStt;
   const rawTranscript = presetLine
@@ -888,7 +890,9 @@ function localFallbackAnalyze(ac, scene, baseline, presetLine, isPreset = false,
   const literalReply = (neg >= 45 && (lexTop === "真心開心" || lexTop === "平靜自然"))
     ? scene.obliviousPositive
     : replyMap[lexTop];
-  const engLabel = (cleanStt && !isPreset) ? "本機 Whisper＋聲學（v3.9）" : "內建聲學＋音高（DSP v3.9）";
+  const engLabel = (cleanStt && !isPreset) ? "本機 Whisper＋聲學（v4.1）" : "內建聲學＋音高（DSP v4.1）";
+  const hasConflict = lexRes.hasLexical && !["真心開心", "平靜自然"].includes(top) && neg >= 48 && (lexTop === "真心開心" || lexTop === "平靜自然");
+  const awareTop = ["真心開心", "平靜自然"].includes(top) ? negTop : top;
 
   return normalizeAiJson({
     transcript: rawTranscript,
@@ -897,10 +901,10 @@ function localFallbackAnalyze(ac, scene, baseline, presetLine, isPreset = false,
     lexical_probs: lexRes.probs,
     vocal_probs: probs,
     probs,
-    lexical_conflict: lexRes.hasLexical && neg >= 45 && (lexTop === "真心開心" || lexTop === "平靜自然"),
+    lexical_conflict: hasConflict,
     tone_note: scored.vocalTone,
-    read_the_room: neg >= 45,
-    aware_reply: replyMap[top],
+    read_the_room: neg >= 45 && !["真心開心", "平靜自然"].includes(top),
+    aware_reply: replyMap[awareTop],
     literal_reply: literalReply,
     reply: replyMap[top]
   }, engLabel, scored.deltaSummary, scene);
@@ -999,8 +1003,11 @@ function updateActingTip() {
   const meta = (file && window.PRESET_AUDIO_META?.[file]) || null;
   const line = meta?.line || sc.refLine;
   $("actingTip").textContent = `💡 自己錄音演法（${pickedEmo}）：${EMO_TIPS[pickedEmo] || ""}`;
-  if ($("inlineRef")) $("inlineRef").textContent = `台詞：「${line}」`;
-  if ($("sampleBtn")) $("sampleBtn").innerHTML = `${icon("play")} 播「${pickedEmo}」測試`;
+  if ($("inlineRef")) $("inlineRef").textContent = `只做對答案標籤（AI 盲測不偷看）`;
+  if ($("sampleBtn")) $("sampleBtn").innerHTML = `${icon("play")} 播「${pickedEmo}」範例`;
+  if (!mediaRecorder || mediaRecorder.state !== "recording") {
+    $("dockStatus").textContent = `🎙️ 建議台詞：「${line}」（演法：${EMO_TIPS[pickedEmo] || ""}；也可自由換詞，錄音自動存雲端）`;
+  }
   renderPresetList();
   renderChatStepBar(1);
 }
@@ -1933,13 +1940,21 @@ $("sceneGrid").onclick = e => {
 };
 $("resetChatBtn").onclick = () => startScene(curSceneId);
 
-const ALIAS_SEQ = ["同學甲","同學乙","同學丙","同學丁","同學戊","同學己","同學庚","同學辛"];
-$("who").value = ClassroomCloud.getSharedWho("同學甲");
-$("who").addEventListener("input", () => { ClassroomCloud.setSharedWho(whoNow()); renderSceneGrid(); renderCalUI(); });
+$("who").value = ClassroomCloud.getSharedWho();
+const syncRoundBtnText = () => {
+  if ($("nextRoundBtn")) $("nextRoundBtn").textContent = ClassroomCloud.nextRoundLabel(whoNow());
+};
+syncRoundBtnText();
+$("who").addEventListener("input", () => { ClassroomCloud.setSharedWho(whoNow()); syncRoundBtnText(); renderSceneGrid(); renderCalUI(); });
+$("nextRoundBtn").onclick = () => {
+  $("who").value = ClassroomCloud.bumpWhoRound(whoNow());
+  syncRoundBtnText();
+  startScene(curSceneId);
+};
 $("nextWho").onclick = () => {
-  const idx = ALIAS_SEQ.indexOf(whoNow());
-  $("who").value = idx >= 0 && idx < ALIAS_SEQ.length - 1 ? ALIAS_SEQ[idx + 1] : `同學${records.length + 1}`;
-  ClassroomCloud.setSharedWho(whoNow());
+  $("who").value = ClassroomCloud.assignNewPersonWho(whoNow());
+  syncRoundBtnText();
+  renderCalUI();
   startScene(curSceneId);
 };
 

@@ -243,7 +243,7 @@
 <body>
 <header class="top">
   <h1>打字藏著心情嗎？</h1>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.0</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.1</span>
   <nav class="tabs" aria-label="實驗三支線切換">
     <a href="index.html"><i data-ic="mic"></i> 語音對話測試</a>
     <a href="打字語氣測試.html" aria-current="page"><i data-ic="kbd"></i> 打字節奏測試</a>
@@ -264,12 +264,15 @@
     <section class="side-card">
       <h2>
         <span>受測者資料</span>
-        <button type="button" class="btn btn-sm" id="sideNextWho" style="min-height:24px;padding:1px 8px;font-size:12px">換人</button>
+        <span style="display:inline-flex;gap:4px">
+          <button type="button" class="btn btn-sm" id="sideNextRound" style="min-height:24px;padding:1px 7px;font-size:12px" title="同一人測第 2 輪（自動加上 #R2 標記）">＋第2輪</button>
+          <button type="button" class="btn btn-sm" id="sideNextWho" style="min-height:24px;padding:1px 8px;font-size:12px" title="共用電腦換下一位同學">換人</button>
+        </span>
       </h2>
       <div class="side-form">
         <div>
           <label for="who">受測者代稱（課堂：<b data-cloud-room-label style="color:var(--ink)">課堂實測</b>）</label>
-          <input type="text" id="who" value="同學甲" maxlength="16">
+          <input type="text" id="who" value="同學甲" maxlength="24">
         </div>
         <div class="f-row">
           <div>
@@ -675,7 +678,11 @@ const fmt = (v, d = 1) => (v == null || Number.isNaN(v)) ? "—" : Number(v).toF
 const uidGen = () => "t_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
 
 function getBaseline(who, isDemo = false, pool = allRows()) {
-  const b = pool.filter(r => r.who === who && Boolean(r.isDemo) === Boolean(isDemo) && r.g === "B");
+  let b = pool.filter(r => r.who === who && Boolean(r.isDemo) === Boolean(isDemo) && r.g === "B");
+  if (!b.length && /#R\d+$/i.test(String(who || ""))) {
+    const baseWho = String(who).replace(/#R\d+$/i, "").trim();
+    b = pool.filter(r => String(r.who || "").replace(/#R\d+$/i, "").trim() === baseWho && Boolean(r.isDemo) === Boolean(isDemo) && r.g === "B");
+  }
   if (!b.length) return null;
   const dwells = b.map(r => r.meanDwell).filter(v => v != null && v > 0);
   const dds = b.map(r => r.meanDD).filter(v => v != null && v > 0);
@@ -2074,16 +2081,22 @@ $("quitSimBtn").onclick = () => {
   else { $("simChat").hidden = true; $("simSetup").hidden = false; renderSideSimState(); }
 };
 
-const cycleTypingAlias = () => {
-  const seq = ["同學甲","同學乙","同學丙","同學丁","同學戊","同學己","同學庚","同學辛","同學壬","同學癸"];
-  const idx = seq.indexOf(whoNow());
-  $("who").value = idx >= 0 && idx < seq.length - 1 ? seq[idx + 1] : `同學${realRows.length + 1}`;
-  ClassroomCloud.setSharedWho(whoNow());
+const syncTypingRoundBtn = () => {
+  if ($("sideNextRound")) $("sideNextRound").textContent = ClassroomCloud.nextRoundLabel(whoNow());
+};
+$("sideNextRound").onclick = () => {
+  $("who").value = ClassroomCloud.bumpWhoRound(whoNow());
+  syncTypingRoundBtn();
   renderSideSimState();
 };
-$("sideNextWho").onclick = cycleTypingAlias;
-$("who").value = ClassroomCloud.getSharedWho("同學甲");
-$("who").addEventListener("input", () => { ClassroomCloud.setSharedWho(whoNow()); renderSideSimState(); });
+$("sideNextWho").onclick = () => {
+  $("who").value = ClassroomCloud.assignNewPersonWho(whoNow());
+  syncTypingRoundBtn();
+  renderSideSimState();
+};
+$("who").value = ClassroomCloud.getSharedWho();
+syncTypingRoundBtn();
+$("who").addEventListener("input", () => { ClassroomCloud.setSharedWho(whoNow()); syncTypingRoundBtn(); renderSideSimState(); });
 
 $("cloudPullBtn").onclick = async () => {
   const msgEl = $("cloudPullMsg");

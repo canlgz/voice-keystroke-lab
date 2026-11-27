@@ -300,9 +300,9 @@ document.addEventListener("DOMContentLoaded", () =>
     if (mode === "emo5") {
       const lexPosCalm = lex["真心開心"] + lex["平靜自然"];
       const vocNeg = voc["冷淡嘲諷"] + voc["激動生氣"] + voc["放棄委屈"];
-      if (hasLexical && lexPosCalm >= 52 && (vocNeg >= 44 || hintMismatch)) {
-        if (voc["放棄委屈"] > voc["冷淡嘲諷"] && voc["放棄委屈"] >= 26) conflictType = "polite_hurt";
-        else if (voc["激動生氣"] >= 38 && lex["真心開心"] < 35) conflictType = "suppressed_anger";
+      if (hasLexical && lexPosCalm >= 52 && ((vocTopEmo !== "真心開心" && vocTopEmo !== "平靜自然" && vocNeg >= 48) || hintMismatch)) {
+        if (voc["放棄委屈"] > voc["冷淡嘲諷"] && voc["放棄委屈"] >= 28) conflictType = "polite_hurt";
+        else if (voc["激動生氣"] >= 45 && lex["真心開心"] < 40) conflictType = "suppressed_anger";
         else conflictType = "sarcasm";
       }
     } else {
@@ -311,7 +311,7 @@ document.addEventListener("DOMContentLoaded", () =>
       const vocCold = voc["反諷嘲弄"] + voc["冷淡敷衍"] + voc["壓抑不滿"];
       const vocHurt = voc["委屈難過"] + voc["疲倦無奈"] + voc["焦慮猶豫"];
       const vocNeg = vocCold + vocHurt + voc["憤怒激動"];
-      if (hasLexical && lexPosCalm >= 52 && (vocNeg >= 44 || hintMismatch)) {
+      if (hasLexical && lexPosCalm >= 52 && ((vocTopEmo !== "喜悅興奮" && vocTopEmo !== "真誠溫暖" && vocTopEmo !== "平靜中性" && vocNeg >= 48) || hintMismatch)) {
         conflictType = vocHurt > vocCold ? "polite_hurt" : "sarcasm";
       }
     }
@@ -594,8 +594,13 @@ document.addEventListener("DOMContentLoaded", () =>
     };
   }
 
+  function baseWhoKey(who) {
+    const clean = String(who || "default").trim().replace(/#R\d+$/i, "").trim();
+    return clean || "default";
+  }
+
   function getVoiceBaseline(who) {
-    const key = (who || "default").trim() || "default";
+    const key = baseWhoKey(who);
     let profile = null;
     try {
       const map = JSON.parse(localStorage.getItem(CAL_PROFILE_KEY) || "{}");
@@ -611,7 +616,7 @@ document.addEventListener("DOMContentLoaded", () =>
   }
 
   function saveVoiceBaseline(who, acMetrics, refWav16kB64) {
-    const key = (who || "default").trim() || "default";
+    const key = baseWhoKey(who);
     const profile = {
       who: key,
       meanF0: acMetrics.meanF0 || 0,
@@ -636,7 +641,7 @@ document.addEventListener("DOMContentLoaded", () =>
   }
 
   function clearVoiceBaseline(who) {
-    const key = (who || "default").trim() || "default";
+    const key = baseWhoKey(who);
     try {
       const map = JSON.parse(localStorage.getItem(CAL_PROFILE_KEY) || "{}");
       delete map[key];
@@ -852,7 +857,7 @@ document.addEventListener("DOMContentLoaded", () =>
 
   function recordRollingSample(who, ac) {
     if (!ac || !ac.meanF0 || ac.rawMeanDb == null) return [];
-    const key = (who || "default").trim() || "default";
+    const key = baseWhoKey(who);
     try {
       const store = JSON.parse(sessionStorage.getItem(ROLLING_SELF_KEY) || "{}");
       const list = Array.isArray(store[key]) ? store[key] : [];
@@ -864,7 +869,7 @@ document.addEventListener("DOMContentLoaded", () =>
   }
 
   function getRollingSamples(who) {
-    const key = (who || "default").trim() || "default";
+    const key = baseWhoKey(who);
     try {
       const store = JSON.parse(sessionStorage.getItem(ROLLING_SELF_KEY) || "{}");
       return Array.isArray(store[key]) ? store[key] : [];
@@ -881,30 +886,30 @@ document.addEventListener("DOMContentLoaded", () =>
     const hist = isPreset ? [] : getRollingSamples(who);
 
     const curF0 = ac.meanF0 || 165;
-    const curDb = ac.rawMeanDb ?? ac.meanDb ?? -22;
+    const curDb = ac.rawMeanDb ?? ac.meanDb ?? (isPreset ? -22 : -24);
 
-    // 1. 決定音高參考中心（校準優先 → 同音域預設＋近期自我適應）
+    // 1. 決定音高參考中心（校準優先 → 同音域預設＋低分位自我適應，防止連續激動／開心樣本把平靜基準拉偏）
     const f0Vals = hist.map(x => x.f0).filter(v => v > 50).sort((a, b) => a - b);
-    const f0Med = f0Vals.length ? f0Vals[Math.floor(f0Vals.length * 0.5)] : curF0;
-    let bandPriorF0 = (f0Med < 152 && curF0 < 168) ? 112 : (f0Med <= 185 && curF0 <= 195) ? 165 : 205;
+    const f0LowAnchor = f0Vals.length ? f0Vals[Math.floor((f0Vals.length - 1) * 0.2)] : curF0;
+    let bandPriorF0 = (f0LowAnchor < 152 && curF0 < 168) ? 110 : (f0LowAnchor <= 185 && curF0 <= 195) ? 165 : 205;
     if (isPreset) bandPriorF0 = curF0 >= 218 || (ac.rawMeanDb >= -19.0 && curF0 >= 200) ? 215 : 196;
     let refF0 = bandPriorF0;
     if (baseline?.meanF0 > 50) {
       refF0 = baseline.meanF0;
-    } else if (f0Vals.length >= 2) {
-      const p35F0 = f0Vals[Math.floor(f0Vals.length * 0.35)];
-      refF0 = Math.round(bandPriorF0 * 0.45 + p35F0 * 0.55);
+    } else if (!isPreset && f0Vals.length >= 2) {
+      const cappedLow = bandPriorF0 === 110 ? Math.min(115, Math.max(98, f0LowAnchor)) : f0LowAnchor;
+      refF0 = Math.round(bandPriorF0 * 0.6 + cappedLow * 0.4);
     }
 
     // 2. 決定音量參考中心（區分 24kHz 示範音檔雙聲線 vs. 免 AGC 筆電真人麥克風）
     const dbVals = hist.map(x => x.db).filter(v => Number.isFinite(v)).sort((a, b) => a - b);
-    let refDb = isPreset ? (curF0 < 205 && curDb < -20.5 ? -21.8 : -18.5) : -23.8;
+    let refDb = isPreset ? (curF0 < 205 && curDb < -20.5 ? -21.8 : -18.5) : -25.4;
     if (baseline?.rawMeanDb != null) {
       refDb = baseline.rawMeanDb;
     } else if (!isPreset && dbVals.length >= 2) {
-      const dbMed = dbVals[Math.floor(dbVals.length * 0.5)];
-      const clampedMed = Math.max(-26.5, Math.min(-18.0, dbMed));
-      refDb = +(-23.8 * 0.45 + clampedMed * 0.55).toFixed(1);
+      const dbP30 = dbVals[Math.floor((dbVals.length - 1) * 0.3)];
+      const clamped = Math.max(-27.2, Math.min(-23.8, dbP30));
+      refDb = +(-25.4 * 0.65 + clamped * 0.35).toFixed(1);
     }
 
     const spanSt = ac.semitones || 0;
@@ -915,75 +920,123 @@ document.addEventListener("DOMContentLoaded", () =>
         ? +(12 * Math.log2(Math.max(45, curF0 + ac.tailDeltaHz * 0.68) / Math.max(45, curF0 - ac.tailDeltaHz * 0.32))).toFixed(2)
         : 0);
     const dbRel = +(curDb - refDb).toFixed(1);
-    const crest = ac.crestDb ?? ((ac.peakDb != null && curDb != null) ? +(ac.peakDb - curDb).toFixed(1) : 14.5);
-    const hfShift = ac.hfTiltDb != null ? +(ac.hfTiltDb + 23.0).toFixed(1) : 0;
+    const crest = ac.crestDb ?? ((ac.peakDb != null && curDb != null) ? +(ac.peakDb - curDb).toFixed(1) : (isPreset ? 14.5 : 16.5));
+    const hfRef = isPreset ? -35.8 : -39.4;
+    const hfShift = ac.hfTiltDb != null ? +(ac.hfTiltDb - hfRef).toFixed(1) : 0;
     const pauseCount = ac.pauseCount ?? ac.pauses ?? 0;
     const microPauses = ac.microPauseCount || 0;
     const effPauses = +(pauseCount + 0.65 * microPauses).toFixed(2);
+    const longestPauseMs = ac.longestPauseMs || 0;
+    const pauseRatioPct = ac.pauseRatioPct || 0;
+    const archSt = ac.archSt || 0;
     const speechSec = ac.speechSpanSec ?? ac.dur ?? 2.5;
-    const sylRate = ac.sylPerSec || 4.0;
+    const sylRate = ac.sylPerSec || (isPreset ? 4.0 : 4.5);
     const isLowBand = refF0 < 152;
     const tailLabel = ac.tailLabel || (tailSt >= 1.15 ? "上揚 ↗" : tailSt <= -1.15 ? "下沉 ↘" : "平穩 →");
 
     const pos = x => Math.max(0, x);
     const sig = (x, mid, k) => 1 / (1 + Math.exp(-k * (x - mid)));
 
-    // 3. 連續多特徵評分（高斯平靜先驗：只要出現顯著聲學偏離，「平靜中性」便自然退讓）
-    const excessPause = isPreset ? pos(effPauses - 2.0) : effPauses;
-    const devSq = (f0RelSt / 1.55) ** 2 + ((spanSt - (isPreset ? 8.8 : 6.0)) / (isPreset ? 2.4 : 1.8)) ** 2
-      + ((tailSt + 0.5) / 2.2) ** 2 + (dbRel / 1.8) ** 2 + (excessPause / 1.0) ** 2;
-    const calmScore = 54 * Math.exp(-0.58 * devSq);
+    let calmScore, sarcasmRaw, coldRaw, suppressedRaw, angryRaw, wearyRaw, sadRaw, happyRaw, warmRaw, anxiousRaw;
 
-    // A) 反諷嘲弄：類型1＝誇張音高起伏(≥9.5半音)＋句尾重摔(≤-2.7半音)；類型2＝刻意多停頓(≥3次)或拖慢唱反調
-    const dramaticArc = (spanSt >= 9.5 && tailSt <= -2.7)
-      ? (pos(spanSt - 8.2) * 1.15 + pos(-tailSt - 2.2) * 1.45 + pos((ac.archSt || 0) - 4.2) * 0.45)
-      : 0;
-    const pauseSarcasm = (pauseCount >= 3 ? 2.6 + (pauseCount - 3) * 0.9 : (!isPreset && effPauses >= 1.1 && dbRel > -2.2 ? 1.5 : 0))
-      + (isPreset && pauseCount >= 2 && speechSec >= 6.5 ? 2.1 : 0)
-      + pos(speechSec - 5.2) * 0.55;
-    const quietFloor = isPreset ? -23.4 : (refDb - 2.3);
-    const notQuietOrHappy = (curDb > quietFloor ? 1 : 0.28) * (tailSt < 0.8 ? 1 : 0.45);
-    const sarcasmRaw = Math.max(
-      14 * dramaticArc,
-      15 * pauseSarcasm * notQuietOrHappy
-    );
+    if (isPreset) {
+      // 保留示範音檔（24kHz 雙聲線）已驗證達標之評分曲線
+      const hfShiftPreset = ac.hfTiltDb != null ? +(ac.hfTiltDb + 23.0).toFixed(1) : 0;
+      const excessPause = pos(effPauses - 2.0);
+      const devSq = (f0RelSt / 1.55) ** 2 + ((spanSt - 8.8) / 2.4) ** 2
+        + ((tailSt + 0.5) / 2.2) ** 2 + (dbRel / 1.8) ** 2 + (excessPause / 1.0) ** 2;
+      calmScore = 54 * Math.exp(-0.58 * devSq);
 
-    // B) 冷淡敷衍：音高起伏被壓扁單調（≤5.4st）＋平冷微沉尾音或短停頓
-    const flatPitch = pos((isPreset ? 6.8 : 5.7) - spanSt) * 1.45;
-    const coldDetached = (effPauses >= 0.8 ? 1.45 : 0.35) + pos(0.3 - tailSt) * 0.55 + pos(-hfShift) * 0.35;
-    const coldRaw = (8.5 * flatPitch + 10 * coldDetached * sig((isPreset ? 7.0 : 5.9) - spanSt, 0, 1.4)) * (curDb > quietFloor ? 1 : 0.45);
+      const dramaticArc = (spanSt >= 9.5 && tailSt <= -2.7)
+        ? (pos(spanSt - 8.2) * 1.15 + pos(-tailSt - 2.2) * 1.45 + pos(archSt - 4.2) * 0.45)
+        : 0;
+      const pauseSarcasm = (pauseCount >= 3 ? 2.6 + (pauseCount - 3) * 0.9 : 0)
+        + (pauseCount >= 2 && speechSec >= 6.5 ? 2.1 : 0)
+        + pos(speechSec - 5.2) * 0.55;
+      const notQuietOrHappy = (curDb > -23.4 ? 1 : 0.28) * (tailSt < 0.8 ? 1 : 0.45);
+      sarcasmRaw = Math.max(14 * dramaticArc, 15 * pauseSarcasm * notQuietOrHappy);
 
-    // C) 壓抑不滿：音高下壓（≤-1.2st）＋音量出力或峰值重音衝擊（crest 或 dbRel 或 hfShift）
-    const hardDown = pos(-tailSt - 1.2) * 1.15;
-    const vocalPunch = pos(dbRel - 0.6) * 1.1 + pos(crest - 15.8) * 0.95 + pos(hfShift - 0.5) * 0.65;
-    const suppressedRaw = (!isPreset && spanSt <= 8.5 && pauseCount <= 1)
-      ? (12 * hardDown * (0.55 + 0.55 * sig(vocalPunch, 0.8, 1.5)) + 7 * vocalPunch)
-      : (isPreset && curDb > refDb + 1.0 && tailSt <= -2.0 && curDb < -17.5 ? 18 : 0);
+      const flatPitch = pos(6.8 - spanSt) * 1.45;
+      const coldDetached = (effPauses >= 0.8 ? 1.45 : 0.35) + pos(0.3 - tailSt) * 0.55 + pos(-hfShiftPreset) * 0.35;
+      coldRaw = (8.5 * flatPitch + 10 * coldDetached * sig(7.0 - spanSt, 0, 1.4)) * (curDb > -23.4 ? 1 : 0.45);
 
-    // D) 憤怒激動：明顯高聲壓（相對本音域明顯拉高音量）、急促出力且無長猶豫停頓
-    const angryDbGate = isPreset ? pos(dbRel - 2.2) : pos(dbRel - 1.4);
-    const loudDrive = angryDbGate * 2.4 + pos(hfShift - 1.4) * 1.3 + pos((ac.rawMaxRms || 0) - 0.30) * 55;
-    const fastTense = pos(sylRate - 4.8) * 0.6 + pos(crest - 16.0) * 0.8;
-    const angryRaw = (11 * loudDrive + 5 * fastTense * sig(dbRel, isPreset ? 2.0 : 1.2, 1.6)) * (pauseCount <= 1 ? 1 : 0.35);
+      suppressedRaw = (curDb > refDb + 1.0 && tailSt <= -2.0 && curDb < -17.5 ? 18 : 0);
 
-    // E) 疲倦無奈 & 委屈難過：能量明顯偏低（相對基準 ≤-1.6dB 或實測 <-23.5dB）＋停頓或下沉壓縮
-    const lowThresh = isPreset ? -23.3 : -24.8;
-    const lowEnergy = pos(-dbRel - (isPreset ? 2.0 : 0.8)) * 1.6 + pos(lowThresh - curDb) * 1.7;
-    const hurtSignal = lowEnergy * (1.0 + 0.4 * pauseCount + 0.35 * pos(-tailSt - 0.5) + 0.3 * pos(6.2 - spanSt));
-    const wearyRaw = (lowEnergy > 0.5 || (curDb <= -23.3 && pauseCount >= 2)) ? 14 * hurtSignal : 0;
-    const sadRaw = (lowEnergy > 0.7 || (curDb <= -23.3 && pauseCount >= 2 && tailSt < -1.0)) ? 11 * hurtSignal * (0.65 + 0.35 * pos(-tailSt)) : 0;
+      const angryDbGate = pos(dbRel - 2.2);
+      const loudDrive = angryDbGate * 2.4 + pos(hfShiftPreset - 1.4) * 1.3 + pos((ac.rawMaxRms || 0) - 0.30) * 55;
+      const fastTense = pos(sylRate - 4.8) * 0.6 + pos(crest - 16.0) * 0.8;
+      angryRaw = (11 * loudDrive + 5 * fastTense * sig(dbRel, 2.0, 1.6)) * (pauseCount <= 1 ? 1 : 0.35);
 
-    // F) 喜悅興奮 & 真誠溫暖：相對本人基準上揚＋開展自然、停頓少
-    const pitchLift = pos(f0RelSt - (isLowBand ? 1.0 : 0.7)) * 1.65;
-    const brightFlow = (tailSt >= -2.1 ? 1 : 0.25) * (pauseCount <= (isPreset ? 1 : 0) ? 1 : 0.55);
-    const happyRaw = 15 * (pitchLift + pos(spanSt - 6.8) * 0.5 + pos(hfShift - 0.3) * 0.5 + pos(sylRate - 4.5) * 0.35)
-      * brightFlow * (dbRel >= -1.8 ? 1 : 0.3) * sig(f0RelSt + pos(dbRel) * 0.4, isLowBand ? 1.4 : 1.0, 1.5);
-    const warmRaw = 16 * Math.exp(-0.4 * ((f0RelSt - 0.7) ** 2 + (spanSt - (isPreset ? 8.2 : 6.8)) ** 2))
-      * (tailSt >= -1.4 ? 1 : 0.35) * (pauseCount <= 1 ? 1 : 0.35) * (dbRel >= -1.5 ? 1 : 0.35);
+      const lowEnergy = pos(-dbRel - 2.0) * 1.6 + pos(-23.3 - curDb) * 1.7;
+      const hurtSignal = lowEnergy * (1.0 + 0.4 * pauseCount + 0.35 * pos(-tailSt - 0.5) + 0.3 * pos(6.2 - spanSt));
+      wearyRaw = (lowEnergy > 0.5 || (curDb <= -23.3 && pauseCount >= 2)) ? 14 * hurtSignal : 0;
+      sadRaw = (lowEnergy > 0.7 || (curDb <= -23.3 && pauseCount >= 2 && tailSt < -1.0)) ? 11 * hurtSignal * (0.65 + 0.35 * pos(-tailSt)) : 0;
 
-    // G) 焦慮猶豫：多停頓斷續或基頻明顯晃動
-    const jitterPause = pos(effPauses - (isPreset ? 2.5 : 1.3)) * 1.8 + pos((ac.f0StdSt || 0) - 2.6) * 1.4;
-    const anxiousRaw = jitterPause > 0.8 ? 9 * jitterPause : 0;
+      const pitchLift = pos(f0RelSt - (isLowBand ? 1.0 : 0.7)) * 1.65;
+      const brightFlow = (tailSt >= -2.1 ? 1 : 0.25) * (pauseCount <= 1 ? 1 : 0.55);
+      happyRaw = 15 * (pitchLift + pos(spanSt - 6.8) * 0.5 + pos(hfShiftPreset - 0.3) * 0.5 + pos(sylRate - 4.5) * 0.35)
+        * brightFlow * (dbRel >= -1.8 ? 1 : 0.3) * sig(f0RelSt + pos(dbRel) * 0.4, isLowBand ? 1.4 : 1.0, 1.5);
+      warmRaw = 16 * Math.exp(-0.4 * ((f0RelSt - 0.7) ** 2 + (spanSt - 8.2) ** 2))
+        * (tailSt >= -1.4 ? 1 : 0.35) * (pauseCount <= 1 ? 1 : 0.35) * (dbRel >= -1.5 ? 1 : 0.35);
+
+      const jitterPause = pos(effPauses - 2.5) * 1.8 + pos((ac.f0StdSt || 0) - 2.6) * 1.4;
+      anxiousRaw = jitterPause > 0.8 ? 9 * jitterPause : 0;
+    } else {
+      // 3. 真人筆電無 AGC 麥克風（針對 48kHz hfTilt -39.4dB 與國語句尾微降校正）
+      const excessPause = pos(effPauses - 1.6) + (longestPauseMs >= 580 ? 0.8 : 0);
+      const devSq = (f0RelSt / 1.45) ** 2 + ((spanSt - 5.8) / 2.2) ** 2
+        + (pos(-tailSt - 2.3) / 1.4) ** 2 + (pos(tailSt - 1.5) / 1.6) ** 2
+        + (pos(Math.abs(dbRel) - 1.8) / 1.6) ** 2 + (excessPause / 1.1) ** 2;
+      calmScore = 56 * Math.exp(-0.55 * devSq);
+
+      const hasDraggedPause = (pauseCount >= 2 && (longestPauseMs >= 560 || pauseRatioPct >= 23));
+      const isCoolOrDropping = (hfShift <= 0.25 || curDb <= refDb + 1.2 || tailSt <= -2.2);
+      const dramaticArc = (spanSt >= 9.5 && tailSt <= -2.7)
+        ? (pos(spanSt - 8.2) * 1.2 + pos(-tailSt - 2.2) * 1.45 + pos(archSt - 4.2) * 0.45)
+        : (hasDraggedPause && archSt >= 7.2 && tailSt <= -1.4 && isCoolOrDropping)
+          ? (1.6 + pos(archSt - 6.8) * 0.55 + pos(-tailSt - 1.0) * 0.65 + (longestPauseMs >= 600 ? 0.8 : 0))
+          : 0;
+      const pauseSarcasm = (hasDraggedPause && isCoolOrDropping && !(hfShift >= 0.65 && dbRel >= 1.8 && tailSt > -1.3))
+        ? (2.1 + pos(pauseCount - 2) * 0.6 + (longestPauseMs >= 620 ? 0.6 : 0) + pos(-tailSt - 1.2) * 0.5)
+        : (effPauses >= 1.2 && spanSt <= 5.4 && dbRel > -2.0 ? 1.4 : 0);
+      const notWhisper = curDb > -27.8 ? 1 : 0.3;
+      sarcasmRaw = Math.max(14 * dramaticArc, 14.5 * pauseSarcasm) * notWhisper;
+
+      const flatPitch = pos(5.2 - spanSt) * 1.4;
+      const coldDetached = (effPauses >= 1.0 && tailSt <= -1.2 ? 1.2 : 0.25) + pos(-tailSt - 0.8) * 0.45 + pos(-hfShift - 0.3) * 0.35;
+      coldRaw = (8.0 * flatPitch + 9.0 * coldDetached * sig(5.3 - spanSt, 0, 1.6)) * (curDb > -27.8 && dbRel > -1.2 ? 1 : 0.35);
+
+      const pitchLift = pos(f0RelSt - (isLowBand ? 1.15 : 0.75)) * 1.85;
+      const brightBonus = pos(hfShift - 0.4) * 1.15 + pos(dbRel - 1.2) * 0.45;
+      const notColdSarcasm = (hasDraggedPause && hfShift <= 0.1 && curDb <= refDb + 1.0) ? 0.22
+        : (tailSt <= -3.0 && pauseCount >= 2) ? 0.25 : 1.0;
+      happyRaw = 16 * (pitchLift + pos(spanSt - 6.2) * 0.55 + brightBonus + pos(sylRate - 5.2) * 0.4)
+        * notColdSarcasm * (curDb >= -26.8 ? 1 : 0.35) * sig(f0RelSt - (isLowBand ? 1.1 : 0.75), 0, 1.8);
+
+      warmRaw = 15 * Math.exp(-0.42 * ((f0RelSt - 1.1) ** 2 + ((spanSt - 6.8) / 1.8) ** 2))
+        * (tailSt >= -2.4 ? 1 : 0.4) * (!hasDraggedPause ? 1 : 0.45) * (curDb >= -26.6 ? 1 : 0.4);
+
+      const cheerGuard = (f0RelSt >= 1.9 && spanSt >= 6.2 && sylRate >= 5.2 && tailSt > -2.8) ? 0.22 : 1.0;
+      const hardDown = pos(-tailSt - 1.5) * 1.1;
+      const vocalPunch = pos(dbRel - 2.2) * 1.05 + pos(crest - 18.2) * 0.85 + pos(hfShift - 1.1) * 0.6;
+      suppressedRaw = (spanSt <= 8.2 && pauseCount <= 1 && f0RelSt < 2.1)
+        ? (11 * hardDown * (0.45 + 0.55 * sig(vocalPunch, 0.9, 1.5)) + 6.5 * vocalPunch) * cheerGuard
+        : 0;
+
+      const angryDbGate = pos(dbRel - 2.6);
+      const loudDrive = angryDbGate * 2.3 + pos(hfShift - 1.5) * 1.2 + pos((ac.rawMaxRms || 0) - 0.30) * 45;
+      const fastTense = pos(sylRate - 5.0) * 0.5 + pos(crest - 18.5) * 0.7;
+      angryRaw = (11 * loudDrive + 5 * fastTense * sig(dbRel, 2.5, 1.6)) * (pauseCount <= 1 ? 1 : 0.35) * cheerGuard;
+
+      const lowEnergy = pos(-27.4 - curDb) * 2.2 + (f0RelSt <= 0.6 && tailSt <= -1.5 ? pos(-dbRel - 1.4) * 1.5 : 0);
+      const pitchNotLifted = f0RelSt < 1.1 ? 1.0 : 0.12;
+      const hurtSignal = lowEnergy * (1.0 + 0.35 * pauseCount + 0.45 * pos(-tailSt - 0.8) + 0.3 * pos(6.0 - spanSt)) * pitchNotLifted;
+      wearyRaw = lowEnergy > 0.35 ? 15 * hurtSignal : 0;
+      sadRaw = lowEnergy > 0.5 ? 12 * hurtSignal * (0.65 + 0.35 * pos(-tailSt - 0.5)) : 0;
+
+      const jitterPause = pos(effPauses - 2.2) * 1.6 + pos((ac.f0StdSt || 0) - 3.3) * 1.3;
+      anxiousRaw = jitterPause > 0.9 ? 8 * jitterPause : 0;
+    }
 
     const raw10 = {
       "喜悅興奮": happyRaw,
@@ -1211,6 +1264,7 @@ document.addEventListener("DOMContentLoaded", () =>
   const GAS_URL_KEY = "classroom-gas-url-v1";
   const CLASS_CODE_KEY = "classroom-code-v1";
   const WHO_KEY = "classroom-who-v1";
+  const DEVICE_WHO_KEY = "classroom-device-who-v1";
   const ADMIN_UNLOCK_KEY = "classroom-admin-unlocked-v1";
 
   const cfgDefaults = () => window.CLASSROOM_CLOUD_CFG || {};
@@ -1266,18 +1320,64 @@ document.addEventListener("DOMContentLoaded", () =>
     return clean;
   }
 
-  function getSharedWho(fallback = "同學甲") {
+  function genStudentCode() {
+    const d1 = 2 + Math.floor(Math.random() * 8);
+    const d2 = 2 + Math.floor(Math.random() * 8);
+    const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+    const ch = letters[Math.floor(Math.random() * letters.length)];
+    return `同學-${d1}${d2}${ch}`;
+  }
+
+  function getSharedWho() {
     try {
-      const v = (localStorage.getItem(WHO_KEY) || "").trim();
-      if (v) return v;
+      const saved = (localStorage.getItem(WHO_KEY) || "").trim();
+      const dev = (localStorage.getItem(DEVICE_WHO_KEY) || "").trim();
+      if (saved && (dev || saved !== "同學甲")) return saved;
+      const code = dev || genStudentCode();
+      localStorage.setItem(DEVICE_WHO_KEY, code);
+      localStorage.setItem(WHO_KEY, code);
+      return code;
     } catch (e) {}
-    return fallback;
+    return genStudentCode();
   }
 
   function setSharedWho(w) {
     const clean = String(w || "").trim();
     if (!clean) return;
     try { localStorage.setItem(WHO_KEY, clean); } catch (e) {}
+  }
+
+  function parseRoundWho(cur) {
+    const m = String(cur || "").trim().match(/^(.*?)(?:#R(\d+))?$/i);
+    const base = (m && m[1] ? m[1].trim() : "") || getSharedWho();
+    const curRound = m && m[2] ? Number(m[2]) : 1;
+    return { base, curRound, nextRound: curRound + 1 };
+  }
+
+  function bumpWhoRound(cur) {
+    const { base, nextRound } = parseRoundWho(cur);
+    const nextWho = `${base.slice(0, 18)}#R${nextRound}`;
+    setSharedWho(nextWho);
+    return nextWho;
+  }
+
+  function nextRoundLabel(cur) {
+    const { nextRound } = parseRoundWho(cur);
+    return `＋第${nextRound}輪`;
+  }
+
+  function assignNewPersonWho(cur) {
+    let next = genStudentCode();
+    let guard = 0;
+    while (next === String(cur || "").replace(/#R\d+$/i, "") && guard < 8) {
+      next = genStudentCode();
+      guard++;
+    }
+    try {
+      localStorage.setItem(DEVICE_WHO_KEY, next);
+      localStorage.setItem(WHO_KEY, next);
+    } catch (e) {}
+    return next;
   }
 
   function isCloudEnabled() {
@@ -1565,6 +1665,9 @@ document.addEventListener("DOMContentLoaded", () =>
     setClassCode,
     getSharedWho,
     setSharedWho,
+    bumpWhoRound,
+    nextRoundLabel,
+    assignNewPersonWho,
     isCloudEnabled,
     uploadRecord,
     ensureAdminPin,
