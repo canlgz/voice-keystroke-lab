@@ -143,7 +143,7 @@
 <body>
 <header class="top">
   <h1>純語調解析室</h1>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v3.6</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v3.7</span>
   <nav class="tabs" aria-label="實驗三支線切換">
     <a href="index.html"><i data-ic="mic"></i> 語音對話測試</a>
     <a href="打字語氣測試.html"><i data-ic="kbd"></i> 打字節奏測試</a>
@@ -256,6 +256,19 @@
         </div>
         <div class="api-msg" id="apiMsg"></div>
       </div>
+
+      <div class="side-weight-box" id="sideWeightBox">
+        <div class="sw-top">
+          <span>內容 × 語調預設比例</span>
+          <span class="sw-ratio" id="sideWeightLbl">文字 35% : 語調 65%</span>
+        </div>
+        <input type="range" class="dm-range" id="sideWeightRange" min="0" max="100" step="1" value="65" aria-label="預設聲音語調權重百分比">
+        <div class="sw-pills" id="sideWeightPills">
+          <button type="button" class="dm-pill" data-w="0">純字 0%</button>
+          <button type="button" class="dm-pill active" data-w="65">推薦 65%</button>
+          <button type="button" class="dm-pill" data-w="100">純音 100%</button>
+        </div>
+      </div>
     </section>
 
     <section class="side-card hist-card">
@@ -292,8 +305,8 @@
         </div>
         <div class="pipe-arrow">→</div>
         <div class="pipe-node">
-          <span class="p-kicker">③ 字面 × 語調衝突</span>
-          <div class="p-main">逐段比較文字字面與聲音氣息、尾音轉折是否矛盾</div>
+          <span class="p-kicker">③ 內容 × 語調拉桿</span>
+          <div class="p-main">自由拖曳文字與語調權重比例，即時觀察情緒翻轉</div>
         </div>
         <div class="pipe-arrow">→</div>
         <div class="pipe-node accent">
@@ -349,6 +362,8 @@ const contourMap = new Map();
 let activeUid = null;
 let busy = false;
 let calBusy = false;
+let vocalWeightPct = VoiceCore.getDualWeight();
+let saveSyncTimer = null;
 
 let mediaRecorder = null, recStream = null, recChunks = [], liveCtx = null, liveRaf = null, recStart = 0;
 let micPending = false, waveGen = 0, recCancelled = false;
@@ -402,7 +417,7 @@ function syncProsodyServer() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v3.6 · ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v3.7 · ${j.count} 筆`;
     }).catch(() => {});
   }
 }
@@ -560,8 +575,16 @@ function buildDissectionPrompt(ac, baseline, useDualAudio) {
     '  "segments": [',
     '    { "part": "前段／中段／句尾", "text": "對應字詞", "prosody": "音高、快慢、重音或氣息表現", "emotion": "局部情緒" }',
     "  ],",
-    '  "lexical_tone": "單看字面會以為是什麼態度（1句簡短白話）",',
+    '  "lexical_tone": "單看文字字面會以為是什麼態度（1句簡短白話）",',
+    '  "lexical_emotions": {',
+    '    "喜悅興奮": 0, "真誠溫暖": 0, "平靜中性": 0, "冷淡敷衍": 0, "反諷嘲弄": 0,',
+    '    "憤怒激動": 0, "壓抑不滿": 0, "委屈難過": 0, "疲倦無奈": 0, "焦慮猶豫": 0',
+    '  },',
     '  "vocal_tone": "單聽聲音實際傳遞的真實態度結論（1句清晰總結）",',
+    '  "vocal_emotions": {',
+    '    "喜悅興奮": 0, "真誠溫暖": 0, "平靜中性": 0, "冷淡敷衍": 0, "反諷嘲弄": 0,',
+    '    "憤怒激動": 0, "壓抑不滿": 0, "委屈難過": 0, "疲倦無奈": 0, "焦慮猶豫": 0',
+    '  },',
     '  "mismatch": true或false（字面與聲音語調是否衝突／言不由衷）,',
     '  "mismatch_reason": "字面與語調為何一致或衝突的關鍵聲學破綻（1句話）",',
     '  "dominant_emotion": "與最高分情緒完全一致的單一名稱",',
@@ -573,41 +596,76 @@ function buildDissectionPrompt(ac, baseline, useDualAudio) {
     '  "model_reasoning": "總結判出此分數的核心聲學證據，以及最接近的次要情緒為何（2句）",',
     '  "coaching_tip": "給說話者的發聲微調實驗建議（1句）"',
     "}",
-    "注意：emotions 十個整數加總必須剛好 100，沒有聽到的情緒一律填 0；dimensions 各項為 0～100 整數。"
+    "注意：lexical_emotions（假設聽不到聲音只看 transcript 文字字面）、vocal_emotions（假設聽不懂中文詞義純聽聲音高高低低與氣息停頓）與 emotions 三組十個整數各自加總都必須剛好 100，沒有出現的情緒一律填 0；dimensions 各項為 0～100 整數。"
   ].join("\n");
 
   return { sys, usr, deltaSummary: delta?.summary || "" };
 }
 
+function getRunBlended(run, w = vocalWeightPct) {
+  const lexFb = VoiceCore.analyzeChineseLexical(run.customLexText ?? run.transcript, "emo10");
+  const lexicalEmotions = run.lexicalEmotions
+    ? VoiceCore.normalizeProbMap(run.lexicalEmotions, EMO10_IDS, "平靜中性")
+    : lexFb.probs;
+  const vocalEmotions = run.vocalEmotions
+    ? VoiceCore.normalizeProbMap(run.vocalEmotions, EMO10_IDS, "平靜中性")
+    : VoiceCore.normalizeProbMap(run.emotions, EMO10_IDS, "平靜中性");
+  const hasLexical = typeof run.hasLexical === "boolean" ? run.hasLexical : lexFb.hasLexical;
+  return VoiceCore.blendDualTrack({
+    keys: EMO10_IDS,
+    lexicalProbs: lexicalEmotions,
+    vocalProbs: vocalEmotions,
+    vocalWeightPct: w,
+    mode: "emo10",
+    hintMismatch: Boolean(run.hintMismatch ?? run.mismatch),
+    hasLexical
+  });
+}
+
 function normalizeDissection(raw, engineLabel, deltaSummary) {
-  const p = {};
-  let sum = 0;
-  for (const id of EMO10_IDS) {
-    const v = Math.max(0, Math.round(Number(raw?.emotions?.[id] ?? 0)));
-    p[id] = v; sum += v;
-  }
-  if (sum <= 0) { p["平靜中性"] = 100; sum = 100; }
-  for (const id of EMO10_IDS) p[id] = Math.round((p[id] / sum) * 100);
-  const sorted = EMO10_IDS.slice().sort((a, b) => p[b] - p[a]);
-  p[sorted[0]] += 100 - Object.values(p).reduce((a, b) => a + b, 0);
   const clamp = v => Math.max(0, Math.min(100, Math.round(Number(v) ?? 50)));
+  const transcript = String(raw?.transcript || "（未辨識出清晰語句）").trim();
+  const lexFallback = VoiceCore.analyzeChineseLexical(transcript, "emo10");
+  const hasLexical = typeof raw?.has_lexical === "boolean" ? raw.has_lexical : lexFallback.hasLexical;
+
+  const lexicalEmotions = raw?.lexical_emotions
+    ? VoiceCore.normalizeProbMap(raw.lexical_emotions, EMO10_IDS, "平靜中性")
+    : lexFallback.probs;
+  const vocalEmotions = raw?.vocal_emotions
+    ? VoiceCore.normalizeProbMap(raw.vocal_emotions, EMO10_IDS, "平靜中性")
+    : VoiceCore.normalizeProbMap(raw?.emotions, EMO10_IDS, "平靜中性");
+
+  const blended = VoiceCore.blendDualTrack({
+    keys: EMO10_IDS,
+    lexicalProbs: lexicalEmotions,
+    vocalProbs: vocalEmotions,
+    vocalWeightPct,
+    mode: "emo10",
+    hintMismatch: Boolean(raw?.mismatch),
+    hasLexical
+  });
 
   return {
     engineLabel,
     analyzedAt: new Date().toISOString(),
-    transcript: String(raw?.transcript || "（未辨識出清晰語句）").trim(),
-    emotions: p,
-    topEmo: sorted[0],
-    secondEmo: p[sorted[1]] >= 12 ? sorted[1] : null,
+    transcript,
+    hasLexical,
+    customLexText: hasLexical ? transcript : "",
+    lexicalEmotions,
+    vocalEmotions,
+    emotions: blended.probs,
+    topEmo: blended.topEmo,
+    secondEmo: blended.secondEmo,
+    hintMismatch: Boolean(raw?.mismatch),
     dimensions: {
       arousal: clamp(raw?.dimensions?.arousal ?? 50),
       valence: clamp(raw?.dimensions?.valence ?? 50),
       tension: clamp(raw?.dimensions?.tension ?? 45),
       spontaneity: clamp(raw?.dimensions?.spontaneity ?? 65)
     },
-    lexicalTone: String(raw?.lexical_tone || "一般日常語句").trim(),
-    vocalTone: String(raw?.vocal_tone || `以「${sorted[0]}」為主的語調`).trim(),
-    mismatch: Boolean(raw?.mismatch),
+    lexicalTone: String(raw?.lexical_tone || lexFallback.lexSummary || "一般日常語句").trim(),
+    vocalTone: String(raw?.vocal_tone || `以「${blended.vocTopEmo}」為主的語調`).trim(),
+    mismatch: blended.mismatch || Boolean(raw?.mismatch),
     mismatchReason: String(raw?.mismatch_reason || "").trim(),
     cues: Array.isArray(raw?.paralinguistic_cues) ? raw.paralinguistic_cues.slice(0, 6).map(String) : [],
     segments: Array.isArray(raw?.segments) ? raw.segments.slice(0, 4) : [],
@@ -653,7 +711,9 @@ async function runGeminiDissect(wavB64, modelName, ac, baseline, useDualAudio) {
               }
             },
             lexical_tone: { type: "string" },
+            lexical_emotions: { type: "object", properties: emoProps, required: EMO10_IDS },
             vocal_tone: { type: "string" },
+            vocal_emotions: { type: "object", properties: emoProps, required: EMO10_IDS },
             mismatch: { type: "boolean" },
             mismatch_reason: { type: "string" },
             dominant_emotion: { type: "string" },
@@ -666,7 +726,7 @@ async function runGeminiDissect(wavB64, modelName, ac, baseline, useDualAudio) {
             model_reasoning: { type: "string" },
             coaching_tip: { type: "string" }
           },
-          required: ["transcript", "paralinguistic_cues", "segments", "lexical_tone", "vocal_tone", "mismatch", "mismatch_reason", "dominant_emotion", "emotions", "dimensions", "model_reasoning", "coaching_tip"]
+          required: ["transcript", "paralinguistic_cues", "segments", "lexical_tone", "lexical_emotions", "vocal_tone", "vocal_emotions", "mismatch", "mismatch_reason", "dominant_emotion", "emotions", "dimensions", "model_reasoning", "coaching_tip"]
         }
       }
     })
@@ -739,14 +799,14 @@ function runLocalAcousticDissect(ac, baseline, presetText) {
     reasoning = `原始音量 ${rawMeanDb}dB 且含 ${pauseCount} 次 ≥220ms 停頓，屬典型低喚醒疲倦委屈輪廓。`;
     tip = "接上免費 Gemini Key 或 OpenAI 1.5 可進一步聽出鼻音與嘆氣細節。";
   } else if (pauseCount >= 2 || (pauseCount >= 1 && ac.speechSpanSec >= 5.5 && maxRms < 0.36)) {
-    emotions = { "反諷嘲弄": 54, "冷淡敷衍": 24, "壓抑不滿": 14, "平靜中性": 8 };
+    emotions = { "冷淡敷衍": 42, "反諷嘲弄": 30, "壓抑不滿": 18, "平靜中性": 10 };
     dims = { arousal: 45, valence: 20, tension: 58, spontaneity: 74 };
     cues = [`刻意斷句停頓 ${pauseCount} 次`, `音高跨度 ${semitones} 半音`, `句尾 ${tailLabel}`];
-    vocalTone = "放慢斷句、拉長部分字音後尾音下沉的反諷／酸人語調";
+    vocalTone = "放慢斷句、拉長部分字音後尾音下沉的冷淡／反諷語調";
     mismatch = true;
-    mismatchReason = `清楚音量下在句中刻意製造 ${longestPauseMs}ms 停頓且尾音下墜，屬典型正話反說輪廓。`;
-    reasoning = `共偵測到 ${pauseCount} 段刻意停頓與 ${f0SpanHz}Hz 音高轉折，重心集中在反諷嘲弄與冷淡敷衍。`;
-    tip = "反諷最重要的線索是「稱讚詞前先停一下＋尾音下沉」。";
+    mismatchReason = `清楚音量下在句中刻意製造 ${longestPauseMs}ms 停頓且尾音下墜，搭配正向字詞時呈現典型反話反差。`;
+    reasoning = `純聽聲波呈現高比例冷淡與反諷輪廓（停頓 ${pauseCount} 次、音高轉折 ${f0SpanHz}Hz），搭配文字內容即可精準鎖定反諷嘲弄。`;
+    tip = "試著把上方拉桿往左拉到「0% 純看文字」，觀察模型如何被稱讚字詞騙走！";
   } else if ((delta && delta.dbDiff >= 3.5 && pauseCount === 0) || rawMaxRms >= 0.315 || rawMeanDb >= -15.4) {
     emotions = { "憤怒激動": 62, "壓抑不滿": 22, "焦慮猶豫": 8, "平靜中性": 8 };
     dims = { arousal: 88, valence: 18, tension: 86, spontaneity: 82 };
@@ -776,12 +836,17 @@ function runLocalAcousticDissect(ac, baseline, presetText) {
     tip = "先錄左欄「3 秒平靜校準」後，再錄同一句帶點不爽或開心，差別會更容易被聽出來！";
   }
 
+  const lexRes = VoiceCore.analyzeChineseLexical(presetText || "", "emo10");
+
   return normalizeDissection({
-    transcript: presetText || "（純物理引擎未轉寫文字；貼上免費 Gemini Key 可同時剖析字面語意與微語調）",
+    transcript: presetText || "（純物理引擎未轉寫；貼上 Gemini Key 可自動轉寫，或直接在下方補填你說的話參與融合）",
+    has_lexical: lexRes.hasLexical,
     paralinguistic_cues: cues,
     segments: [{ part: "整體聲波", text: presetText || "整段語音", prosody: `${ac.speechSpanSec}s · ${meanF0}Hz · 句尾 ${tailLabel}`, emotion: Object.keys(emotions)[0] }],
-    lexical_tone: presetText ? `字面：「${presetText}」` : "僅檢視純物理聲波訊號",
+    lexical_tone: lexRes.hasLexical ? lexRes.lexSummary : "尚無逐字文字（可在軌道 A 補填你剛剛講的句子）",
+    lexical_emotions: lexRes.probs,
     vocal_tone: vocalTone,
+    vocal_emotions: emotions,
     mismatch,
     mismatch_reason: mismatchReason,
     dominant_emotion: Object.keys(emotions)[0],
@@ -1011,7 +1076,134 @@ function drawSpectrogramPanel(rec, playProgress = -1) {
   }
 }
 
-// ===== 6. 渲染三層漸進式＋視覺化流程報告 =====
+function renderPkTableHtml(rec) {
+  if (rec.runs.length <= 1) return "";
+  return `
+    <div style="overflow-x:auto">
+      <table class="pk-tbl">
+        <thead>
+          <tr><th>模型</th><th>文字主判</th><th>語調主判</th><th>融合主情緒 (${100 - vocalWeightPct}/${vocalWeightPct})</th><th>聽感總結</th></tr>
+        </thead>
+        <tbody>
+          ${rec.runs.map(r => {
+            const b = getRunBlended(r, vocalWeightPct);
+            return `
+              <tr>
+                <td><b>${esc(r.engineLabel)}</b></td>
+                <td><span class="tag" style="background:${EMO10_COLOR[b.lexTopEmo]}">${b.lexTopEmo}</span></td>
+                <td><span class="tag" style="background:${EMO10_COLOR[b.vocTopEmo]}">${b.vocTopEmo}</span></td>
+                <td><span class="tag" style="background:${EMO10_COLOR[b.topEmo]}">${b.topEmo} ${b.probs[b.topEmo]}%</span></td>
+                <td>${esc(r.vocalTone)}</td>
+              </tr>`;
+          }).join("")}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+function renderSideWeightUI(w = vocalWeightPct) {
+  const rng = $("sideWeightRange"), lbl = $("sideWeightLbl"), pills = $("sideWeightPills");
+  if (lbl) lbl.textContent = `文字 ${100 - w}% : 語調 ${w}%`;
+  if (rng) {
+    if (Number(rng.value) !== w) rng.value = w;
+    rng.style.background = VoiceCore.rangeTrackStyle(w);
+  }
+  if (pills) {
+    pills.querySelectorAll(".dm-pill").forEach(p => p.classList.toggle("active", Number(p.dataset.w) === w));
+  }
+}
+
+function refreshReportForWeight(rec) {
+  if (!rec || !rec.runs.length) return;
+  const run = rec.runs[rec.runs.length - 1];
+  const b = getRunBlended(run, vocalWeightPct);
+  run.emotions = b.probs;
+  run.topEmo = b.topEmo;
+  run.secondEmo = b.secondEmo;
+  run.vocalWeight = vocalWeightPct;
+
+  const sortedEmos = EMO10_IDS.slice().sort((a, c) => (b.probs[c] || 0) - (b.probs[a] || 0));
+  const activeEmos = sortedEmos.filter(id => (b.probs[id] || 0) > 0);
+  const zeroEmos = sortedEmos.filter(id => (b.probs[id] || 0) === 0);
+
+  let intentPill = "";
+  if (rec.selfIntent) {
+    const pct = b.probs[rec.selfIntent] ?? 0;
+    const ok = b.topEmo === rec.selfIntent || pct >= 25;
+    intentPill = `<span class="intent-pill ${ok ? "ok" : "warn"}">${ok ? "✓" : "△"} 目標「${esc(rec.selfIntent)}」檢出 ${pct}%</span>`;
+  }
+
+  const headEl = $("verdictHeadBadges");
+  if (headEl) {
+    headEl.innerHTML = `
+      <span class="tag" style="background:${EMO10_COLOR[b.topEmo]};font-size:14px;padding:3px 10px">${b.topEmo} ${b.probs[b.topEmo]}%</span>
+      ${b.secondEmo ? `<span class="tag" style="background:${EMO10_COLOR[b.secondEmo]};font-size:12.5px;padding:2px 8px">＋ ${b.secondEmo} ${b.probs[b.secondEmo]}%</span>` : ""}
+      <span class="res ${b.mismatch ? "warn" : "ok"}" style="font-size:12.5px">${b.mismatch ? "⚡ 言不由衷／反話衝突" : "✓ 字面與語調一致"}</span>
+      ${intentPill}`;
+  }
+
+  if ($("stageLexLbl")) $("stageLexLbl").textContent = `文字內容 ${100 - vocalWeightPct}%`;
+  if ($("stageVocLbl")) $("stageVocLbl").textContent = `聲音語調 ${vocalWeightPct}%`;
+  const stRng = $("stageWeightRange");
+  if (stRng) {
+    if (Number(stRng.value) !== vocalWeightPct) stRng.value = vocalWeightPct;
+    stRng.style.background = VoiceCore.rangeTrackStyle(vocalWeightPct);
+  }
+  if ($("stageWeightPills")) {
+    $("stageWeightPills").querySelectorAll(".dm-pill").forEach(p => p.classList.toggle("active", Number(p.dataset.w) === vocalWeightPct));
+  }
+
+  if ($("lexNodeWeight")) $("lexNodeWeight").textContent = `${100 - vocalWeightPct}%`;
+  if ($("lexNodeTag")) $("lexNodeTag").innerHTML = `<span class="tag" style="background:${EMO10_COLOR[b.lexTopEmo]};font-size:11.5px">${b.lexTopEmo}</span>`;
+  if ($("vocNodeWeight")) $("vocNodeWeight").textContent = `${vocalWeightPct}%`;
+  if ($("vocNodeTag")) $("vocNodeTag").innerHTML = `<span class="tag" style="background:${EMO10_COLOR[b.vocTopEmo]};font-size:11.5px">${b.vocTopEmo}</span>`;
+  if ($("blendNodeTag")) {
+    $("blendNodeTag").innerHTML = `<span class="tag" style="background:${EMO10_COLOR[b.topEmo]};font-size:13px;padding:2px 9px">${b.topEmo} ${b.probs[b.topEmo]}%</span>`;
+  }
+  if ($("dualExplain")) {
+    $("dualExplain").className = `dm-explain is-${b.explainTone}`;
+    $("dualExplain").textContent = b.explain;
+  }
+
+  const emoList = $("emo10List");
+  if (emoList) {
+    emoList.innerHTML = activeEmos.map(id => {
+      const pct = b.probs[id] || 0;
+      return `
+        <div class="emo10-row">
+          <span class="e-lbl">${id}</span>
+          <div class="emo10-track"><div class="emo10-fill" style="width:${pct}%;background:${EMO10_COLOR[id]}"></div></div>
+          <span class="emo10-val">${pct}%</span>
+        </div>`;
+    }).join("");
+  }
+  if ($("foldEmoSummary")) {
+    $("foldEmoSummary").textContent = `展開全部 10 項細分 ＆ 心理四軸說明${zeroEmos.length ? `（另 ${zeroEmos.length} 項為 0%）` : ""}`;
+  }
+  if ($("zeroEmoLine")) {
+    $("zeroEmoLine").textContent = zeroEmos.length ? `未測出（0%）：${zeroEmos.join("、")}` : "";
+    $("zeroEmoLine").hidden = zeroEmos.length === 0;
+  }
+  if ($("pkTableWrap")) $("pkTableWrap").innerHTML = renderPkTableHtml(rec);
+  renderHistList();
+}
+
+function setGlobalVocalWeight(w, persistNow = false) {
+  vocalWeightPct = Math.max(0, Math.min(100, Math.round(Number(w) || 0)));
+  VoiceCore.saveDualWeight(vocalWeightPct);
+  renderSideWeightUI(vocalWeightPct);
+  const cur = records.find(r => r.uid === activeUid);
+  if (cur && !$("reportStageWrap").hidden) refreshReportForWeight(cur);
+  if (persistNow) {
+    if (saveSyncTimer) clearTimeout(saveSyncTimer);
+    saveRecords();
+  } else {
+    if (saveSyncTimer) clearTimeout(saveSyncTimer);
+    saveSyncTimer = setTimeout(() => { saveRecords(); }, 280);
+  }
+}
+
+// ===== 6. 渲染三層漸進式＋雙軌拉桿報告 =====
 function renderReport(rec) {
   $("emptyState").hidden = true;
   $("reportStageWrap").hidden = false;
@@ -1020,17 +1212,7 @@ function renderReport(rec) {
   const ac = rec.acoustics;
   const blob = blobMap.get(rec.uid);
   const audioUrl = blob ? URL.createObjectURL(blob) : null;
-
-  const sortedEmos = EMO10_IDS.slice().sort((a, b) => (run.emotions[b] || 0) - (run.emotions[a] || 0));
-  const activeEmos = sortedEmos.filter(id => (run.emotions[id] || 0) > 0);
-  const zeroEmos = sortedEmos.filter(id => (run.emotions[id] || 0) === 0);
-
-  let intentPill = "";
-  if (rec.selfIntent) {
-    const pct = run.emotions[rec.selfIntent] ?? 0;
-    const ok = run.topEmo === rec.selfIntent || pct >= 25;
-    intentPill = `<span class="intent-pill ${ok ? "ok" : "warn"}">${ok ? "✓" : "△"} 目標「${esc(rec.selfIntent)}」檢出 ${pct}%</span>`;
-  }
+  const b = getRunBlended(run, vocalWeightPct);
 
   const segFlowHtml = run.segments.length
     ? `<div class="seg-flow">
@@ -1049,57 +1231,60 @@ function renderReport(rec) {
 
   const canGem = aiCfg.gemKey.length > 10;
   const canOai = aiCfg.oaiKey.length > 10;
-  const pkTableHtml = rec.runs.length > 1 ? `
-    <div style="overflow-x:auto">
-      <table class="pk-tbl">
-        <thead>
-          <tr><th>模型</th><th>主情緒</th><th>次情緒</th><th>字面vs語調</th><th>聽感總結</th></tr>
-        </thead>
-        <tbody>
-          ${rec.runs.map(r => {
-            const s = EMO10_IDS.slice().sort((a, b) => (r.emotions[b] || 0) - (r.emotions[a] || 0));
-            return `
-              <tr>
-                <td><b>${esc(r.engineLabel)}</b></td>
-                <td><span class="tag" style="background:${EMO10_COLOR[s[0]]}">${s[0]} ${r.emotions[s[0]]}%</span></td>
-                <td>${r.emotions[s[1]] > 0 ? `<span class="tag" style="background:${EMO10_COLOR[s[1]]};opacity:.88">${s[1]} ${r.emotions[s[1]]}%</span>` : "—"}</td>
-                <td>${r.mismatch ? "⚡ 衝突" : "一致"}</td>
-                <td>${esc(r.vocalTone)}</td>
-              </tr>`;
-          }).join("")}
-        </tbody>
-      </table>
-    </div>` : "";
 
   $("reportStage").innerHTML = `
-    <!-- 層一：核心判讀流程卡 -->
+    <!-- 層一：核心判讀＋雙軌權重即時調配拉桿 -->
     <section class="r-card" id="sec-wave">
       <div class="verdict-head">
-        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-          <span class="tag" style="background:${EMO10_COLOR[run.topEmo]};font-size:14px;padding:3px 10px">${run.topEmo} ${run.emotions[run.topEmo]}%</span>
-          ${run.secondEmo ? `<span class="tag" style="background:${EMO10_COLOR[run.secondEmo]};font-size:12.5px;padding:2px 8px">＋ ${run.secondEmo} ${run.emotions[run.secondEmo]}%</span>` : ""}
-          <span class="res ${run.mismatch ? "warn" : "ok"}" style="font-size:12.5px">${run.mismatch ? "⚡ 言不由衷／反話衝突" : "✓ 字面與語調一致"}</span>
-          ${intentPill}
-        </div>
+        <div id="verdictHeadBadges" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"></div>
         <span style="font-size:12px;color:var(--mute);font-weight:600">${esc(rec.sourceName)} · ${esc(run.engineLabel)}</span>
       </div>
 
-      <!-- 視覺化因果主線 -->
-      <div class="pipe-row" aria-label="聲音到情緒判讀總覽">
-        <div class="pipe-node">
-          <span class="p-kicker">① 聽到的語句</span>
-          <div class="p-main">「${esc(run.transcript)}」</div>
+      <div class="dual-mixer" aria-label="文字內容與聲音語調雙軌權重調配">
+        <div class="dm-head">
+          <span class="dm-title">${icon("sliders")} 雙軌權重調配（拖拉即時看情緒變化，免重跑模型）</span>
+          <div class="dm-presets" id="stageWeightPills">
+            <button type="button" class="dm-pill" data-w="0">純文字 0%</button>
+            <button type="button" class="dm-pill" data-w="50">對半 50%</button>
+            <button type="button" class="dm-pill" data-w="65">★ 推薦 65%</button>
+            <button type="button" class="dm-pill" data-w="100">純語調 100%</button>
+          </div>
         </div>
-        <div class="pipe-arrow">→</div>
-        <div class="pipe-node">
-          <span class="p-kicker">② 聲音態度表現</span>
-          <div class="p-main"><b>${esc(run.vocalTone)}</b></div>
+        <div class="dm-slider-row">
+          <span class="dm-side lex" id="stageLexLbl">文字內容 ${100 - vocalWeightPct}%</span>
+          <input type="range" class="dm-range" id="stageWeightRange" min="0" max="100" step="1" value="${vocalWeightPct}" aria-label="聲音語調權重百分比">
+          <span class="dm-side voc" id="stageVocLbl">聲音語調 ${vocalWeightPct}%</span>
         </div>
-        <div class="pipe-arrow">→</div>
-        <div class="pipe-node accent">
-          <span class="p-kicker">③ 最關鍵線索</span>
-          <div class="p-main">${run.cues.slice(0, 2).map(c => esc(c)).join(" · ") || "平穩自然發聲"}</div>
+        <div class="dm-axis-hint">
+          <span>← 往左：只看說話字面內容</span>
+          <span>往右：只聽聲音高低氣息 →</span>
         </div>
+
+        <div class="pipe-row" style="margin-top:8px" aria-label="雙軌到最終情緒匯流圖">
+          <div class="pipe-node">
+            <span class="p-kicker">軌道 A · 文字內容（<b id="lexNodeWeight">${100 - vocalWeightPct}%</b>）</span>
+            <div class="p-main" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <span id="lexNodeTag"></span>
+              <span id="lexNodeLine" style="font-size:12.5px;color:#334155">「${esc(run.customLexText || run.transcript)}」</span>
+            </div>
+            ${!run.hasLexical ? `<input type="text" id="inlineLexInput" class="inline-lex-inp" value="${esc(run.customLexText || "")}" placeholder="無金鑰實錄可在此補填剛說的句子（如：你幫了大忙耶）即時融合">` : ""}
+          </div>
+          <div class="pipe-arrow">＋</div>
+          <div class="pipe-node">
+            <span class="p-kicker">軌道 B · 聲音語調（<b id="vocNodeWeight">${vocalWeightPct}%</b>）</span>
+            <div class="p-main" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <span id="vocNodeTag"></span>
+              <span style="font-size:12.5px;color:#334155">${esc(run.cues.slice(0, 2).join(" · ") || run.vocalTone)}</span>
+            </div>
+          </div>
+          <div class="pipe-arrow">→</div>
+          <div class="pipe-node accent">
+            <span class="p-kicker">雙軌融合主判</span>
+            <div class="p-main" id="blendNodeTag"></div>
+          </div>
+        </div>
+
+        <div class="dm-explain is-${b.explainTone}" id="dualExplain">${esc(b.explain)}</div>
       </div>
 
       <div class="audio-bar">
@@ -1110,34 +1295,24 @@ function renderReport(rec) {
                <button type="button" data-rate="0.75" aria-pressed="false">0.75× 聽尾音</button>
                <button type="button" data-rate="0.5" aria-pressed="false">0.5× 極慢</button>
              </div>`
-          : `<span class="note" style="font-size:12.5px">（重整後不留存原音檔，下方顯示當時完整剖析數據。）</span>`}
+          : `<span class="note" style="font-size:12.5px">（重整後不留存原音檔，仍可拖曳上方拉桿模擬不同文字/語調權重。）</span>`}
       </div>
     </section>
 
     <!-- 層二：並排視覺核心（左：有效情緒光譜 ／ 右：物理聲譜圖） -->
     <div class="core-grid">
       <section class="r-card" id="sec-emo">
-        <h2><span>檢出情緒成分</span><span style="font-size:12px;color:var(--mute);font-weight:500">僅顯示有測出之成分</span></h2>
-        <div class="emo10-list">
-          ${activeEmos.map(id => {
-            const pct = run.emotions[id] || 0;
-            return `
-              <div class="emo10-row">
-                <span class="e-lbl">${id}</span>
-                <div class="emo10-track"><div class="emo10-fill" style="width:${pct}%;background:${EMO10_COLOR[id]}"></div></div>
-                <span class="emo10-val">${pct}%</span>
-              </div>`;
-          }).join("")}
-        </div>
+        <h2><span>檢出情緒成分</span><span style="font-size:12px;color:var(--mute);font-weight:500">隨拉桿即時變動</span></h2>
+        <div class="emo10-list" id="emo10List"></div>
         <div class="meter-chips">
           <span class="meter-chip">激動度 ${run.dimensions.arousal}/100</span>
           <span class="meter-chip">正負向 ${run.dimensions.valence}/100</span>
           <span class="meter-chip">緊繃度 ${run.dimensions.tension}/100</span>
         </div>
         <details class="more-fold">
-          <summary>展開全部 10 項細分 ＆ 心理四軸說明${zeroEmos.length ? `（另 ${zeroEmos.length} 項為 0%）` : ""}</summary>
+          <summary id="foldEmoSummary">展開全部 10 項細分 ＆ 心理四軸說明</summary>
           <div class="fold-body">
-            ${zeroEmos.length ? `<div style="font-size:12px;color:var(--mute);margin-bottom:8px">未測出（0%）：${zeroEmos.join("、")}</div>` : ""}
+            <div id="zeroEmoLine" style="font-size:12px;color:var(--mute);margin-bottom:8px"></div>
             <div class="dim-list">
               <div class="dim-item"><div class="dim-head"><span>激動喚醒度 (Arousal)</span><span>${run.dimensions.arousal}</span></div><div class="dim-track"><div class="dim-fill" style="width:${run.dimensions.arousal}%;background:#dc2626"></div></div></div>
               <div class="dim-item"><div class="dim-head"><span>情緒正負向 (Valence)</span><span>${run.dimensions.valence}</span></div><div class="dim-track"><div class="dim-fill" style="width:${run.dimensions.valence}%;background:#16a34a"></div></div></div>
@@ -1225,12 +1400,39 @@ function renderReport(rec) {
               <button type="button" class="btn btn-sm" data-pk="local:dsp">+ 純物理聲學對照</button>
               ${!canGem && !canOai ? `<span class="note" style="font-size:12px">左欄貼上 Gemini 或 OpenAI 金鑰後即可跨模型同場比較！</span>` : ""}
             </div>` : ""}
-          ${pkTableHtml}
+          <div id="pkTableWrap"></div>
         </div>
       </details>
     </section>`;
 
+  refreshReportForWeight(rec);
   drawSpectrogramPanel(rec);
+
+  const stRange = $("stageWeightRange");
+  if (stRange) {
+    stRange.oninput = e => setGlobalVocalWeight(e.target.value, false);
+    stRange.onchange = e => setGlobalVocalWeight(e.target.value, true);
+  }
+  const stPills = $("stageWeightPills");
+  if (stPills) {
+    stPills.onclick = e => {
+      const btn = e.target.closest("button[data-w]");
+      if (btn) setGlobalVocalWeight(btn.dataset.w, true);
+    };
+  }
+  const lexInp = $("inlineLexInput");
+  if (lexInp) {
+    lexInp.oninput = e => {
+      const txt = e.target.value;
+      run.customLexText = txt;
+      const lexRes = VoiceCore.analyzeChineseLexical(txt, "emo10");
+      run.lexicalEmotions = lexRes.probs;
+      run.hasLexical = lexRes.hasLexical;
+      if ($("lexNodeLine")) $("lexNodeLine").textContent = txt.trim() ? `「${txt.trim()}」` : `「${run.transcript}」`;
+      refreshReportForWeight(rec);
+    };
+    lexInp.onchange = () => saveRecords();
+  }
 
   const aud = $("repAudio");
   if (aud) {
@@ -1696,7 +1898,15 @@ $("gemModel").value = aiCfg.gemModel;
 $("oaiKey").value = aiCfg.oaiKey;
 $("oaiModel").value = aiCfg.oaiModel;
 $("rememberKey").checked = aiCfg.remember;
+$("sideWeightRange").oninput = e => setGlobalVocalWeight(e.target.value, false);
+$("sideWeightRange").onchange = e => setGlobalVocalWeight(e.target.value, true);
+$("sideWeightPills").onclick = e => {
+  const b = e.target.closest("button[data-w]");
+  if (b) setGlobalVocalWeight(b.dataset.w, true);
+};
+
 renderProviderUI();
+renderSideWeightUI(vocalWeightPct);
 renderCalUI();
 drawIdleMiniWave();
 renderHistList();

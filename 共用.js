@@ -28,10 +28,314 @@ document.addEventListener("DOMContentLoaded", () =>
 (function () {
   const CAL_PROFILE_KEY = "voice-cal-profile-v1";
   const CAL_WAV_KEY = "voice-cal-wav-v1";
+  const DUAL_WEIGHT_KEY = "voice-dual-weight-v1";
 
   let warmStream = null;
   let warmPromise = null;
   let permState = "unknown";
+
+  function getDualWeight() {
+    try {
+      const raw = localStorage.getItem(DUAL_WEIGHT_KEY);
+      if (raw !== null && raw !== "") {
+        const n = Math.round(Number(raw));
+        if (Number.isFinite(n)) return Math.max(0, Math.min(100, n));
+      }
+    } catch (e) {}
+    return 65;
+  }
+
+  function saveDualWeight(w) {
+    const val = Math.max(0, Math.min(100, Math.round(Number(w) || 0)));
+    try { localStorage.setItem(DUAL_WEIGHT_KEY, String(val)); } catch (e) {}
+    return val;
+  }
+
+  function rangeTrackStyle(w) {
+    const val = Math.max(0, Math.min(100, Math.round(Number(w) || 0)));
+    return `linear-gradient(90deg, #2563eb 0%, #2563eb ${val}%, #f59e0b ${val}%, #f59e0b 100%)`;
+  }
+
+  function normalizeProbMap(src, keys, fallbackKey) {
+    const out = {};
+    let sum = 0;
+    for (const k of keys) {
+      const v = Math.max(0, Math.round(Number(src?.[k]) || 0));
+      out[k] = v;
+      sum += v;
+    }
+    if (sum <= 0) {
+      out[fallbackKey || keys[0]] = 100;
+      sum = 100;
+    }
+    for (const k of keys) out[k] = Math.round((out[k] / sum) * 100);
+    const sorted = keys.slice().sort((a, b) => out[b] - out[a]);
+    out[sorted[0]] += 100 - Object.values(out).reduce((a, b) => a + b, 0);
+    return out;
+  }
+
+  function analyzeChineseLexical(rawText, mode = "emo5") {
+    let txt = String(rawText || "").trim();
+    const refMatch = txt.match(/（參考句[:：]\s*([^）]+)）/);
+    if (refMatch) txt = refMatch[1].trim();
+    if (txt.includes("自由講任何一句話")) {
+      const qm = txt.match(/「([^」]+)」/g);
+      if (qm && qm.length) txt = qm[qm.length - 1].replace(/[「」]/g, "").trim();
+    }
+
+    const isPlaceholder = !txt || /^(（未辨識|（純物理|（語音訊息|\(無)/.test(txt);
+    if (isPlaceholder) {
+      if (mode === "emo10") {
+        return {
+          hasLexical: false,
+          cleanText: "",
+          lexSummary: "尚未取得逐字文字（可貼金鑰自動轉寫，或直接補填剛說的句子）",
+          probs: {
+            "喜悅興奮": 0, "真誠溫暖": 15, "平靜中性": 70, "冷淡敷衍": 15, "反諷嘲弄": 0,
+            "憤怒激動": 0, "壓抑不滿": 0, "委屈難過": 0, "疲倦無奈": 0, "焦慮猶豫": 0
+          }
+        };
+      }
+      return {
+        hasLexical: false,
+        cleanText: "",
+        lexSummary: "尚未取得明確字面語意（預設採中性基準）",
+        probs: { "真心開心": 15, "平靜自然": 70, "冷淡嘲諷": 5, "激動生氣": 5, "放棄委屈": 5 }
+      };
+    }
+
+    // 去除純語音記號，保留真正字面詞彙意義
+    const clean = txt
+      .replace(/[（(][^）)]*嘆氣[^）)]*[）)]/g, "")
+      .replace(/[…\.～~]+/g, "")
+      .replace(/^(喔|唉|呵)[，,\s]*/g, "")
+      .trim();
+
+    const posWords = ["幫了超大的忙", "幫了大忙", "超罩", "太罩", "太棒", "好棒", "超棒", "真輕鬆", "一點都不難", "超有信心", "算通了", "太好", "謝啦", "謝謝", "好啊快去", "壓軸", "加演", "開心", "驚喜", "讚", "哇", "耶", "哈哈"];
+    const calmWords = ["沒關係", "還好", "還可以", "收到", "知道了", "先這樣", "我收尾", "我自己弄完", "我自己一個人弄完", "我自己熬夜改完", "你先去", "你去買", "慢慢逛", "確認一下", "看完而已"];
+    const angWords = ["太扯", "太誇張", "亂七八糟", "煩死", "背不完", "整週消失", "怎麼又是", "為什麼每次", "還要去買", "三個小時了", "氣死", "火大", "離譜", "搞什麼"];
+    const sadWords = ["死定了", "看不懂", "沒人在乎", "算了", "隨便", "熬夜", "心累", "委屈", "崩潰", "完蛋"];
+    const ironyWords = ["居然又", "從頭到尾都是我", "不過才"];
+
+    const countHits = arr => arr.reduce((acc, w) => acc + (clean.includes(w) ? 1 : 0), 0);
+    const cPos = countHits(posWords);
+    const cCalm = countHits(calmWords);
+    const cAng = countHits(angWords);
+    const cSad = countHits(sadWords);
+    const cIrony = countHits(ironyWords);
+
+    let probs;
+    let lexSummary = "字面接近一般平靜日常陳述";
+    if (mode === "emo10") {
+      const p = {
+        "喜悅興奮": 0, "真誠溫暖": 0, "平靜中性": 0, "冷淡敷衍": 0, "反諷嘲弄": 0,
+        "憤怒激動": 0, "壓抑不滿": 0, "委屈難過": 0, "疲倦無奈": 0, "焦慮猶豫": 0
+      };
+      if (cAng > 0 && cAng >= cPos) {
+        p["憤怒激動"] = 58 + Math.min(20, cAng * 6);
+        p["壓抑不滿"] = 22;
+        p["焦慮猶豫"] = 12;
+        p["平靜中性"] = 8;
+        lexSummary = "字面出現明顯抱怨與抗議詞彙，直接表達憤怒不滿";
+      } else if (cSad >= 2 && cPos === 0) {
+        p["焦慮猶豫"] = 36;
+        p["委屈難過"] = 32;
+        p["疲倦無奈"] = 24;
+        p["平靜中性"] = 8;
+        lexSummary = "字面出現無力、挫折或放棄詞彙，偏向委屈與焦慮";
+      } else if (cPos > 0 && cIrony === 0) {
+        p["喜悅興奮"] = 48 + Math.min(18, cPos * 5);
+        p["真誠溫暖"] = 36;
+        p["平靜中性"] = 16;
+        lexSummary = "字面含正向稱讚或感謝詞彙，單看文字會以為很開心";
+      } else if (cIrony > 0) {
+        p["平靜中性"] = 34;
+        p["壓抑不滿"] = 28;
+        p["反諷嘲弄"] = 22;
+        p["冷淡敷衍"] = 16;
+        lexSummary = "字面夾帶轉折語氣副詞與現實反差，文字本身已略帶抱怨感";
+      } else if (cSad === 1 && cCalm > 0) {
+        p["平靜中性"] = 46;
+        p["真誠溫暖"] = 22;
+        p["疲倦無奈"] = 20;
+        p["委屈難過"] = 12;
+        lexSummary = "字面雖出現些微承擔字眼，但整體仍偏向客氣答應、沒事";
+      } else if (cCalm > 0) {
+        p["平靜中性"] = 48;
+        p["真誠溫暖"] = 32;
+        p["冷淡敷衍"] = 20;
+        lexSummary = "字面屬於『沒關係／還可以』等客套收尾句，單看文字以為沒事";
+      } else {
+        p["平靜中性"] = 68;
+        p["真誠溫暖"] = 20;
+        p["冷淡敷衍"] = 12;
+      }
+      probs = normalizeProbMap(p, Object.keys(p), "平靜中性");
+    } else {
+      const p = { "真心開心": 0, "平靜自然": 0, "冷淡嘲諷": 0, "激動生氣": 0, "放棄委屈": 0 };
+      if (cAng > 0 && cAng >= cPos) {
+        p["激動生氣"] = 66 + Math.min(16, cAng * 5);
+        p["放棄委屈"] = 16;
+        p["冷淡嘲諷"] = 10;
+        p["平靜自然"] = 8;
+        lexSummary = "字面含抱怨與指責字眼，單看文字也呈現生氣抗議";
+      } else if (cSad >= 2 && cPos === 0) {
+        p["放棄委屈"] = 58 + Math.min(16, cSad * 5);
+        p["平靜自然"] = 22;
+        p["激動生氣"] = 12;
+        p["冷淡嘲諷"] = 8;
+        lexSummary = "字面含崩潰、算了或死定了等詞彙，明顯呈現無力委屈";
+      } else if (cPos > 0 && cIrony === 0) {
+        p["真心開心"] = 72 + Math.min(14, cPos * 4);
+        p["平靜自然"] = 22;
+        p["冷淡嘲諷"] = 6;
+        lexSummary = "字面全是正向稱讚與感謝詞，若只看文字一定會以為對方很開心";
+      } else if (cIrony > 0) {
+        p["冷淡嘲諷"] = 42;
+        p["平靜自然"] = 28;
+        p["真心開心"] = 16;
+        p["放棄委屈"] = 14;
+        lexSummary = "字面句構含轉折對比感，純文字已隱約透出不以為然";
+      } else if (cCalm > 0) {
+        p["平靜自然"] = 58;
+        p["真心開心"] = 18;
+        p["放棄委屈"] = cSad > 0 ? 16 : 12;
+        p["冷淡嘲諷"] = 12;
+        lexSummary = "字面寫『沒關係／還可以／先去』，純文字很容易解讀成平靜沒事";
+      } else {
+        p["平靜自然"] = 68;
+        p["真心開心"] = 16;
+        p["冷淡嘲諷"] = 8;
+        p["放棄委屈"] = 8;
+      }
+      probs = normalizeProbMap(p, Object.keys(p), "平靜自然");
+    }
+
+    return { hasLexical: true, cleanText: clean, lexSummary, probs };
+  }
+
+  function blendDualTrack(opts) {
+    const keys = opts.keys;
+    const mode = opts.mode || "emo5";
+    const fallbackKey = mode === "emo10" ? "平靜中性" : "平靜自然";
+    const lex = normalizeProbMap(opts.lexicalProbs, keys, fallbackKey);
+    const voc = normalizeProbMap(opts.vocalProbs, keys, fallbackKey);
+    const w = Math.max(0, Math.min(100, Math.round(Number(opts.vocalWeightPct ?? 65))));
+    const alpha = w / 100;
+    const beta = 1 - alpha;
+    const hasLexical = opts.hasLexical !== false;
+    const hintMismatch = Boolean(opts.hintMismatch);
+
+    const lexTopEmo = keys.slice().sort((a, b) => lex[b] - lex[a])[0];
+    const vocTopEmo = keys.slice().sort((a, b) => voc[b] - voc[a])[0];
+
+    // 偵測「文字正向/客套 × 聲音負向/冷淡/無力」反差衝突
+    let conflictType = "none";
+    let lexPraise = 0;
+    if (mode === "emo5") {
+      const lexPosCalm = lex["真心開心"] + lex["平靜自然"];
+      const vocNeg = voc["冷淡嘲諷"] + voc["激動生氣"] + voc["放棄委屈"];
+      if (hasLexical && lexPosCalm >= 52 && (vocNeg >= 44 || hintMismatch)) {
+        if (voc["放棄委屈"] > voc["冷淡嘲諷"] && voc["放棄委屈"] >= 26) conflictType = "polite_hurt";
+        else if (voc["激動生氣"] >= 38 && lex["真心開心"] < 35) conflictType = "suppressed_anger";
+        else conflictType = "sarcasm";
+      }
+    } else {
+      const lexPosCalm = lex["喜悅興奮"] + lex["真誠溫暖"] + lex["平靜中性"];
+      lexPraise = lex["喜悅興奮"] + lex["真誠溫暖"];
+      const vocCold = voc["反諷嘲弄"] + voc["冷淡敷衍"] + voc["壓抑不滿"];
+      const vocHurt = voc["委屈難過"] + voc["疲倦無奈"] + voc["焦慮猶豫"];
+      const vocNeg = vocCold + vocHurt + voc["憤怒激動"];
+      if (hasLexical && lexPosCalm >= 52 && (vocNeg >= 44 || hintMismatch)) {
+        conflictType = vocHurt > vocCold ? "polite_hurt" : "sarcasm";
+      }
+    }
+
+    const raw = {};
+    for (const k of keys) raw[k] = beta * lex[k] + alpha * voc[k];
+
+    // 只有當 0 < w < 100 且存在雙軌反差時才產生交叉加成；w=0 精確回傳 lex，w=100 精確回傳 voc
+    if (w > 0 && w < 100 && conflictType !== "none") {
+      const gate = Math.min(0.92, Math.pow(alpha, 1.35) * 1.38);
+      const posPool = mode === "emo5" ? ["真心開心", "平靜自然"] : ["喜悅興奮", "真誠溫暖", "平靜中性"];
+      let poolMass = 0;
+      for (const pk of posPool) {
+        const take = Math.min(raw[pk], beta * lex[pk] * gate);
+        raw[pk] -= take;
+        poolMass += take;
+      }
+      if (mode === "emo5") {
+        const tgt = conflictType === "polite_hurt" ? "放棄委屈"
+          : conflictType === "suppressed_anger" ? "激動生氣" : "冷淡嘲諷";
+        raw[tgt] += poolMass;
+      } else {
+        if (conflictType === "polite_hurt") {
+          raw["委屈難過"] += poolMass * 0.55;
+          raw["疲倦無奈"] += poolMass * 0.45;
+        } else {
+          raw["反諷嘲弄"] += poolMass;
+          // 雙軌對焦效應：單聽語音可能是模糊冷淡，一旦搭配字面稱讚詞在中間權重轉化為明確「反諷嘲弄」
+          if (lexPraise >= 40 && raw["冷淡敷衍"] > 0) {
+            const coldShift = raw["冷淡敷衍"] * Math.min(0.75, 4 * alpha * beta * 0.62);
+            raw["冷淡敷衍"] -= coldShift;
+            raw["反諷嘲弄"] += coldShift;
+          }
+        }
+      }
+    }
+
+    const probs = normalizeProbMap(raw, keys, fallbackKey);
+    const sorted = keys.slice().sort((a, b) => probs[b] - probs[a]);
+    const topEmo = sorted[0];
+    const secondEmo = probs[sorted[1]] >= 12 ? sorted[1] : null;
+    const mismatch = conflictType !== "none";
+    const aware = mode === "emo5"
+      ? (probs["冷淡嘲諷"] + probs["激動生氣"] + probs["放棄委屈"]) >= 45 || (topEmo !== "真心開心" && topEmo !== "平靜自然")
+      : (probs["反諷嘲弄"] + probs["冷淡敷衍"] + probs["憤怒激動"] + probs["壓抑不滿"] + probs["委屈難過"] + probs["疲倦無奈"]) >= 45;
+
+    let explain = "";
+    let explainTone = "normal";
+    if (w <= 15) {
+      if (mismatch) {
+        explain = `目前偏看文字（語調僅 ${w}%）：模型主要依據字面內容判為「${topEmo}」，可能錯過聲音裡的真實弦外之音。`;
+        explainTone = "fooled";
+      } else {
+        explain = `目前幾乎只看文字內容（${100 - w}% 文字 / ${w}% 語調）：主判反映說話字面意義「${topEmo}」。`;
+      }
+    } else if (w >= 88) {
+      if (mismatch && mode === "emo10" && topEmo === "冷淡敷衍" && lexPraise >= 40) {
+        explain = `目前幾乎只聽純聲音（語調 ${w}%）：拿掉文字線索後呈現「${topEmo}」，建議搭配 35% 文字內容更能確認是不是正話反說的「反諷嘲弄」。`;
+        explainTone = "synergy";
+      } else {
+        explain = `目前幾乎只聽聲音聲波（${w}% 語調 / ${100 - w}% 文字）：直接反應發聲高低、停頓與氣息的「${topEmo}」。`;
+      }
+    } else if (mismatch) {
+      if (topEmo === lexTopEmo) {
+        explain = `文字與語氣正拉鋸中（語調 ${w}%）：字面「${lexTopEmo}」權重仍較高，試著把拉桿往右推高語調權重看翻轉效果！`;
+        explainTone = "fooled";
+      } else {
+        explain = `雙軌反差融合（文字 ${100 - w}% × 語調 ${w}%）：字面「${lexTopEmo}」與聲音「${vocTopEmo}」衝突，成功解讀為「${topEmo}」！`;
+        explainTone = "synergy";
+      }
+    } else {
+      explain = `字面傾向「${lexTopEmo}」、語調傾向「${vocTopEmo}」，雙軌彼此印證鎖定為「${topEmo} (${probs[topEmo]}%)」。`;
+    }
+
+    return {
+      probs,
+      topEmo,
+      secondEmo,
+      lexTopEmo,
+      vocTopEmo,
+      vocalWeight: w,
+      lexicalWeight: 100 - w,
+      conflictType,
+      mismatch,
+      aware,
+      explain,
+      explainTone
+    };
+  }
 
   async function autoUpgradeFileOrigin() {
     if (location.protocol !== "file:") return false;
@@ -303,6 +607,12 @@ document.addEventListener("DOMContentLoaded", () =>
     getVoiceBaseline,
     saveVoiceBaseline,
     clearVoiceBaseline,
-    formatBaselineDelta
+    formatBaselineDelta,
+    getDualWeight,
+    saveDualWeight,
+    rangeTrackStyle,
+    normalizeProbMap,
+    analyzeChineseLexical,
+    blendDualTrack
   };
 })();

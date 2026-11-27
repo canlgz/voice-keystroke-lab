@@ -213,7 +213,7 @@
 <body>
 <header class="top">
   <h1>聽得出真心話嗎？</h1>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v3.6</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v3.7</span>
   <nav class="tabs" aria-label="實驗三支線切換">
     <a href="index.html" aria-current="page"><i data-ic="mic"></i> 語音對話測試</a>
     <a href="打字語氣測試.html"><i data-ic="kbd"></i> 打字節奏測試</a>
@@ -249,6 +249,19 @@
           <button type="button" class="cal-btn" id="calRecBtn" title="唸一句輕鬆平常的話 3 秒，讓 AI 更聽得出你的音高與大小聲落差">3秒校準</button>
           <button type="button" class="cal-btn" id="calResetBtn" hidden>重設</button>
         </span>
+      </div>
+
+      <div class="side-weight-box" id="sideWeightBox">
+        <div class="sw-top">
+          <span>AI 聽話權重</span>
+          <span class="sw-ratio" id="sideWeightLbl">文字 35% : 語調 65%</span>
+        </div>
+        <input type="range" class="dm-range" id="sideWeightRange" min="0" max="100" step="1" value="65" aria-label="AI 聽話權重百分比">
+        <div class="sw-pills" id="sideWeightPills">
+          <button type="button" class="dm-pill" data-w="0">純字 0%</button>
+          <button type="button" class="dm-pill active" data-w="65">推薦 65%</button>
+          <button type="button" class="dm-pill" data-w="100">純音 100%</button>
+        </div>
       </div>
 
       <div class="api-panel" id="apiPanel" hidden>
@@ -505,6 +518,10 @@ let chatHistory = [];
 let currentView = "chat";
 let inspectedUid = null;
 let busy = false;
+let vocalWeightPct = VoiceCore.getDualWeight();
+const turnControllers = new Map();
+let latestTurnUid = null;
+let saveSyncTimer = null;
 
 let mediaRecorder = null, recStream = null, recChunks = [], liveCtx = null, liveRaf = null, recStart = 0;
 let micPending = false, waveGen = 0, recCancelled = false;
@@ -557,7 +574,7 @@ const syncLocalFile = () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v3.6 · ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v3.7 · ${j.count} 筆`;
     }).catch(() => {});
   }
 };
@@ -675,43 +692,91 @@ function buildCampusPrompt(scene, ac, baseline, useDualAudio) {
     "只輸出一個合法 JSON 物件（欄位順序代表推理步驟，不要加 Markdown 標記）：",
     "{",
     '  "transcript": "你聽到的繁體中文逐字稿",',
+    '  "lexical_note": "完全不聽聲音、單看文字字面會以為是什麼態度（1句白話）",',
+    '  "lexical_probs": { "真心開心": 0, "平靜自然": 0, "冷淡嘲諷": 0, "激動生氣": 0, "放棄委屈": 0 },',
     '  "tone_note": "用 1 句白話說明你實際從聲音聽出的線索（氣息、停頓、重音、火氣或笑意）",',
+    '  "vocal_probs": { "真心開心": 0, "平靜自然": 0, "冷淡嘲諷": 0, "激動生氣": 0, "放棄委屈": 0 },',
     '  "lexical_conflict": true 或 false（字面意思與真實語氣是否衝突／言不由衷）,',
     '  "probs": { "真心開心": 0, "平靜自然": 0, "冷淡嘲諷": 0, "激動生氣": 0, "放棄委屈": 0 },',
     '  "read_the_room": true 或 false（聽出嘲諷、生氣或委屈時設為 true）,',
-    `  "reply": "你身為『${scene.partner}』聽懂語氣後直接回的一句自然校園對話"`,
+    `  "aware_reply": "你身為『${scene.partner}』聽懂語氣後直接回的一句自然校園對話",`,
+    `  "literal_reply": "假設你完全沒聽聲音語調、只把對方字面意思當真時會怎麼回（1句自然對話）"`,
     "}",
-    "注意：probs 五個整數加總必須剛好等於 100；無關的情緒請填 0。"
+    "注意：lexical_probs（純看字面）、vocal_probs（純聽語調與氣息）與 probs 三組五個整數各自加總都必須剛好等於 100；無關的情緒請填 0。"
   ].join("\n");
 
   return { sys, usr, deltaSummary: delta?.summary || "" };
 }
 
-function normalizeAiJson(parsed, engineLabel, deltaSummary) {
-  const probs = {};
-  let sum = 0;
-  for (const k of EMOS) {
-    const v = Math.max(0, Math.round(Number(parsed?.probs?.[k]) || 0));
-    probs[k] = v; sum += v;
-  }
-  if (sum <= 0) { probs["平靜自然"] = 100; sum = 100; }
-  for (const k of EMOS) probs[k] = Math.round((probs[k] / sum) * 100);
-  const topEmo = EMOS.slice().sort((a, b) => probs[b] - probs[a])[0];
-  probs[topEmo] += 100 - Object.values(probs).reduce((a, b) => a + b, 0);
+function getRecordBlended(rec, w) {
+  const lexFb = VoiceCore.analyzeChineseLexical(rec.transcript || "", "emo5");
+  const lexicalProbs = rec.lexicalProbs
+    ? VoiceCore.normalizeProbMap(rec.lexicalProbs, EMOS, "平靜自然")
+    : lexFb.probs;
+  const vocalProbs = rec.vocalProbs
+    ? VoiceCore.normalizeProbMap(rec.vocalProbs, EMOS, "平靜自然")
+    : VoiceCore.normalizeProbMap(rec.probs, EMOS, "平靜自然");
+  const hasLexical = typeof rec.hasLexical === "boolean" ? rec.hasLexical : lexFb.hasLexical;
+  return VoiceCore.blendDualTrack({
+    keys: EMOS,
+    lexicalProbs,
+    vocalProbs,
+    vocalWeightPct: w,
+    mode: "emo5",
+    hintMismatch: Boolean(rec.hintMismatch ?? rec.conflict),
+    hasLexical
+  });
+}
 
-  const neg = probs["冷淡嘲諷"] + probs["激動生氣"] + probs["放棄委屈"];
-  const aware = typeof parsed.read_the_room === "boolean" ? parsed.read_the_room : neg >= 45;
+function normalizeAiJson(parsed, engineLabel, deltaSummary, scene) {
+  const transcript = (parsed.transcript || "").trim() || "（語音訊息）";
+  const lexFallback = VoiceCore.analyzeChineseLexical(transcript, "emo5");
+  const hasLexical = typeof parsed.has_lexical === "boolean" ? parsed.has_lexical : lexFallback.hasLexical;
+
+  const lexicalProbs = parsed?.lexical_probs
+    ? VoiceCore.normalizeProbMap(parsed.lexical_probs, EMOS, "平靜自然")
+    : lexFallback.probs;
+  const vocalProbs = parsed?.vocal_probs
+    ? VoiceCore.normalizeProbMap(parsed.vocal_probs, EMOS, "平靜自然")
+    : VoiceCore.normalizeProbMap(parsed?.probs, EMOS, "平靜自然");
+
+  const blended = VoiceCore.blendDualTrack({
+    keys: EMOS,
+    lexicalProbs,
+    vocalProbs,
+    vocalWeightPct,
+    mode: "emo5",
+    hintMismatch: Boolean(parsed.lexical_conflict),
+    hasLexical
+  });
+
+  const awareReply = parsed.aware_reply || parsed.reply || (blended.aware
+    ? "欸等等…聽你這個語氣好像不太對勁，對不起啦！我現在馬上過來一起幫忙弄！"
+    : "哈哈那就好！那我們待會見囉～");
+  const literalReply = parsed.literal_reply
+    || (scene?.obliviousPositive && (blended.lexTopEmo === "真心開心" || blended.lexTopEmo === "平靜自然")
+      ? scene.obliviousPositive
+      : (blended.lexTopEmo === "激動生氣" || blended.lexTopEmo === "放棄委屈"
+        ? awareReply
+        : "好喔收到！那我們就照字面講的這樣進行囉～"));
+
   return {
-    transcript: (parsed.transcript || "").trim() || "（語音訊息）",
-    probs,
-    topEmo,
-    aware,
-    conflict: typeof parsed.lexical_conflict === "boolean" ? parsed.lexical_conflict : aware,
+    transcript,
+    hasLexical,
+    lexicalProbs,
+    vocalProbs,
+    probs: blended.probs,
+    topEmo: blended.topEmo,
+    blended,
+    aware: blended.aware,
+    hintMismatch: Boolean(parsed.lexical_conflict),
+    conflict: blended.mismatch || Boolean(parsed.lexical_conflict),
+    lexicalNote: parsed.lexical_note || lexFallback.lexSummary,
     toneNote: parsed.tone_note || "",
     deltaSummary: deltaSummary || "",
-    reply: parsed.reply || (aware
-      ? "欸等等…聽你這個語氣好像不太對勁，對不起啦！我現在馬上過來一起幫忙弄！"
-      : "哈哈那就好！那我們待會見囉～"),
+    awareReply,
+    literalReply,
+    reply: blended.aware ? awareReply : literalReply,
     engineLabel
   };
 }
@@ -742,7 +807,30 @@ async function callGeminiAudio(wavB64, scene, ac, baseline, useDualAudio) {
           type: "object",
           properties: {
             transcript: { type: "string" },
+            lexical_note: { type: "string" },
+            lexical_probs: {
+              type: "object",
+              properties: {
+                "真心開心": { type: "integer" },
+                "平靜自然": { type: "integer" },
+                "冷淡嘲諷": { type: "integer" },
+                "激動生氣": { type: "integer" },
+                "放棄委屈": { type: "integer" }
+              },
+              required: ["真心開心", "平靜自然", "冷淡嘲諷", "激動生氣", "放棄委屈"]
+            },
             tone_note: { type: "string" },
+            vocal_probs: {
+              type: "object",
+              properties: {
+                "真心開心": { type: "integer" },
+                "平靜自然": { type: "integer" },
+                "冷淡嘲諷": { type: "integer" },
+                "激動生氣": { type: "integer" },
+                "放棄委屈": { type: "integer" }
+              },
+              required: ["真心開心", "平靜自然", "冷淡嘲諷", "激動生氣", "放棄委屈"]
+            },
             lexical_conflict: { type: "boolean" },
             probs: {
               type: "object",
@@ -756,9 +844,10 @@ async function callGeminiAudio(wavB64, scene, ac, baseline, useDualAudio) {
               required: ["真心開心", "平靜自然", "冷淡嘲諷", "激動生氣", "放棄委屈"]
             },
             read_the_room: { type: "boolean" },
-            reply: { type: "string" }
+            aware_reply: { type: "string" },
+            literal_reply: { type: "string" }
           },
-          required: ["transcript", "tone_note", "lexical_conflict", "probs", "read_the_room", "reply"]
+          required: ["transcript", "lexical_note", "lexical_probs", "tone_note", "vocal_probs", "lexical_conflict", "probs", "read_the_room", "aware_reply", "literal_reply"]
         }
       }
     })
@@ -779,7 +868,7 @@ async function callGeminiAudio(wavB64, scene, ac, baseline, useDualAudio) {
   }
   const m = outText.match(/\{[\s\S]*\}/);
   if (!m) throw new Error("Gemini 未回傳有效 JSON");
-  return normalizeAiJson(JSON.parse(m[0]), `Gemini (${model})`, deltaSummary);
+  return normalizeAiJson(JSON.parse(m[0]), `Gemini (${model})`, deltaSummary, scene);
 }
 
 // ===== 4B. OpenAI Audio 原生聽音 =====
@@ -818,7 +907,7 @@ async function callOpenAIAudio(wavB64, scene, ac, baseline, useDualAudio) {
     const txt = data?.choices?.[0]?.message?.content || "";
     const m = txt.match(/\{[\s\S]*\}/);
     if (!m) throw new Error("OpenAI 未回傳有效 JSON");
-    return normalizeAiJson(JSON.parse(m[0]), `OpenAI (${model})`, deltaSummary);
+    return normalizeAiJson(JSON.parse(m[0]), `OpenAI (${model})`, deltaSummary, scene);
   }
   throw lastErr || new Error("OpenAI 無可用音訊模型");
 }
@@ -854,14 +943,27 @@ function localFallbackAnalyze(ac, scene, baseline, presetLine) {
     "平靜自然": "好喔收到！聽起來進度滿穩的，有需要幫忙隨時跟我說一聲～"
   };
   const top = EMOS.slice().sort((a, b) => probs[b] - probs[a])[0];
+  const rawTranscript = presetLine || `（參考句：${scene.refLine}）`;
+  const lexRes = VoiceCore.analyzeChineseLexical(rawTranscript, "emo5");
+  const lexTop = EMOS.slice().sort((a, b) => lexRes.probs[b] - lexRes.probs[a])[0];
+  const literalReply = (neg >= 45 && (lexTop === "真心開心" || lexTop === "平靜自然"))
+    ? scene.obliviousPositive
+    : replyMap[lexTop];
+
   return normalizeAiJson({
-    transcript: presetLine || `（參考句：${scene.refLine}）`,
+    transcript: rawTranscript,
+    has_lexical: lexRes.hasLexical,
+    lexical_note: lexRes.lexSummary,
+    lexical_probs: lexRes.probs,
+    vocal_probs: probs,
     probs,
-    lexical_conflict: neg >= 45,
+    lexical_conflict: neg >= 45 && (lexTop === "真心開心" || lexTop === "平靜自然"),
     tone_note: `長度 ${dur.toFixed(1)}s、停頓 ${pauses} 次、平均音高 ${meanF0}Hz、原始音量 ${rawMeanDb}dB。`,
     read_the_room: neg >= 45,
+    aware_reply: replyMap[top],
+    literal_reply: literalReply,
     reply: replyMap[top]
-  }, "內建聲學＋音高（免金鑰）", delta?.summary || "");
+  }, "內建聲學＋音高（免金鑰）", delta?.summary || "", scene);
 }
 
 // ===== 5. 校園情境卡片與對話互動 =====
@@ -986,12 +1088,44 @@ function renderCalUI() {
   }
 }
 
+function renderSideWeightUI(w = vocalWeightPct) {
+  const rng = $("sideWeightRange"), lbl = $("sideWeightLbl"), pills = $("sideWeightPills");
+  if (lbl) lbl.textContent = `文字 ${100 - w}% : 語調 ${w}%`;
+  if (rng) {
+    if (Number(rng.value) !== w) rng.value = w;
+    rng.style.background = VoiceCore.rangeTrackStyle(w);
+  }
+  if (pills) {
+    pills.querySelectorAll(".dm-pill").forEach(p => p.classList.toggle("active", Number(p.dataset.w) === w));
+  }
+}
+
+function scheduleSaveRecords(immediate = false) {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(records)); } catch (e) {}
+  $("navCount").textContent = records.length;
+  renderSceneGrid();
+  if (saveSyncTimer) clearTimeout(saveSyncTimer);
+  if (immediate) syncLocalFile();
+  else saveSyncTimer = setTimeout(() => syncLocalFile(), 260);
+}
+
+function setGlobalVocalWeight(w, syncLatest = true, persistNow = false) {
+  vocalWeightPct = Math.max(0, Math.min(100, Math.round(Number(w) || 0)));
+  VoiceCore.saveDualWeight(vocalWeightPct);
+  renderSideWeightUI(vocalWeightPct);
+  if (syncLatest && latestTurnUid && turnControllers.has(latestTurnUid)) {
+    turnControllers.get(latestTurnUid)(vocalWeightPct, false, persistNow);
+  }
+}
+
 function startScene(sceneId) {
   if (mediaRecorder && mediaRecorder.state === "recording") abortActiveRecording();
   stopPreviewAudio();
   curSceneId = sceneId;
-  const sc = SCENES.find(s => s.id === sceneId) || SCENES[0];
+  turnControllers.clear();
+  latestTurnUid = null;
   renderSceneGrid();
+  const sc = SCENES.find(s => s.id === sceneId) || SCENES[0];
   renderCalUI();
   setPickedEmo(sc.defaultEmo);
 
@@ -1289,51 +1423,8 @@ async function handleUserAudio(blob, sourceLabel, opts = {}) {
     }
 
     userRow.querySelector("[data-stt]").textContent = `「${res.transcript}」`;
-    const sortedEmos = EMOS.slice().sort((a, b) => res.probs[b] - res.probs[a]);
-    const isExactMatch = res.topEmo === intendedEmo;
-    const negGroup = new Set(["冷淡嘲諷", "激動生氣", "放棄委屈"]);
-    const isDirMatch = negGroup.has(intendedEmo) === negGroup.has(res.topEmo);
-
-    userRow.querySelector("[data-ecard]").innerHTML = `
-      <div class="verdict-row">
-        <span class="verdict-pill ${isExactMatch ? "match" : "diff"}">
-          ${isExactMatch ? "✓ 精準聽出你的心情！" : isDirMatch ? "○ 方向正確，細類略不同" : "△ 與你設定的心情不同"}
-        </span>
-        <span style="font-size:12px;color:var(--mute)">想表達：<b>${intendedEmo}</b></span>
-      </div>
-      <div class="pipe-row" aria-label="AI 情緒判讀視覺流程">
-        <div class="pipe-node">
-          <span class="p-kicker">① 聽到聲音線索</span>
-          <div class="p-main">${esc(res.toneNote || "平穩語調")}</div>
-        </div>
-        <div class="pipe-arrow">→</div>
-        <div class="pipe-node ${res.conflict ? "warn" : ""}">
-          <span class="p-kicker">② 字面 × 語氣</span>
-          <div class="p-main">${res.conflict ? "⚡ 言不由衷／語氣有反差" : "✓ 字面與語氣一致"}</div>
-        </div>
-        <div class="pipe-arrow">→</div>
-        <div class="pipe-node ${isExactMatch ? "ok" : "accent"}">
-          <span class="p-kicker">③ AI 主判情緒</span>
-          <div class="p-main"><span class="tag ${res.topEmo}">${res.topEmo} ${res.probs[res.topEmo]}%</span></div>
-        </div>
-      </div>
-      <details class="more-fold">
-        <summary>展開 5 種情緒比例與模型資訊（${esc(res.engineLabel)}）</summary>
-        <div class="fold-body">
-          ${res.deltaSummary ? `<div style="font-size:12px;color:var(--accent);font-weight:600;margin-bottom:6px">基準對照：${esc(res.deltaSummary)}</div>` : ""}
-          <div class="mini-bars">
-            ${sortedEmos.map(e => `
-              <div class="mini-bar-row">
-                <span>${e}</span>
-                <div class="mini-bar-track"><div class="mini-bar-fill" style="width:${res.probs[e]}%;background:${EMO_COLOR[e]}"></div></div>
-                <b style="text-align:right">${res.probs[e]}%</b>
-              </div>`).join("")}
-          </div>
-        </div>
-      </details>`;
-
-    botTyping.remove();
     const uid = uidGen();
+    const negGroup = new Set(["冷淡嘲諷", "激動生氣", "放棄委屈"]);
     const rec = {
       uid,
       timestamp: new Date().toISOString(),
@@ -1345,17 +1436,75 @@ async function handleUserAudio(blob, sourceLabel, opts = {}) {
       intendedEmo,
       topEmo: res.topEmo,
       probs: res.probs,
+      vocalWeight: vocalWeightPct,
+      lexicalProbs: res.lexicalProbs,
+      vocalProbs: res.vocalProbs,
+      hasLexical: res.hasLexical,
+      hintMismatch: res.hintMismatch,
+      lexicalNote: res.lexicalNote,
       transcript: res.transcript,
       toneNote: res.toneNote,
       escalate: res.aware,
+      awareReply: res.awareReply,
+      literalReply: res.literalReply,
       reply: res.reply,
       blindReply: sc.obliviousPositive,
       engineLabel: res.engineLabel,
       fitRating: null
     };
+
+    const ecard = userRow.querySelector("[data-ecard]");
+    ecard.innerHTML = `
+      <div class="verdict-row" data-verdict-row></div>
+      <div class="dual-mixer" aria-label="本則語音文字與語調權重調配">
+        <div class="dm-head">
+          <span class="dm-title">${icon("sliders")} 調整「文字內容 vs. 聲音語調」權重</span>
+          <div class="dm-presets" data-turn-pills>
+            <button type="button" class="dm-pill" data-w="0">純文字 0%</button>
+            <button type="button" class="dm-pill" data-w="50">對半 50%</button>
+            <button type="button" class="dm-pill" data-w="65">★ 推薦 65%</button>
+            <button type="button" class="dm-pill" data-w="100">純語調 100%</button>
+          </div>
+        </div>
+        <div class="dm-slider-row">
+          <span class="dm-side lex" data-lex-lbl></span>
+          <input type="range" class="dm-range" data-turn-range min="0" max="100" step="1" value="${vocalWeightPct}" aria-label="聲音語調權重百分比">
+          <span class="dm-side voc" data-voc-lbl></span>
+        </div>
+        <div class="dm-axis-hint">
+          <span>← 往左：只看說了什麼字</span>
+          <span>往右：只聽聲音語氣 →</span>
+        </div>
+        <div class="pipe-row" style="margin-top:7px" aria-label="AI 情緒判讀視覺流程">
+          <div class="pipe-node">
+            <span class="p-kicker">① 說話文字（<b data-node-lex-w></b>）</span>
+            <div class="p-main" data-node-lex></div>
+          </div>
+          <div class="pipe-arrow">＋</div>
+          <div class="pipe-node">
+            <span class="p-kicker">② 聲音語調（<b data-node-voc-w></b>）</span>
+            <div class="p-main" data-node-voc></div>
+          </div>
+          <div class="pipe-arrow">→</div>
+          <div class="pipe-node accent" data-node-blend-box>
+            <span class="p-kicker">③ 融合主判情緒</span>
+            <div class="p-main" data-node-blend></div>
+          </div>
+        </div>
+        <div class="dm-explain" data-turn-explain></div>
+      </div>
+      <details class="more-fold">
+        <summary>展開 5 種情緒比例 ＆ 單軌獨立判讀（${esc(res.engineLabel)}）</summary>
+        <div class="fold-body">
+          ${res.deltaSummary ? `<div style="font-size:12px;color:var(--accent);font-weight:600;margin-bottom:6px">基準對照：${esc(res.deltaSummary)}</div>` : ""}
+          <div style="font-size:12px;color:var(--mute);margin-bottom:6px" data-track-compare></div>
+          <div class="mini-bars" data-mini-bars></div>
+        </div>
+      </details>`;
+
+    botTyping.remove();
     audioUrlMap.set(uid, audioUrl);
     records.push(rec);
-    saveRecords();
     inspectedUid = uid;
 
     chatHistory.push({ role: "user", text: res.transcript, emo: res.topEmo });
@@ -1363,11 +1512,11 @@ async function handleUserAudio(blob, sourceLabel, opts = {}) {
 
     const replyRow = appendChatHtml(`
       <div class="msg-row ${res.aware ? "aware" : "bot"}">
-        <div class="mini-av ${res.aware ? "aware" : ""}" style="${res.aware ? "" : `background:${sc.avColor}`}">${sc.av}</div>
+        <div class="mini-av ${res.aware ? "aware" : ""}" style="${res.aware ? "" : `background:${sc.avColor}`}" data-reply-av>${sc.av}</div>
         <div class="msg-col">
-          <div class="bubble">
-            ${res.aware ? `<div style="font-size:12px;font-weight:700;color:#b45309;margin-bottom:3px">💡 ${esc(sc.partner)}讀懂空氣了（察覺語氣裡的${esc(res.topEmo)}）</div>` : ""}
-            ${esc(res.reply)}
+          <div class="bubble" data-reply-bubble>
+            <div data-reply-banner></div>
+            <div data-reply-text></div>
           </div>
           <div class="fit-bar" data-fit="${uid}">
             <span>這句回應貼切嗎？</span>
@@ -1377,10 +1526,93 @@ async function handleUserAudio(blob, sourceLabel, opts = {}) {
           </div>
           <details class="more-fold" style="max-width:480px">
             <summary>對照：只看字面的「木頭人」會怎麼回？</summary>
-            <div class="fold-body" style="font-size:12.5px;color:#475569">${esc(sc.obliviousPositive)}</div>
+            <div class="fold-body" style="font-size:12.5px;color:#475569">${esc(res.literalReply || sc.obliviousPositive)}</div>
           </details>
         </div>
       </div>`);
+
+    const applyTurnWeight = (w, syncGlobal = true, persistNow = false) => {
+      const clamped = Math.max(0, Math.min(100, Math.round(Number(w) || 0)));
+      const b = getRecordBlended(rec, clamped);
+      rec.vocalWeight = clamped;
+      rec.probs = b.probs;
+      rec.topEmo = b.topEmo;
+      rec.escalate = b.aware;
+      rec.reply = b.aware ? rec.awareReply : rec.literalReply;
+
+      const isExactMatch = b.topEmo === intendedEmo;
+      const isDirMatch = negGroup.has(intendedEmo) === negGroup.has(b.topEmo);
+      ecard.querySelector("[data-verdict-row]").innerHTML = `
+        <span class="verdict-pill ${isExactMatch ? "match" : "diff"}">
+          ${isExactMatch ? "✓ 精準聽出你的心情！" : isDirMatch ? "○ 方向正確，細類略不同" : "△ 與你設定的心情不同"}
+        </span>
+        <span style="font-size:12px;color:var(--mute)">想表達：<b>${intendedEmo}</b></span>`;
+
+      ecard.querySelector("[data-lex-lbl]").textContent = `文字內容 ${100 - clamped}%`;
+      ecard.querySelector("[data-voc-lbl]").textContent = `聲音語調 ${clamped}%`;
+      const rngEl = ecard.querySelector("[data-turn-range]");
+      if (Number(rngEl.value) !== clamped) rngEl.value = clamped;
+      rngEl.style.background = VoiceCore.rangeTrackStyle(clamped);
+      ecard.querySelectorAll("[data-turn-pills] .dm-pill").forEach(p => {
+        p.classList.toggle("active", Number(p.dataset.w) === clamped);
+      });
+
+      ecard.querySelector("[data-node-lex-w]").textContent = `${100 - clamped}%`;
+      ecard.querySelector("[data-node-lex]").innerHTML = `<span class="tag ${b.lexTopEmo}" style="font-size:11px;padding:1px 6px">${b.lexTopEmo}</span> <span style="font-size:12px">${esc(rec.lexicalNote || "日常語句")}</span>`;
+      ecard.querySelector("[data-node-voc-w]").textContent = `${clamped}%`;
+      ecard.querySelector("[data-node-voc]").innerHTML = `<span class="tag ${b.vocTopEmo}" style="font-size:11px;padding:1px 6px">${b.vocTopEmo}</span> <span style="font-size:12px">${esc(rec.toneNote || "平穩語調")}</span>`;
+      ecard.querySelector("[data-node-blend]").innerHTML = `<span class="tag ${b.topEmo}">${b.topEmo} ${b.probs[b.topEmo]}%</span>`;
+      ecard.querySelector("[data-node-blend-box]").className = `pipe-node ${isExactMatch ? "ok" : "accent"}`;
+
+      const expEl = ecard.querySelector("[data-turn-explain]");
+      expEl.className = `dm-explain is-${b.explainTone}`;
+      expEl.textContent = b.explain;
+
+      ecard.querySelector("[data-track-compare]").textContent =
+        `純文字 0% 主判：${b.lexTopEmo} (${rec.lexicalProbs[b.lexTopEmo]}%) ｜ 純語調 100% 主判：${b.vocTopEmo} (${rec.vocalProbs[b.vocTopEmo]}%)`;
+
+      const sortedEmos = EMOS.slice().sort((a1, a2) => b.probs[a2] - b.probs[a1]);
+      ecard.querySelector("[data-mini-bars]").innerHTML = sortedEmos.map(e => `
+        <div class="mini-bar-row">
+          <span>${e}</span>
+          <div class="mini-bar-track"><div class="mini-bar-fill" style="width:${b.probs[e]}%;background:${EMO_COLOR[e]}"></div></div>
+          <b style="text-align:right">${b.probs[e]}%</b>
+        </div>`).join("");
+
+      const showLiteralTrap = !b.aware && (b.mismatch || negGroup.has(b.vocTopEmo));
+      replyRow.className = `msg-row ${b.aware ? "aware" : "bot"}`;
+      const avEl = replyRow.querySelector("[data-reply-av]");
+      avEl.className = `mini-av ${b.aware ? "aware" : ""}`;
+      avEl.style.background = b.aware ? "" : sc.avColor;
+      const banEl = replyRow.querySelector("[data-reply-banner]");
+      if (b.aware) {
+        banEl.innerHTML = `<div style="font-size:12px;font-weight:700;color:#b45309;margin-bottom:3px">💡 ${esc(sc.partner)}讀懂空氣了（文字 ${100 - clamped}% × 語調 ${clamped}% → 察覺${esc(b.topEmo)}）</div>`;
+      } else if (showLiteralTrap) {
+        banEl.innerHTML = `<div style="font-size:12px;font-weight:700;color:#475569;margin-bottom:3px">🤖 目前偏看字面（語調僅 ${clamped}%）：${esc(sc.partner)}把字面話當真了！</div>`;
+      } else {
+        banEl.innerHTML = "";
+      }
+      replyRow.querySelector("[data-reply-text]").textContent = b.aware ? rec.awareReply : rec.literalReply;
+
+      if (syncGlobal) {
+        vocalWeightPct = clamped;
+        VoiceCore.saveDualWeight(clamped);
+        renderSideWeightUI(clamped);
+      }
+      scheduleSaveRecords(persistNow);
+    };
+
+    turnControllers.set(uid, applyTurnWeight);
+    latestTurnUid = uid;
+    applyTurnWeight(vocalWeightPct, false, true);
+
+    const rng = ecard.querySelector("[data-turn-range]");
+    rng.oninput = e => applyTurnWeight(e.target.value, true, false);
+    rng.onchange = e => applyTurnWeight(e.target.value, true, true);
+    ecard.querySelector("[data-turn-pills]").onclick = e => {
+      const btn = e.target.closest("button[data-w]");
+      if (btn) applyTurnWeight(btn.dataset.w, true, true);
+    };
 
     replyRow.querySelector("[data-fit]").onclick = e => {
       const btn = e.target.closest("button[data-v]");
@@ -1546,7 +1778,7 @@ function renderAdmin() {
 function inspectRecord(r) {
   inspectedUid = r.uid;
   const url = audioUrlMap.get(r.uid);
-  const sorted = EMOS.slice().sort((a, b) => (r.probs?.[b] || 0) - (r.probs?.[a] || 0));
+  const simW = r.vocalWeight ?? vocalWeightPct;
   $("inspector").innerHTML = `
     <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
       <b>${esc(r.who)}</b>
@@ -1556,23 +1788,49 @@ function inspectRecord(r) {
     <div style="background:var(--surface-2);border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:10px;line-height:1.5">
       <div style="color:var(--mute)"><b>對方前一句：</b>「${esc(r.contextBefore || "")}」</div>
       <div style="margin-top:4px"><b>受測者語音逐字稿：</b>「${esc(r.transcript || "")}」</div>
-      <div style="margin-top:4px;color:#1e3a8a"><b>AI 同學回應：</b>「${esc(r.reply || "")}」</div>
+      <div style="margin-top:4px;color:#1e3a8a"><b>AI 同學回應：</b><span id="admSimReply">「${esc(r.reply || "")}」</span></div>
     </div>
     ${url ? `<audio controls src="${url}" style="width:100%;height:38px;margin-bottom:10px"></audio>`
       : `<p class="note" style="margin:0 0 8px">（重新整理頁面後原始音訊不留存於記憶體，但當時的情緒成分與對話完整保存。）</p>`}
-    <div style="display:flex;gap:10px;margin-bottom:8px;font-size:14px">
-      <span>自認心情：<span class="tag ${r.intendedEmo}">${r.intendedEmo}</span></span>
-      <span>AI 聽出：<span class="tag ${r.topEmo}">${r.topEmo} ${r.probs?.[r.topEmo] || 0}%</span></span>
+    <div class="dual-mixer" style="margin-bottom:10px">
+      <div class="dm-head">
+        <span class="dm-title">${icon("sliders")} 模擬權重回放</span>
+        <span id="admSimRatio" style="font-size:12px;font-weight:700;color:#1e40af"></span>
+      </div>
+      <input type="range" class="dm-range" id="admSimRange" min="0" max="100" step="1" value="${simW}" aria-label="模擬權重回放">
+      <div class="dm-axis-hint"><span>0% 純看文字</span><span>65% 雙軌推薦</span><span>100% 純聽語調</span></div>
     </div>
-    <div class="mini-bars" style="margin-bottom:8px">
-      ${sorted.map(e => `
+    <div style="display:flex;gap:10px;margin-bottom:8px;font-size:14px;flex-wrap:wrap" id="admSimTags"></div>
+    <div class="mini-bars" style="margin-bottom:8px" id="admSimBars"></div>
+    <p class="note" style="margin:0"><b>AI 聽到的聲音線索：</b>${esc(r.toneNote || "—")}</p>`;
+
+  const updateAdminSim = w => {
+    const val = Math.max(0, Math.min(100, Math.round(Number(w) || 0)));
+    const b = getRecordBlended(r, val);
+    const rng = $("admSimRange");
+    if (rng) rng.style.background = VoiceCore.rangeTrackStyle(val);
+    if ($("admSimRatio")) $("admSimRatio").textContent = `文字 ${100 - val}% : 語調 ${val}%`;
+    if ($("admSimTags")) {
+      $("admSimTags").innerHTML = `
+        <span>自認心情：<span class="tag ${r.intendedEmo}">${r.intendedEmo}</span></span>
+        <span>模擬判讀：<span class="tag ${b.topEmo}">${b.topEmo} ${b.probs[b.topEmo]}%</span></span>`;
+    }
+    if ($("admSimReply")) {
+      const simRep = b.aware ? (r.awareReply || r.reply) : (r.literalReply || r.blindReply || r.reply);
+      $("admSimReply").textContent = `「${simRep || ""}」`;
+    }
+    if ($("admSimBars")) {
+      const sorted = EMOS.slice().sort((a1, a2) => b.probs[a2] - b.probs[a1]);
+      $("admSimBars").innerHTML = sorted.map(e => `
         <div class="mini-bar-row">
           <span>${e}</span>
-          <div class="mini-bar-track"><div class="mini-bar-fill" style="width:${r.probs?.[e] || 0}%;background:${EMO_COLOR[e]}"></div></div>
-          <b style="text-align:right">${r.probs?.[e] || 0}%</b>
-        </div>`).join("")}
-    </div>
-    <p class="note" style="margin:0"><b>AI 聽到的聲音線索：</b>${esc(r.toneNote || "—")}</p>`;
+          <div class="mini-bar-track"><div class="mini-bar-fill" style="width:${b.probs[e]}%;background:${EMO_COLOR[e]}"></div></div>
+          <b style="text-align:right">${b.probs[e]}%</b>
+        </div>`).join("");
+    }
+  };
+  updateAdminSim(simW);
+  if ($("admSimRange")) $("admSimRange").oninput = e => updateAdminSim(e.target.value);
 }
 
 // ===== 8. 匯出／匯入與事件綁定 =====
@@ -1772,12 +2030,20 @@ $("clearKeyBtn").onclick = () => {
   $("apiMsg").textContent = "已清除目前分頁的金鑰。";
 };
 
+$("sideWeightRange").oninput = e => setGlobalVocalWeight(e.target.value, true, false);
+$("sideWeightRange").onchange = e => setGlobalVocalWeight(e.target.value, true, true);
+$("sideWeightPills").onclick = e => {
+  const b = e.target.closest("button[data-w]");
+  if (b) setGlobalVocalWeight(b.dataset.w, true, true);
+};
+
 $("gemKey").value = aiCfg.gemKey;
 $("gemModel").value = aiCfg.gemModel;
 $("oaiKey").value = aiCfg.oaiKey;
 $("oaiModel").value = aiCfg.oaiModel;
 $("rememberKey").checked = aiCfg.remember;
 $("navCount").textContent = records.length;
+renderSideWeightUI(vocalWeightPct);
 renderProviderUI();
 drawIdleWave();
 startScene("S1");
