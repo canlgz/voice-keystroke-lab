@@ -111,18 +111,61 @@ document.addEventListener("DOMContentLoaded", () =>
       .replace(/^(喔|唉|呵)[，,\s]*/g, "")
       .trim();
 
-    const posWords = ["幫了超大的忙", "幫了大忙", "超罩", "太罩", "太棒", "好棒", "超棒", "真輕鬆", "一點都不難", "超有信心", "算通了", "太好", "謝啦", "謝謝", "好啊快去", "壓軸", "加演", "開心", "驚喜", "讚", "哇", "耶", "哈哈"];
-    const calmWords = ["沒關係", "還好", "還可以", "收到", "知道了", "先這樣", "我收尾", "我自己弄完", "我自己一個人弄完", "我自己熬夜改完", "你先去", "你去買", "慢慢逛", "確認一下", "看完而已"];
-    const angWords = ["太扯", "太誇張", "亂七八糟", "煩死", "背不完", "整週消失", "怎麼又是", "為什麼每次", "還要去買", "三個小時了", "氣死", "火大", "離譜", "搞什麼"];
-    const sadWords = ["死定了", "看不懂", "沒人在乎", "算了", "隨便", "熬夜", "心累", "委屈", "崩潰", "完蛋"];
-    const ironyWords = ["居然又", "從頭到尾都是我", "不過才"];
+    const negPrefixRe = /(?:一點也不|一點都不|根本不|完全不|才不|並不|哪有|怎麼可能|才沒|不|沒|別)$/;
+    const hasNegBefore = word => {
+      const idx = clean.indexOf(word);
+      if (idx <= 0) return false;
+      const prev = clean.slice(Math.max(0, idx - 5), idx).replace(/[，,\s]/g, "");
+      return negPrefixRe.test(prev);
+    };
 
-    const countHits = arr => arr.reduce((acc, w) => acc + (clean.includes(w) ? 1 : 0), 0);
-    const cPos = countHits(posWords);
-    const cCalm = countHits(calmWords);
-    const cAng = countHits(angWords);
-    const cSad = countHits(sadWords);
-    const cIrony = countHits(ironyWords);
+    const posWords = [
+      "幫了超大的忙", "幫了大忙", "幫了我大忙", "還真是幫了", "超罩", "太罩", "太棒", "好棒", "真棒",
+      "好厲害", "超強", "真輕鬆", "超有信心", "算通了", "太好了", "太好", "謝啦", "謝謝", "感謝",
+      "好啊快去", "壓軸", "加演", "開心", "高興", "驚喜", "喜歡", "滿意", "舒服", "太讚", "好爽",
+      "辛苦了", "終於", "順利", "不錯耶", "讚", "哇", "耶", "哈哈"
+    ];
+    const calmWords = [
+      "沒關係", "沒事", "不用管我", "不用擔心", "還好", "還可以", "還行", "差不多", "收到", "知道了",
+      "了解", "好喔", "先這樣", "我收尾", "我自己弄完", "我自己一個人弄完", "我自己熬夜改完",
+      "我自己弄", "我自己做", "你先去", "你去買", "你去忙", "你忙你的", "慢慢逛", "確認一下",
+      "看完而已", "都好", "都可以", "普通"
+    ];
+    const negFlippable = ["難", "麻煩", "問題", "擔心", "生氣", "氣死", "煩", "累"];
+    const angWords = [
+      "太扯", "太誇張", "離譜", "亂七八糟", "煩死", "氣死", "火大", "不爽", "生氣", "背不完",
+      "整週消失", "整周消失", "怎麼又是", "為什麼每次", "還要去買", "三個小時了", "搞什麼",
+      "開什麼玩笑", "有沒有搞錯", "在幹嘛", "憑什麼", "受夠了", "太過分", "白目", "超雷",
+      "莫名其妙", "夠了沒", "爛死", "討厭", "靠北", "神經病"
+    ];
+    const sadWords = [
+      "死定了", "完蛋", "沒救了", "看不懂", "做不完", "沒人在乎", "沒人理", "算了", "隨便",
+      "不想講", "不想管", "放棄", "熬夜", "心累", "好累", "累死", "委屈", "難過", "想哭",
+      "崩潰", "心酸", "一個人扛", "好煩", "無奈"
+    ];
+    const anxWords = ["怎麼辦", "來不及", "緊張", "擔心", "害怕", "不確定", "不知道", "萬一", "考不好", "糟糕", "怕"];
+    const ironyWords = ["好棒棒", "還真是謝謝", "真是謝謝你", "真會挑時間", "居然又", "從頭到尾都是我", "不過才"];
+
+    let cPos = 0, cCalm = 0, cAng = 0, cSad = 0, cAnx = 0, cIrony = 0, cNegatedPos = 0;
+
+    // 追蹤已經計算的區域避免重疊過度計分，同時偵測否定詞反轉
+    for (const w of posWords) {
+      if (!clean.includes(w)) continue;
+      if (hasNegBefore(w)) cNegatedPos++;
+      else cPos++;
+    }
+    for (const w of negFlippable) {
+      if (clean.includes(w) && hasNegBefore(w)) {
+        // 如「一點都不難」「沒問題」「不用擔心」「不生氣」
+        cCalm++;
+        if (w === "難" || w === "問題") cPos++;
+      }
+    }
+    for (const w of calmWords) { if (clean.includes(w)) cCalm++; }
+    for (const w of angWords) { if (clean.includes(w) && !hasNegBefore(w)) cAng++; }
+    for (const w of sadWords) { if (clean.includes(w) && !hasNegBefore(w)) cSad++; }
+    for (const w of anxWords) { if (clean.includes(w) && !hasNegBefore(w)) cAnx++; }
+    for (const w of ironyWords) { if (clean.includes(w)) cIrony++; }
 
     let probs;
     let lexSummary = "字面接近一般平靜日常陳述";
@@ -131,29 +174,40 @@ document.addEventListener("DOMContentLoaded", () =>
         "喜悅興奮": 0, "真誠溫暖": 0, "平靜中性": 0, "冷淡敷衍": 0, "反諷嘲弄": 0,
         "憤怒激動": 0, "壓抑不滿": 0, "委屈難過": 0, "疲倦無奈": 0, "焦慮猶豫": 0
       };
-      if (cAng > 0 && cAng >= cPos) {
+      if (cNegatedPos > 0 && cPos === 0) {
+        p["壓抑不滿"] = 48;
+        p["委屈難過"] = 24;
+        p["冷淡敷衍"] = 18;
+        p["平靜中性"] = 10;
+        lexSummary = "字面使用否定句否定正向詞（如『一點都不開心』），實質表達不滿或低落";
+      } else if (cAng > 0 && cAng >= cPos) {
         p["憤怒激動"] = 58 + Math.min(20, cAng * 6);
         p["壓抑不滿"] = 22;
         p["焦慮猶豫"] = 12;
         p["平靜中性"] = 8;
         lexSummary = "字面出現明顯抱怨與抗議詞彙，直接表達憤怒不滿";
-      } else if (cSad >= 2 && cPos === 0) {
-        p["焦慮猶豫"] = 36;
-        p["委屈難過"] = 32;
-        p["疲倦無奈"] = 24;
-        p["平靜中性"] = 8;
-        lexSummary = "字面出現無力、挫折或放棄詞彙，偏向委屈與焦慮";
+      } else if ((cSad >= 2 || (cSad === 1 && cCalm === 0)) && cPos === 0) {
+        p["委屈難過"] = 38;
+        p["疲倦無奈"] = 34;
+        p["焦慮猶豫"] = cAnx > 0 ? 22 : 18;
+        p["平靜中性"] = 10;
+        lexSummary = "字面出現無力、挫折或放棄詞彙，偏向委屈與無奈";
+      } else if (cAnx > 0 && cPos === 0) {
+        p["焦慮猶豫"] = 62;
+        p["疲倦無奈"] = 20;
+        p["平靜中性"] = 18;
+        lexSummary = "字面出現擔心、不確定或著急詞彙，呈現焦慮猶豫";
       } else if (cPos > 0 && cIrony === 0) {
         p["喜悅興奮"] = 48 + Math.min(18, cPos * 5);
         p["真誠溫暖"] = 36;
         p["平靜中性"] = 16;
         lexSummary = "字面含正向稱讚或感謝詞彙，單看文字會以為很開心";
       } else if (cIrony > 0) {
-        p["平靜中性"] = 34;
-        p["壓抑不滿"] = 28;
-        p["反諷嘲弄"] = 22;
+        p["平靜中性"] = 30;
+        p["壓抑不滿"] = 26;
+        p["反諷嘲弄"] = 28;
         p["冷淡敷衍"] = 16;
-        lexSummary = "字面夾帶轉折語氣副詞與現實反差，文字本身已略帶抱怨感";
+        lexSummary = "字面夾帶轉折語氣副詞或誇張反話感，文字本身已略帶嘲諷";
       } else if (cSad === 1 && cCalm > 0) {
         p["平靜中性"] = 46;
         p["真誠溫暖"] = 22;
@@ -173,18 +227,29 @@ document.addEventListener("DOMContentLoaded", () =>
       probs = normalizeProbMap(p, Object.keys(p), "平靜中性");
     } else {
       const p = { "真心開心": 0, "平靜自然": 0, "冷淡嘲諷": 0, "激動生氣": 0, "放棄委屈": 0 };
-      if (cAng > 0 && cAng >= cPos) {
+      if (cNegatedPos > 0 && cPos === 0) {
+        p["放棄委屈"] = 46;
+        p["激動生氣"] = 30;
+        p["冷淡嘲諷"] = 14;
+        p["平靜自然"] = 10;
+        lexSummary = "字面出現否定句否定正向詞（如『一點都不開心』），單看文字即為負向不滿";
+      } else if (cAng > 0 && cAng >= cPos) {
         p["激動生氣"] = 66 + Math.min(16, cAng * 5);
         p["放棄委屈"] = 16;
         p["冷淡嘲諷"] = 10;
         p["平靜自然"] = 8;
         lexSummary = "字面含抱怨與指責字眼，單看文字也呈現生氣抗議";
-      } else if (cSad >= 2 && cPos === 0) {
+      } else if ((cSad >= 2 || (cSad === 1 && cCalm === 0) || cAnx >= 2) && cPos === 0) {
         p["放棄委屈"] = 58 + Math.min(16, cSad * 5);
         p["平靜自然"] = 22;
         p["激動生氣"] = 12;
         p["冷淡嘲諷"] = 8;
-        lexSummary = "字面含崩潰、算了或死定了等詞彙，明顯呈現無力委屈";
+        lexSummary = "字面含崩潰、算了或沒關係等疲累詞彙，明顯呈現無力委屈";
+      } else if (cAnx > 0 && cPos === 0) {
+        p["放棄委屈"] = 52;
+        p["平靜自然"] = 32;
+        p["激動生氣"] = 16;
+        lexSummary = "字面含擔心、來不及或怎麼辦等焦慮字眼";
       } else if (cPos > 0 && cIrony === 0) {
         p["真心開心"] = 72 + Math.min(14, cPos * 4);
         p["平靜自然"] = 22;
@@ -195,7 +260,7 @@ document.addEventListener("DOMContentLoaded", () =>
         p["平靜自然"] = 28;
         p["真心開心"] = 16;
         p["放棄委屈"] = 14;
-        lexSummary = "字面句構含轉折對比感，純文字已隱約透出不以為然";
+        lexSummary = "字面句構含轉折對比或誇張稱讚感，純文字已隱約透出酸意";
       } else if (cCalm > 0) {
         p["平靜自然"] = 58;
         p["真心開心"] = 18;
@@ -1010,6 +1075,57 @@ document.addEventListener("DOMContentLoaded", () =>
     };
   }
 
+  let localSttAvailable = false;
+  let localSttModel = "";
+
+  async function probeLocalStt() {
+    const urls = location.protocol.startsWith("http")
+      ? ["/api/capabilities"]
+      : ["http://127.0.0.1:8770/api/capabilities"];
+    for (const u of urls) {
+      const ctrl = new AbortController();
+      const tid = setTimeout(() => ctrl.abort(), 900);
+      try {
+        const r = await fetch(u, { cache: "no-store", signal: ctrl.signal });
+        clearTimeout(tid);
+        if (r.ok) {
+          const j = await r.json();
+          localSttAvailable = Boolean(j?.local_stt);
+          localSttModel = j?.model || "";
+          return localSttAvailable;
+        }
+      } catch (e) {
+        clearTimeout(tid);
+      }
+    }
+    return false;
+  }
+
+  async function transcribeLocalWav(wav16kB64) {
+    if (!wav16kB64) return "";
+    const url = location.protocol.startsWith("http")
+      ? "/api/local-stt"
+      : "http://127.0.0.1:8770/api/local-stt";
+    const ctrl = new AbortController();
+    const tid = setTimeout(() => ctrl.abort(), 9500);
+    try {
+      const r = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ wav16k_b64: wav16kB64 }),
+        signal: ctrl.signal
+      });
+      clearTimeout(tid);
+      if (!r.ok) return "";
+      const j = await r.json();
+      if (j && j.ok) localSttAvailable = true;
+      return (j && j.ok && typeof j.text === "string") ? j.text.trim() : "";
+    } catch (e) {
+      clearTimeout(tid);
+      return "";
+    }
+  }
+
   window.VoiceCore = {
     autoUpgradeFileOrigin,
     getWarmMicStream,
@@ -1031,6 +1147,10 @@ document.addEventListener("DOMContentLoaded", () =>
     analyzeChineseLexical,
     blendDualTrack,
     extractProsodyFeatures,
-    scoreContinuousProsody
+    scoreContinuousProsody,
+    probeLocalStt,
+    hasLocalStt: () => localSttAvailable,
+    getLocalSttModel: () => localSttModel,
+    transcribeLocalWav
   };
 })();

@@ -143,7 +143,7 @@
 <body>
 <header class="top">
   <h1>純語調解析室</h1>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v3.8</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v3.9</span>
   <nav class="tabs" aria-label="實驗三支線切換">
     <a href="index.html"><i data-ic="mic"></i> 語音對話測試</a>
     <a href="打字語氣測試.html"><i data-ic="kbd"></i> 打字節奏測試</a>
@@ -225,7 +225,7 @@
         <div class="provider-tabs" id="provTabs" role="tablist">
           <button type="button" class="prov-tab" data-prov="gemini" aria-selected="true">Gemini</button>
           <button type="button" class="prov-tab" data-prov="openai" aria-selected="false">OpenAI</button>
-          <button type="button" class="prov-tab" data-prov="local" aria-selected="false">純物理聲學</button>
+          <button type="button" class="prov-tab" data-prov="local" aria-selected="false">本機雙軌</button>
         </div>
 
         <div id="gemFields" class="api-row">
@@ -417,7 +417,7 @@ function syncProsodyServer() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v3.8 · ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v3.9 · ${j.count} 筆`;
     }).catch(() => {});
   }
 }
@@ -670,7 +670,7 @@ async function runOpenAIDissect(wavB64, modelName, ac, baseline, useDualAudio) {
   return normalizeDissection(JSON.parse(m[0]), `OpenAI (${modelName})`, deltaSummary);
 }
 
-function runLocalAcousticDissect(ac, baseline, presetText, isPreset = false, recordSample = true) {
+function runLocalAcousticDissect(ac, baseline, presetText, isPreset = false, recordSample = true, engineNameOverride = "") {
   const scored = VoiceCore.scoreContinuousProsody(ac, {
     baseline,
     isPreset,
@@ -678,9 +678,10 @@ function runLocalAcousticDissect(ac, baseline, presetText, isPreset = false, rec
     recordSample
   });
   const lexRes = VoiceCore.analyzeChineseLexical(presetText || "", "emo10");
+  const engLabel = engineNameOverride || (lexRes.hasLexical && !isPreset ? "本機 Whisper＋聲學（v3.9）" : "純物理聲學（DSP v3.9）");
 
   return normalizeDissection({
-    transcript: presetText || "（純物理引擎未轉寫；貼上免費 Gemini Key 可自動轉寫，或直接在軌道 A 補填你說的話）",
+    transcript: presetText || "（本機未偵測到清晰語音文字；可直接在軌道 A 補填你說的話）",
     has_lexical: lexRes.hasLexical,
     paralinguistic_cues: scored.cues,
     segments: [{
@@ -700,14 +701,14 @@ function runLocalAcousticDissect(ac, baseline, presetText, isPreset = false, rec
     dimensions: scored.dimensions,
     model_reasoning: scored.reasoning,
     coaching_tip: scored.tip
-  }, "純物理聲學（DSP v3.8）", scored.deltaSummary);
+  }, engLabel, scored.deltaSummary);
 }
 
 // ===== 4. 執行剖析 & 跨模型 PK =====
-async function executeEngine(engineSpec, wavB64, ac, baseline, useDual, presetText, isPreset = false) {
+async function executeEngine(engineSpec, wavB64, ac, baseline, useDual, presetText, isPreset = false, engineNameOverride = "") {
   if (engineSpec.type === "gemini") return await runGeminiDissect(wavB64, engineSpec.model, ac, baseline, useDual);
   if (engineSpec.type === "openai") return await runOpenAIDissect(wavB64, engineSpec.model, ac, baseline, useDual);
-  return runLocalAcousticDissect(ac, baseline, presetText, isPreset, true);
+  return runLocalAcousticDissect(ac, baseline, presetText, isPreset, true, engineNameOverride);
 }
 
 function getDefaultEngineSpec() {
@@ -734,13 +735,29 @@ async function processAudioBlob(blob, sourceName, opts = {}) {
     const useDual = Boolean(baseline && baseline.refWav16kB64 && !opts.isPreset);
 
     const spec = getDefaultEngineSpec();
+    let lexText = opts.presetText || "";
+    let localEngOverride = "";
+    if (spec.type === "local" && !lexText) {
+      $("reportStage").innerHTML = `<div class="r-card loading-overlay">正在由本機 Whisper 辨識你說出的句子並同步分析聲波語調…</div>`;
+      const wav16k = VoiceCore.encodeWavBase64FromFloat(prep.trimmedSamples, prep.sr, 16000);
+      const sttText = await VoiceCore.transcribeLocalWav(wav16k);
+      if (sttText) {
+        lexText = sttText;
+        localEngOverride = "本機 Whisper＋聲學（v3.9）";
+      }
+    }
+
     let mainRun;
     try {
-      mainRun = await executeEngine(spec, prep.wavB64, metrics, baseline, useDual, opts.presetText, Boolean(opts.isPreset));
+      mainRun = await executeEngine(spec, prep.wavB64, metrics, baseline, useDual, lexText, Boolean(opts.isPreset), localEngOverride);
     } catch (apiErr) {
-      $("errMsg").textContent = `雲端呼叫失敗（${apiErr.message}），已改用純物理聲學結果。`;
+      $("errMsg").textContent = `雲端呼叫失敗（${apiErr.message}），已改用本機雙軌剖析結果。`;
       $("errMsg").style.display = "block";
-      mainRun = runLocalAcousticDissect(metrics, baseline, opts.presetText, Boolean(opts.isPreset), true);
+      if (!lexText) {
+        const wav16k = VoiceCore.encodeWavBase64FromFloat(prep.trimmedSamples, prep.sr, 16000);
+        lexText = await VoiceCore.transcribeLocalWav(wav16k);
+      }
+      mainRun = runLocalAcousticDissect(metrics, baseline, lexText, Boolean(opts.isPreset), true, lexText ? "本機 Whisper＋聲學（v3.9）" : "");
     }
 
     const uid = uidGen();
@@ -788,7 +805,17 @@ async function runAdditionalModelOnRecord(uid, engineSpec) {
     const prep = VoiceCore.prepareAudioForAI(audioBuf, 24000);
     const baseline = rec.isPreset ? null : VoiceCore.getVoiceBaseline("default");
     const useDual = Boolean(baseline && baseline.refWav16kB64 && !rec.isPreset);
-    const newRun = await executeEngine(engineSpec, prep.wavB64, rec.acoustics, baseline, useDual, rec.runs[0]?.transcript, Boolean(rec.isPreset));
+    let textHint = rec.runs[0]?.hasLexical ? rec.runs[0]?.transcript : "";
+    let localEngOverride = "";
+    if (engineSpec.type === "local" && !textHint && !rec.isPreset) {
+      const wav16k = VoiceCore.encodeWavBase64FromFloat(prep.trimmedSamples, prep.sr, 16000);
+      const sttText = await VoiceCore.transcribeLocalWav(wav16k);
+      if (sttText) {
+        textHint = sttText;
+        localEngOverride = "本機 Whisper＋聲學（v3.9）";
+      }
+    }
+    const newRun = await executeEngine(engineSpec, prep.wavB64, rec.acoustics, baseline, useDual, textHint, Boolean(rec.isPreset), localEngOverride);
     rec.runs = rec.runs.filter(r => r.engineLabel !== newRun.engineLabel);
     rec.runs.push(newRun);
     saveRecords();
@@ -1113,7 +1140,7 @@ function renderReport(rec) {
               <span id="lexNodeTag"></span>
               <span id="lexNodeLine" style="font-size:12.5px;color:#334155">「${esc(run.customLexText || run.transcript)}」</span>
             </div>
-            ${!run.hasLexical ? `<input type="text" id="inlineLexInput" class="inline-lex-inp" value="${esc(run.customLexText || "")}" placeholder="無金鑰實錄可在此補填剛說的句子（如：你幫了大忙耶）即時融合">` : ""}
+            <input type="text" id="inlineLexInput" class="inline-lex-inp" value="${esc(run.customLexText || (run.hasLexical ? run.transcript : ""))}" placeholder="可補填或微調你剛說的句子（即時參與雙軌融合）">
           </div>
           <div class="pipe-arrow">＋</div>
           <div class="pipe-node">
@@ -1594,11 +1621,21 @@ function renderProviderUI() {
     btn.className = "engine-btn ready";
     btn.textContent = `✓ OpenAI (${aiCfg.oaiModel})`;
   } else if (p === "local") {
-    btn.className = "engine-btn warn";
-    btn.textContent = "⚠️ 免金鑰物理聲波估算（點此接 AI 真聽音）";
+    if (VoiceCore.hasLocalStt()) {
+      btn.className = "engine-btn ready";
+      btn.textContent = "✓ 本機雙軌（Whisper 轉字＋聲波・免金鑰）";
+    } else {
+      btn.className = "engine-btn warn";
+      btn.textContent = "⚠️ 免金鑰物理聲波估算（點此接 AI 真聽音）";
+    }
   } else {
-    btn.className = "engine-btn warn";
-    btn.textContent = "⚠️ 免金鑰物理聲波估算（點此貼 Gemini / OpenAI 金鑰）";
+    if (VoiceCore.hasLocalStt()) {
+      btn.className = "engine-btn ready";
+      btn.textContent = "✓ 本機雙軌已就緒（或點此貼雲端金鑰）";
+    } else {
+      btn.className = "engine-btn warn";
+      btn.textContent = "⚠️ 免金鑰物理聲波估算（點此貼 Gemini / OpenAI 金鑰）";
+    }
   }
 }
 
@@ -1778,6 +1815,7 @@ drawIdleMiniWave();
 
 renderHistList();
 VoiceCore.autoUpgradeFileOrigin();
+VoiceCore.probeLocalStt().then(() => renderProviderUI());
 VoiceCore.initMicPermissionWatcher(() => { updateMicReadyUI(); resetMicBtn(); });
 if (records.length) {
   activeUid = records[0].uid;
