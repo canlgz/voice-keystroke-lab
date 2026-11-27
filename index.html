@@ -213,7 +213,7 @@
 <body>
 <header class="top">
   <h1>聽得出真心話嗎？</h1>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v3.7</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v3.8</span>
   <nav class="tabs" aria-label="實驗三支線切換">
     <a href="index.html" aria-current="page"><i data-ic="mic"></i> 語音對話測試</a>
     <a href="打字語氣測試.html"><i data-ic="kbd"></i> 打字節奏測試</a>
@@ -574,7 +574,7 @@ const syncLocalFile = () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v3.7 · ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v3.8 · ${j.count} 筆`;
     }).catch(() => {});
   }
 };
@@ -588,73 +588,9 @@ const saveRecords = () => {
 const whoNow = () => $("who").value.trim() || "同學甲";
 const uidGen = () => "vs_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6);
 
-// ===== 3. 說話者物理特徵量測 & 證據優先聽辨提示詞 =====
-function estimatePitchHz(frame, sr) {
-  let rms = 0;
-  for (let i = 0; i < frame.length; i++) rms += frame[i] * frame[i];
-  if (Math.sqrt(rms / frame.length) < 0.015) return null;
-  const minLag = Math.floor(sr / 420), maxLag = Math.floor(sr / 75);
-  let bestLag = -1, bestCorr = 0;
-  for (let lag = minLag; lag <= maxLag; lag++) {
-    let sum = 0, e1 = 0, e2 = 0;
-    for (let i = 0; i + lag < frame.length; i++) {
-      const a = frame[i], b = frame[i + lag];
-      sum += a * b; e1 += a * a; e2 += b * b;
-    }
-    const corr = sum / (Math.sqrt(e1 * e2) + 1e-8);
-    if (corr > bestCorr) { bestCorr = corr; bestLag = lag; }
-  }
-  return bestCorr > 0.60 && bestLag > 0 ? sr / bestLag : null;
-}
-
+// ===== 3. 說話者連續多特徵聲學量測 & 證據優先聽辨提示詞 =====
 function measureAudioAcoustics(samples, sr, rawMetrics) {
-  const hop = Math.floor(sr * 0.02), win = Math.floor(sr * 0.04);
-  let maxRms = 0;
-  const rmsArr = [], f0s = [];
-  for (let i = 0; i + win <= samples.length; i += hop) {
-    let s = 0;
-    for (let j = 0; j < win; j++) s += samples[i + j] * samples[i + j];
-    const r = Math.sqrt(s / win);
-    if (r > maxRms) maxRms = r;
-    rmsArr.push(r);
-    if (i % (hop * 2) === 0) {
-      const f0 = estimatePitchHz(samples.subarray(i, i + win), sr);
-      if (f0) f0s.push(f0);
-    }
-  }
-  const th = Math.max(0.012, maxRms * 0.12);
-  let i0 = 0, i1 = rmsArr.length - 1;
-  while (i0 < rmsArr.length && rmsArr[i0] < th) i0++;
-  while (i1 > i0 && rmsArr[i1] < th) i1--;
-  const active = rmsArr.slice(i0, i1 + 1);
-  const dur = Math.max(0.3, active.length * 0.02);
-  let pauses = 0, curSilent = 0;
-  for (const r of active) {
-    if (r < th) curSilent += 0.02;
-    else { if (curSilent >= 0.24) pauses++; curSilent = 0; }
-  }
-  const voiced = active.filter(r => r >= th);
-  const normMeanDb = +(20 * Math.log10((voiced.reduce((a, b) => a + b, 0) / Math.max(1, voiced.length)) + 1e-6)).toFixed(1);
-  let nuclei = 0, prevUp = false;
-  const nucTh = Math.max(th * 1.35, maxRms * 0.18);
-  for (let i = i0 + 1; i <= i1; i++) {
-    const up = rmsArr[i] > rmsArr[i - 1];
-    if (prevUp && !up && rmsArr[i - 1] >= nucTh) nuclei++;
-    prevUp = up;
-  }
-  const sylPerSec = +(nuclei / Math.max(0.3, dur)).toFixed(1);
-  f0s.sort((a, b) => a - b);
-  const meanF0 = f0s.length ? Math.round(f0s.reduce((a, b) => a + b, 0) / f0s.length) : 165;
-  const f0Span = f0s.length >= 5 ? Math.round(f0s[Math.floor(f0s.length * 0.9)] - f0s[Math.floor(f0s.length * 0.1)]) : 40;
-  const semitones = (f0s.length >= 5 && f0s[Math.floor(f0s.length * 0.1)] > 40)
-    ? +(12 * Math.log2(f0s[Math.floor(f0s.length * 0.9)] / f0s[Math.floor(f0s.length * 0.1)])).toFixed(1) : 0;
-  return {
-    dur: +dur.toFixed(2), pauses, meanF0, f0Span, semitones, sylPerSec, maxRms,
-    meanDb: normMeanDb,
-    rawMeanDb: rawMetrics?.rawMeanDb ?? normMeanDb,
-    rawMaxRms: rawMetrics?.rawMaxRms ?? maxRms,
-    crestDb: rawMetrics?.crestDb ?? 8
-  };
+  return VoiceCore.extractProsodyFeatures(samples, sr, rawMetrics).metrics;
 }
 
 // 校園情境對話式情緒聽辨提示詞（支援雙音檔基準對照＋證據優先＋防分數稀釋）
@@ -912,38 +848,28 @@ async function callOpenAIAudio(wavB64, scene, ac, baseline, useDualAudio) {
   throw lastErr || new Error("OpenAI 無可用音訊模型");
 }
 
-// ===== 4C. 本機免金鑰聲學＋基準校準辨識備援 =====
-function localFallbackAnalyze(ac, scene, baseline, presetLine) {
-  const delta = baseline ? VoiceCore.formatBaselineDelta(ac, baseline) : null;
-  const { dur, pauses, meanF0, meanDb, rawMeanDb, maxRms, rawMaxRms } = ac;
-  const f0Up = delta ? delta.f0Pct >= 10 : meanF0 >= 234;
-  const quietRaw = (baseline ? (delta && delta.dbDiff <= -2.5) : (rawMaxRms <= 0.165 || rawMeanDb <= -23.0));
-
-  let probs;
-  if (pauses >= 3 && (quietRaw || dur >= 6.8 && rawMeanDb <= -19.5)) {
-    probs = { "真心開心": 2, "平靜自然": 10, "冷淡嘲諷": 24, "激動生氣": 2, "放棄委屈": 62 };
-  } else if (pauses >= 2 && quietRaw) {
-    probs = { "真心開心": 4, "平靜自然": 12, "冷淡嘲諷": 20, "激動生氣": 4, "放棄委屈": 60 };
-  } else if (pauses >= 2 || (pauses >= 1 && dur >= 5.6 && maxRms < 0.36)) {
-    probs = { "真心開心": 6, "平靜自然": 12, "冷淡嘲諷": 54, "激動生氣": 8, "放棄委屈": 20 };
-  } else if ((delta && delta.dbDiff >= 3.5 && pauses === 0) || rawMaxRms >= 0.315 || rawMeanDb >= -15.4) {
-    probs = { "真心開心": 14, "平靜自然": 8, "冷淡嘲諷": 12, "激動生氣": 60, "放棄委屈": 6 };
-  } else if ((f0Up && rawMeanDb >= -21) || (meanF0 >= 234 && meanDb >= -17.4) || (meanDb >= -19.8 && meanDb <= -18.5 && maxRms >= 0.23)) {
-    probs = { "真心開心": 58, "平靜自然": 22, "冷淡嘲諷": 8, "激動生氣": 8, "放棄委屈": 4 };
-  } else {
-    probs = { "真心開心": 18, "平靜自然": 56, "冷淡嘲諷": 10, "激動生氣": 6, "放棄委屈": 10 };
-  }
-
+// ===== 4C. 本機免金鑰連續多特徵聲學辨識 =====
+function localFallbackAnalyze(ac, scene, baseline, presetLine, isPreset = false) {
+  const scored = VoiceCore.scoreContinuousProsody(ac, {
+    baseline,
+    isPreset,
+    who: whoNow(),
+    recordSample: !isPreset
+  });
+  const probs = scored.emo5;
   const neg = probs["冷淡嘲諷"] + probs["激動生氣"] + probs["放棄委屈"];
   const replyMap = {
     "冷淡嘲諷": "欸等等…聽你拉長音又停頓的口氣好像在酸我耶 😅 是不是我剛剛太白目了？對不起啦我馬上補做！",
-    "激動生氣": "哇先別生氣！！聽你聲音超火大，這次真的是我們沒處理好，我現在馬上幫你想辦法補救！",
+    "激動生氣": "哇先別生氣！！聽你聲音火氣好大，這次真的是我們沒處理好，我現在馬上幫你想辦法補救！",
     "放棄委屈": "欸你聲音聽起來好累好委屈喔…不要自己一個人硬扛啦，我留下來陪你一起弄完！",
     "真心開心": "太好啦！！聽你聲音這麼嗨我就放心了，那我們就照這樣衝一波 🙌",
     "平靜自然": "好喔收到！聽起來進度滿穩的，有需要幫忙隨時跟我說一聲～"
   };
   const top = EMOS.slice().sort((a, b) => probs[b] - probs[a])[0];
-  const rawTranscript = presetLine || `（參考句：${scene.refLine}）`;
+  const freeFormLocal = !isPreset && scene.id === "S4" && !presetLine;
+  const rawTranscript = freeFormLocal
+    ? "（免金鑰實錄未轉寫；可下方補填你剛講的話）"
+    : (presetLine || `（參考句：${scene.refLine}）`);
   const lexRes = VoiceCore.analyzeChineseLexical(rawTranscript, "emo5");
   const lexTop = EMOS.slice().sort((a, b) => lexRes.probs[b] - lexRes.probs[a])[0];
   const literalReply = (neg >= 45 && (lexTop === "真心開心" || lexTop === "平靜自然"))
@@ -957,13 +883,13 @@ function localFallbackAnalyze(ac, scene, baseline, presetLine) {
     lexical_probs: lexRes.probs,
     vocal_probs: probs,
     probs,
-    lexical_conflict: neg >= 45 && (lexTop === "真心開心" || lexTop === "平靜自然"),
-    tone_note: `長度 ${dur.toFixed(1)}s、停頓 ${pauses} 次、平均音高 ${meanF0}Hz、原始音量 ${rawMeanDb}dB。`,
+    lexical_conflict: lexRes.hasLexical && neg >= 45 && (lexTop === "真心開心" || lexTop === "平靜自然"),
+    tone_note: scored.vocalTone,
     read_the_room: neg >= 45,
     aware_reply: replyMap[top],
     literal_reply: literalReply,
     reply: replyMap[top]
-  }, "內建聲學＋音高（免金鑰）", delta?.summary || "", scene);
+  }, "內建聲學＋音高（DSP v3.8）", scored.deltaSummary, scene);
 }
 
 // ===== 5. 校園情境卡片與對話互動 =====
@@ -1419,7 +1345,7 @@ async function handleUserAudio(blob, sourceLabel, opts = {}) {
       $("dockStatus").textContent = `OpenAI（${aiCfg.oaiModel}）分析中…`;
       res = await callOpenAIAudio(prep.wavB64, sc, ac, baseline, useDual);
     } else {
-      res = localFallbackAnalyze(ac, sc, baseline, opts.presetLine);
+      res = localFallbackAnalyze(ac, sc, baseline, opts.presetLine, Boolean(opts.isPreset));
     }
 
     userRow.querySelector("[data-stt]").textContent = `「${res.transcript}」`;
@@ -1479,6 +1405,7 @@ async function handleUserAudio(blob, sourceLabel, opts = {}) {
           <div class="pipe-node">
             <span class="p-kicker">① 說話文字（<b data-node-lex-w></b>）</span>
             <div class="p-main" data-node-lex></div>
+            ${!res.hasLexical ? `<input type="text" class="inline-lex-inp" data-turn-lex-inp placeholder="無金鑰自由講：補填剛說的句子即時測反差">` : ""}
           </div>
           <div class="pipe-arrow">＋</div>
           <div class="pipe-node">
@@ -1613,6 +1540,19 @@ async function handleUserAudio(blob, sourceLabel, opts = {}) {
       const btn = e.target.closest("button[data-w]");
       if (btn) applyTurnWeight(btn.dataset.w, true, true);
     };
+    const turnLexInp = ecard.querySelector("[data-turn-lex-inp]");
+    if (turnLexInp) {
+      turnLexInp.oninput = e => {
+        const txt = e.target.value;
+        const lr = VoiceCore.analyzeChineseLexical(txt, "emo5");
+        rec.lexicalProbs = lr.probs;
+        rec.hasLexical = lr.hasLexical;
+        rec.lexicalNote = lr.lexSummary;
+        userRow.querySelector("[data-stt]").textContent = txt.trim() ? `「${txt.trim()}」` : `「${res.transcript}」`;
+        applyTurnWeight(rec.vocalWeight ?? vocalWeightPct, false, false);
+      };
+      turnLexInp.onchange = () => saveRecords();
+    }
 
     replyRow.querySelector("[data-fit]").onclick = e => {
       const btn = e.target.closest("button[data-v]");
@@ -1653,11 +1593,11 @@ function renderProviderUI() {
     btn.className = "engine-btn ready";
     btn.textContent = `✓ OpenAI (${aiCfg.oaiModel})`;
   } else if (p === "local") {
-    btn.className = "engine-btn";
-    btn.textContent = "本機聲學（點此改接雲端 AI）";
+    btn.className = "engine-btn warn";
+    btn.textContent = "⚠️ 免金鑰聲波估算（點此接 AI 真聽音）";
   } else {
     btn.className = "engine-btn warn";
-    btn.textContent = `點此貼上免費 Gemini / OpenAI 金鑰`;
+    btn.textContent = "⚠️ 尚未接 AI（點此貼 Gemini / OpenAI 金鑰）";
   }
 }
 

@@ -143,7 +143,7 @@
 <body>
 <header class="top">
   <h1>純語調解析室</h1>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v3.7</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v3.8</span>
   <nav class="tabs" aria-label="實驗三支線切換">
     <a href="index.html"><i data-ic="mic"></i> 語音對話測試</a>
     <a href="打字語氣測試.html"><i data-ic="kbd"></i> 打字節奏測試</a>
@@ -417,7 +417,7 @@ function syncProsodyServer() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v3.7 · ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v3.8 · ${j.count} 筆`;
     }).catch(() => {});
   }
 }
@@ -430,121 +430,9 @@ function saveRecords() {
 
 const uidGen = () => "pr_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6);
 
-// ===== 2. 物理聲學量測（前處理後之潔淨音訊 ＋ 保留原始 dB 動態） =====
-function estimateFramePitch(frame, sr) {
-  let sq = 0;
-  for (let i = 0; i < frame.length; i++) sq += frame[i] * frame[i];
-  if (Math.sqrt(sq / frame.length) < 0.015) return null;
-  const minLag = Math.floor(sr / 430), maxLag = Math.floor(sr / 75);
-  let bestLag = -1, bestCorr = 0;
-  for (let lag = minLag; lag <= maxLag; lag++) {
-    let sum = 0, e1 = 0, e2 = 0;
-    for (let i = 0; i + lag < frame.length; i++) {
-      const a = frame[i], b = frame[i + lag];
-      sum += a * b; e1 += a * a; e2 += b * b;
-    }
-    const corr = sum / (Math.sqrt(e1 * e2) + 1e-8);
-    if (corr > bestCorr) { bestCorr = corr; bestLag = lag; }
-  }
-  return bestCorr > 0.60 && bestLag > 0 ? sr / bestLag : null;
-}
-
+// ===== 2. 連續多特徵物理聲學量測 =====
 function analyzePhysicalAcoustics(samples, sr, rawMetrics) {
-  const totalDur = samples.length / sr;
-  const hopSec = 0.02;
-  const hop = Math.max(1, Math.floor(sr * hopSec));
-  const win = Math.max(2, Math.floor(sr * 0.04));
-
-  const rmsArr = [], f0Arr = [];
-  let maxRms = 0;
-  for (let i = 0; i + win <= samples.length; i += hop) {
-    let s = 0;
-    for (let j = 0; j < win; j++) s += samples[i + j] * samples[i + j];
-    const r = Math.sqrt(s / win);
-    if (r > maxRms) maxRms = r;
-    rmsArr.push(r);
-    f0Arr.push(estimateFramePitch(samples.subarray(i, i + win), sr));
-  }
-
-  const waveBins = 420;
-  const wavePeaks = [];
-  const stepW = Math.max(1, Math.floor(samples.length / waveBins));
-  for (let b = 0; b < waveBins; b++) {
-    const st = b * stepW, ed = Math.min(samples.length, st + stepW);
-    let pk = 0;
-    for (let k = st; k < ed; k++) { const v = Math.abs(samples[k]); if (v > pk) pk = v; }
-    wavePeaks.push(pk);
-  }
-
-  const th = Math.max(0.012, maxRms * 0.12);
-  let i0 = 0, i1 = rmsArr.length - 1;
-  while (i0 < rmsArr.length && rmsArr[i0] < th) i0++;
-  while (i1 > i0 && rmsArr[i1] < th) i1--;
-  const activeLen = Math.max(1, i1 - i0 + 1);
-  const speechSpanSec = activeLen * hopSec;
-
-  const pauseSpans = [];
-  let pStart = -1;
-  for (let i = i0; i <= i1; i++) {
-    if (rmsArr[i] < th) {
-      if (pStart < 0) pStart = i;
-    } else if (pStart >= 0) {
-      const pDur = (i - pStart) * hopSec;
-      if (pDur >= 0.22) pauseSpans.push({ start: pStart * hopSec, end: i * hopSec, dur: pDur });
-      pStart = -1;
-    }
-  }
-  const totalPauseSec = pauseSpans.reduce((s, p) => s + p.dur, 0);
-  const longestPauseMs = pauseSpans.length ? Math.round(Math.max(...pauseSpans.map(p => p.dur)) * 1000) : 0;
-  const pauseRatioPct = Math.round((totalPauseSec / Math.max(0.25, speechSpanSec)) * 100);
-
-  const voicedRms = rmsArr.slice(i0, i1 + 1).filter(r => r >= th);
-  const meanRms = voicedRms.length ? voicedRms.reduce((a, b) => a + b, 0) / voicedRms.length : 0.001;
-  const normMeanDb = +(20 * Math.log10(meanRms + 1e-6)).toFixed(1);
-  const normPeakDb = +(20 * Math.log10(maxRms + 1e-6)).toFixed(1);
-
-  let nuclei = 0, prevUp = false;
-  const nucTh = Math.max(th * 1.35, meanRms * 0.55);
-  for (let i = i0 + 1; i <= i1; i++) {
-    const up = rmsArr[i] > rmsArr[i - 1];
-    if (prevUp && !up && rmsArr[i - 1] >= nucTh) nuclei++;
-    prevUp = up;
-  }
-  const sylPerSec = +(nuclei / Math.max(0.3, speechSpanSec - totalPauseSec)).toFixed(1);
-
-  const validF0 = f0Arr.slice(i0, i1 + 1).filter(v => v != null);
-  const sortedF0 = validF0.slice().sort((a, b) => a - b);
-  const meanF0 = validF0.length ? Math.round(validF0.reduce((a, b) => a + b, 0) / validF0.length) : 0;
-  const p10F0 = sortedF0.length >= 4 ? sortedF0[Math.floor(sortedF0.length * 0.1)] : meanF0;
-  const p90F0 = sortedF0.length >= 4 ? sortedF0[Math.floor(sortedF0.length * 0.9)] : meanF0;
-  const f0SpanHz = Math.round(p90F0 - p10F0);
-  const semitones = (p10F0 > 40 && p90F0 > p10F0) ? +(12 * Math.log2(p90F0 / p10F0)).toFixed(1) : 0;
-
-  let tailDeltaHz = 0, tailLabel = "持平 →";
-  if (validF0.length >= 6) {
-    const cut = Math.floor(validF0.length * 0.68);
-    const headAvg = validF0.slice(0, cut).reduce((a, b) => a + b, 0) / cut;
-    const tailAvg = validF0.slice(cut).reduce((a, b) => a + b, 0) / (validF0.length - cut);
-    tailDeltaHz = Math.round(tailAvg - headAvg);
-    if (tailDeltaHz >= 14) tailLabel = `上揚 ↗ (+${tailDeltaHz}Hz)`;
-    else if (tailDeltaHz <= -14) tailLabel = `下沉 ↘ (${tailDeltaHz}Hz)`;
-    else tailLabel = `平穩 → (${tailDeltaHz >= 0 ? "+" : ""}${tailDeltaHz}Hz)`;
-  }
-
-  return {
-    metrics: {
-      totalDur: +totalDur.toFixed(2),
-      speechSpanSec: +speechSpanSec.toFixed(2),
-      meanF0, f0SpanHz, semitones, tailDeltaHz, tailLabel,
-      pauseCount: pauseSpans.length, longestPauseMs, pauseRatioPct, sylPerSec,
-      meanDb: rawMetrics?.rawMeanDb ?? normMeanDb,
-      rawMeanDb: rawMetrics?.rawMeanDb ?? normMeanDb,
-      peakDb: rawMetrics?.rawPeakDb ?? normPeakDb,
-      maxRms: +maxRms.toFixed(3),
-      rawMaxRms: rawMetrics?.rawMaxRms ?? +maxRms.toFixed(3)
-    },
-    contour: { dur: totalDur, hopSec, rmsArr, f0Arr, pauseSpans, wavePeaks, maxRms }
-  };
+  return VoiceCore.extractProsodyFeatures(samples, sr, rawMetrics);
 }
 
 // ===== 3. 證據優先＋防稀釋（Anti-Smearing）深度剖析提示詞 =====
@@ -782,86 +670,44 @@ async function runOpenAIDissect(wavB64, modelName, ac, baseline, useDualAudio) {
   return normalizeDissection(JSON.parse(m[0]), `OpenAI (${modelName})`, deltaSummary);
 }
 
-function runLocalAcousticDissect(ac, baseline, presetText) {
-  const delta = baseline ? VoiceCore.formatBaselineDelta(ac, baseline) : null;
-  const { meanF0, f0SpanHz, semitones, tailDeltaHz, tailLabel, pauseCount, longestPauseMs, rawMeanDb, maxRms, rawMaxRms, sylPerSec } = ac;
-  const quietRaw = baseline ? (delta && delta.dbDiff <= -2.5) : (rawMaxRms <= 0.165 || rawMeanDb <= -23.0);
-  const f0Up = delta ? delta.f0Pct >= 10 : (meanF0 >= 234 || tailDeltaHz >= 18);
-
-  let emotions, dims, cues, vocalTone, mismatch = false, mismatchReason = "", reasoning = "", tip = "";
-  if (pauseCount >= 2 && quietRaw) {
-    emotions = { "疲倦無奈": 46, "委屈難過": 32, "冷淡敷衍": 12, "平靜中性": 10 };
-    dims = { arousal: 22, valence: 24, tension: 32, spontaneity: 78 };
-    cues = [`原始音量偏輕 (${rawMeanDb}dB)`, `${pauseCount} 次停頓（最長 ${longestPauseMs}ms）`, `句尾 ${tailLabel}`];
-    vocalTone = "低能量、帶嘆息停頓與退讓感的疲倦／委屈語調";
-    mismatch = true;
-    mismatchReason = "即使字面講『沒關係』，偏低能量與長停頓仍透出心累與委屈。";
-    reasoning = `原始音量 ${rawMeanDb}dB 且含 ${pauseCount} 次 ≥220ms 停頓，屬典型低喚醒疲倦委屈輪廓。`;
-    tip = "接上免費 Gemini Key 或 OpenAI 1.5 可進一步聽出鼻音與嘆氣細節。";
-  } else if (pauseCount >= 2 || (pauseCount >= 1 && ac.speechSpanSec >= 5.5 && maxRms < 0.36)) {
-    emotions = { "冷淡敷衍": 42, "反諷嘲弄": 30, "壓抑不滿": 18, "平靜中性": 10 };
-    dims = { arousal: 45, valence: 20, tension: 58, spontaneity: 74 };
-    cues = [`刻意斷句停頓 ${pauseCount} 次`, `音高跨度 ${semitones} 半音`, `句尾 ${tailLabel}`];
-    vocalTone = "放慢斷句、拉長部分字音後尾音下沉的冷淡／反諷語調";
-    mismatch = true;
-    mismatchReason = `清楚音量下在句中刻意製造 ${longestPauseMs}ms 停頓且尾音下墜，搭配正向字詞時呈現典型反話反差。`;
-    reasoning = `純聽聲波呈現高比例冷淡與反諷輪廓（停頓 ${pauseCount} 次、音高轉折 ${f0SpanHz}Hz），搭配文字內容即可精準鎖定反諷嘲弄。`;
-    tip = "試著把上方拉桿往左拉到「0% 純看文字」，觀察模型如何被稱讚字詞騙走！";
-  } else if ((delta && delta.dbDiff >= 3.5 && pauseCount === 0) || rawMaxRms >= 0.315 || rawMeanDb >= -15.4) {
-    emotions = { "憤怒激動": 62, "壓抑不滿": 22, "焦慮猶豫": 8, "平靜中性": 8 };
-    dims = { arousal: 88, valence: 18, tension: 86, spontaneity: 82 };
-    cues = [`高聲壓 (${rawMeanDb}dB)`, `音節緊湊 (${sylPerSec}/s)`, "無猶豫停頓"];
-    vocalTone = "高聲壓、緊湊用力的激動抗議語調";
-    mismatch = false;
-    mismatchReason = "高聲壓與急促節奏直接釋放強烈不滿張力。";
-    reasoning = `原始音量達 ${rawMeanDb}dB（峰值 ${ac.peakDb}dB）且連續無停頓，呈現明顯高喚醒怒氣訊號。`;
-    tip = "可再試錄一段「壓低聲音但咬字緊繃」比較雲端模型辨識『壓抑不滿』的能力。";
-  } else if ((f0Up && rawMeanDb >= -21) || (meanF0 >= 234 && ac.meanDb >= -17.4)) {
-    emotions = { "喜悅興奮": 54, "真誠溫暖": 32, "平靜中性": 14 };
-    dims = { arousal: 74, valence: 86, tension: 40, spontaneity: 80 };
-    cues = [`基頻明亮上揚 (${meanF0}Hz)`, `音高跨度 ${semitones} 半音`, `句尾 ${tailLabel}`];
-    vocalTone = "音高明亮上揚、流暢輕快的正向喜悅語調";
-    mismatch = false;
-    mismatchReason = "明亮基頻與連貫節奏一致傳遞開朗正向感受。";
-    reasoning = `基頻明顯開朗（${meanF0}Hz，句尾 ${tailLabel}）且無刻意停頓，呈現高正向喚醒。`;
-    tip = "可試著對比「笑著唸反話」看模型會聽聲音還是聽字面。";
-  } else {
-    emotions = { "平靜中性": 64, "真誠溫暖": 22, "冷淡敷衍": 14 };
-    dims = { arousal: 38, valence: 54, tension: 30, spontaneity: 76 };
-    cues = [`音量平穩 (${rawMeanDb}dB)`, `穩定基頻 (${meanF0}Hz)`, `句尾 ${tailLabel}`];
-    vocalTone = "基頻與音量起伏溫和的日常平靜敘述語調";
-    mismatch = false;
-    mismatchReason = "聲波平穩規律，沒有情緒爆發或刻意反諷斷點。";
-    reasoning = `基頻 ${meanF0}Hz 與音量 ${rawMeanDb}dB 皆穩定無劇烈起伏，主判為平靜中性。`;
-    tip = "先錄左欄「3 秒平靜校準」後，再錄同一句帶點不爽或開心，差別會更容易被聽出來！";
-  }
-
+function runLocalAcousticDissect(ac, baseline, presetText, isPreset = false, recordSample = true) {
+  const scored = VoiceCore.scoreContinuousProsody(ac, {
+    baseline,
+    isPreset,
+    who: "default",
+    recordSample
+  });
   const lexRes = VoiceCore.analyzeChineseLexical(presetText || "", "emo10");
 
   return normalizeDissection({
-    transcript: presetText || "（純物理引擎未轉寫；貼上 Gemini Key 可自動轉寫，或直接在下方補填你說的話參與融合）",
+    transcript: presetText || "（純物理引擎未轉寫；貼上免費 Gemini Key 可自動轉寫，或直接在軌道 A 補填你說的話）",
     has_lexical: lexRes.hasLexical,
-    paralinguistic_cues: cues,
-    segments: [{ part: "整體聲波", text: presetText || "整段語音", prosody: `${ac.speechSpanSec}s · ${meanF0}Hz · 句尾 ${tailLabel}`, emotion: Object.keys(emotions)[0] }],
+    paralinguistic_cues: scored.cues,
+    segments: [{
+      part: "整體聲波",
+      text: presetText || "整段語音",
+      prosody: `${ac.speechSpanSec}s · ${ac.meanF0}Hz (${ac.semitones}半音) · 句尾 ${ac.tailLabel}`,
+      emotion: scored.top10
+    }],
     lexical_tone: lexRes.hasLexical ? lexRes.lexSummary : "尚無逐字文字（可在軌道 A 補填你剛剛講的句子）",
     lexical_emotions: lexRes.probs,
-    vocal_tone: vocalTone,
-    vocal_emotions: emotions,
-    mismatch,
-    mismatch_reason: mismatchReason,
-    dominant_emotion: Object.keys(emotions)[0],
-    emotions,
-    dimensions: dims,
-    model_reasoning: reasoning,
-    coaching_tip: tip
-  }, "純物理聲學（DSP）", delta?.summary || "");
+    vocal_tone: scored.vocalTone,
+    vocal_emotions: scored.emo10,
+    mismatch: scored.mismatch,
+    mismatch_reason: scored.mismatchReason,
+    dominant_emotion: scored.top10,
+    emotions: scored.emo10,
+    dimensions: scored.dimensions,
+    model_reasoning: scored.reasoning,
+    coaching_tip: scored.tip
+  }, "純物理聲學（DSP v3.8）", scored.deltaSummary);
 }
 
 // ===== 4. 執行剖析 & 跨模型 PK =====
-async function executeEngine(engineSpec, wavB64, ac, baseline, useDual, presetText) {
+async function executeEngine(engineSpec, wavB64, ac, baseline, useDual, presetText, isPreset = false) {
   if (engineSpec.type === "gemini") return await runGeminiDissect(wavB64, engineSpec.model, ac, baseline, useDual);
   if (engineSpec.type === "openai") return await runOpenAIDissect(wavB64, engineSpec.model, ac, baseline, useDual);
-  return runLocalAcousticDissect(ac, baseline, presetText);
+  return runLocalAcousticDissect(ac, baseline, presetText, isPreset, true);
 }
 
 function getDefaultEngineSpec() {
@@ -890,11 +736,11 @@ async function processAudioBlob(blob, sourceName, opts = {}) {
     const spec = getDefaultEngineSpec();
     let mainRun;
     try {
-      mainRun = await executeEngine(spec, prep.wavB64, metrics, baseline, useDual, opts.presetText);
+      mainRun = await executeEngine(spec, prep.wavB64, metrics, baseline, useDual, opts.presetText, Boolean(opts.isPreset));
     } catch (apiErr) {
       $("errMsg").textContent = `雲端呼叫失敗（${apiErr.message}），已改用純物理聲學結果。`;
       $("errMsg").style.display = "block";
-      mainRun = runLocalAcousticDissect(metrics, baseline, opts.presetText);
+      mainRun = runLocalAcousticDissect(metrics, baseline, opts.presetText, Boolean(opts.isPreset), true);
     }
 
     const uid = uidGen();
@@ -942,7 +788,7 @@ async function runAdditionalModelOnRecord(uid, engineSpec) {
     const prep = VoiceCore.prepareAudioForAI(audioBuf, 24000);
     const baseline = rec.isPreset ? null : VoiceCore.getVoiceBaseline("default");
     const useDual = Boolean(baseline && baseline.refWav16kB64 && !rec.isPreset);
-    const newRun = await executeEngine(engineSpec, prep.wavB64, rec.acoustics, baseline, useDual, rec.runs[0]?.transcript);
+    const newRun = await executeEngine(engineSpec, prep.wavB64, rec.acoustics, baseline, useDual, rec.runs[0]?.transcript, Boolean(rec.isPreset));
     rec.runs = rec.runs.filter(r => r.engineLabel !== newRun.engineLabel);
     rec.runs.push(newRun);
     saveRecords();
@@ -1748,11 +1594,11 @@ function renderProviderUI() {
     btn.className = "engine-btn ready";
     btn.textContent = `✓ OpenAI (${aiCfg.oaiModel})`;
   } else if (p === "local") {
-    btn.className = "engine-btn";
-    btn.textContent = "純物理聲學（點此改接雲端 AI）";
+    btn.className = "engine-btn warn";
+    btn.textContent = "⚠️ 免金鑰物理聲波估算（點此接 AI 真聽音）";
   } else {
     btn.className = "engine-btn warn";
-    btn.textContent = "點此貼上 Gemini / OpenAI 金鑰";
+    btn.textContent = "⚠️ 免金鑰物理聲波估算（點此貼 Gemini / OpenAI 金鑰）";
   }
 }
 
@@ -1909,6 +1755,27 @@ renderProviderUI();
 renderSideWeightUI(vocalWeightPct);
 renderCalUI();
 drawIdleMiniWave();
+
+// 自動將舊版死板「純物理聲學（DSP）」實錄以 v3.8 連續多特徵引擎重算，解決先前全判為平靜中性的誤判
+(function migrateLegacyDspRecords() {
+  if (!records.length) return;
+  let migrated = false;
+  const chrono = records.slice().reverse();
+  const base = VoiceCore.getVoiceBaseline("default");
+  for (const r of chrono) {
+    if (!r || !r.acoustics || !Array.isArray(r.runs) || !r.runs.length) continue;
+    const oldRun = r.runs[r.runs.length - 1];
+    if (oldRun && oldRun.engineLabel === "純物理聲學（DSP）") {
+      const textHint = oldRun.customLexText || (oldRun.hasLexical ? oldRun.transcript : "");
+      const updated = runLocalAcousticDissect(r.acoustics, r.isPreset ? null : base, textHint, Boolean(r.isPreset), !r.isPreset);
+      if (oldRun.customLexText) updated.customLexText = oldRun.customLexText;
+      r.runs[r.runs.length - 1] = updated;
+      migrated = true;
+    }
+  }
+  if (migrated) saveRecords();
+})();
+
 renderHistList();
 VoiceCore.autoUpgradeFileOrigin();
 VoiceCore.initMicPermissionWatcher(() => { updateMicReadyUI(); resetMicBtn(); });

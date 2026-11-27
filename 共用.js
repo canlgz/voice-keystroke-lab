@@ -252,33 +252,38 @@ document.addEventListener("DOMContentLoaded", () =>
     }
 
     const raw = {};
-    for (const k of keys) raw[k] = beta * lex[k] + alpha * voc[k];
+    if (!hasLexical) {
+      // 未取得逐字文字前（例如免金鑰實錄／上傳），不混入「平靜中性 70%」假文字先驗，100% 呈現聲波真實情緒分布
+      for (const k of keys) raw[k] = voc[k];
+    } else {
+      for (const k of keys) raw[k] = beta * lex[k] + alpha * voc[k];
 
-    // 只有當 0 < w < 100 且存在雙軌反差時才產生交叉加成；w=0 精確回傳 lex，w=100 精確回傳 voc
-    if (w > 0 && w < 100 && conflictType !== "none") {
-      const gate = Math.min(0.92, Math.pow(alpha, 1.35) * 1.38);
-      const posPool = mode === "emo5" ? ["真心開心", "平靜自然"] : ["喜悅興奮", "真誠溫暖", "平靜中性"];
-      let poolMass = 0;
-      for (const pk of posPool) {
-        const take = Math.min(raw[pk], beta * lex[pk] * gate);
-        raw[pk] -= take;
-        poolMass += take;
-      }
-      if (mode === "emo5") {
-        const tgt = conflictType === "polite_hurt" ? "放棄委屈"
-          : conflictType === "suppressed_anger" ? "激動生氣" : "冷淡嘲諷";
-        raw[tgt] += poolMass;
-      } else {
-        if (conflictType === "polite_hurt") {
-          raw["委屈難過"] += poolMass * 0.55;
-          raw["疲倦無奈"] += poolMass * 0.45;
+      // 只有當 0 < w < 100 且存在雙軌反差時才產生交叉加成；w=0 精確回傳 lex，w=100 精確回傳 voc
+      if (w > 0 && w < 100 && conflictType !== "none") {
+        const gate = Math.min(0.92, Math.pow(alpha, 1.35) * 1.38);
+        const posPool = mode === "emo5" ? ["真心開心", "平靜自然"] : ["喜悅興奮", "真誠溫暖", "平靜中性"];
+        let poolMass = 0;
+        for (const pk of posPool) {
+          const take = Math.min(raw[pk], beta * lex[pk] * gate);
+          raw[pk] -= take;
+          poolMass += take;
+        }
+        if (mode === "emo5") {
+          const tgt = conflictType === "polite_hurt" ? "放棄委屈"
+            : conflictType === "suppressed_anger" ? "激動生氣" : "冷淡嘲諷";
+          raw[tgt] += poolMass;
         } else {
-          raw["反諷嘲弄"] += poolMass;
-          // 雙軌對焦效應：單聽語音可能是模糊冷淡，一旦搭配字面稱讚詞在中間權重轉化為明確「反諷嘲弄」
-          if (lexPraise >= 40 && raw["冷淡敷衍"] > 0) {
-            const coldShift = raw["冷淡敷衍"] * Math.min(0.75, 4 * alpha * beta * 0.62);
-            raw["冷淡敷衍"] -= coldShift;
-            raw["反諷嘲弄"] += coldShift;
+          if (conflictType === "polite_hurt") {
+            raw["委屈難過"] += poolMass * 0.55;
+            raw["疲倦無奈"] += poolMass * 0.45;
+          } else {
+            raw["反諷嘲弄"] += poolMass;
+            // 雙軌對焦效應：單聽語音可能是模糊冷淡，一旦搭配字面稱讚詞在中間權重轉化為明確「反諷嘲弄」
+            if (lexPraise >= 40 && raw["冷淡敷衍"] > 0) {
+              const coldShift = raw["冷淡敷衍"] * Math.min(0.75, 4 * alpha * beta * 0.62);
+              raw["冷淡敷衍"] -= coldShift;
+              raw["反諷嘲弄"] += coldShift;
+            }
           }
         }
       }
@@ -288,14 +293,17 @@ document.addEventListener("DOMContentLoaded", () =>
     const sorted = keys.slice().sort((a, b) => probs[b] - probs[a]);
     const topEmo = sorted[0];
     const secondEmo = probs[sorted[1]] >= 12 ? sorted[1] : null;
-    const mismatch = conflictType !== "none";
+    const mismatch = hasLexical && conflictType !== "none";
     const aware = mode === "emo5"
       ? (probs["冷淡嘲諷"] + probs["激動生氣"] + probs["放棄委屈"]) >= 45 || (topEmo !== "真心開心" && topEmo !== "平靜自然")
       : (probs["反諷嘲弄"] + probs["冷淡敷衍"] + probs["憤怒激動"] + probs["壓抑不滿"] + probs["委屈難過"] + probs["疲倦無奈"]) >= 45;
 
     let explain = "";
     let explainTone = "normal";
-    if (w <= 15) {
+    if (!hasLexical) {
+      explain = `目前為免金鑰純聲波模式（尚未取得逐字文字），故 100% 依真實語調聲波判為「${topEmo}」；在上方或對話中補填你說的句子（或貼上免費 Gemini Key）即可開啟文字×語調拉桿反差！`;
+      explainTone = "normal";
+    } else if (w <= 15) {
       if (mismatch) {
         explain = `目前偏看文字（語調僅 ${w}%）：模型主要依據字面內容判為「${topEmo}」，可能錯過聲音裡的真實弦外之音。`;
         explainTone = "fooled";
@@ -594,6 +602,414 @@ document.addEventListener("DOMContentLoaded", () =>
     };
   }
 
+  // ===== 連續多特徵聲學擷取 & 自適應情緒評分（支援男女聲域與筆電無 AGC 實錄） =====
+  const ROLLING_SELF_KEY = "voice-rolling-self-v1";
+
+  function estimatePitchAutocorr(frame, sr) {
+    let sq = 0;
+    for (let i = 0; i < frame.length; i++) sq += frame[i] * frame[i];
+    if (Math.sqrt(sq / frame.length) < 0.015) return null;
+    const minLag = Math.floor(sr / 430), maxLag = Math.floor(sr / 75);
+    let bestLag = -1, bestCorr = 0;
+    for (let lag = minLag; lag <= maxLag; lag++) {
+      let sum = 0, e1 = 0, e2 = 0;
+      for (let i = 0; i + lag < frame.length; i++) {
+        const a = frame[i], b = frame[i + lag];
+        sum += a * b; e1 += a * a; e2 += b * b;
+      }
+      const corr = sum / (Math.sqrt(e1 * e2) + 1e-8);
+      if (corr > bestCorr) { bestCorr = corr; bestLag = lag; }
+    }
+    return bestCorr > 0.60 && bestLag > 0 ? sr / bestLag : null;
+  }
+
+  function extractProsodyFeatures(samples, sr, rawMetrics) {
+    const totalDur = samples.length / sr;
+    const hopSec = 0.02;
+    const hop = Math.max(1, Math.floor(sr * hopSec));
+    const win = Math.max(2, Math.floor(sr * 0.04));
+
+    const rmsArr = [], f0Arr = [];
+    let maxRms = 0;
+    for (let i = 0; i + win <= samples.length; i += hop) {
+      let s = 0;
+      for (let j = 0; j < win; j++) s += samples[i + j] * samples[i + j];
+      const r = Math.sqrt(s / win);
+      if (r > maxRms) maxRms = r;
+      rmsArr.push(r);
+      f0Arr.push(estimatePitchAutocorr(samples.subarray(i, i + win), sr));
+    }
+
+    const waveBins = 420;
+    const wavePeaks = [];
+    const stepW = Math.max(1, Math.floor(samples.length / waveBins));
+    for (let b = 0; b < waveBins; b++) {
+      const st = b * stepW, ed = Math.min(samples.length, st + stepW);
+      let pk = 0;
+      for (let k = st; k < ed; k++) { const v = Math.abs(samples[k]); if (v > pk) pk = v; }
+      wavePeaks.push(pk);
+    }
+
+    const th = Math.max(0.012, maxRms * 0.12);
+    let i0 = 0, i1 = rmsArr.length - 1;
+    while (i0 < rmsArr.length && rmsArr[i0] < th) i0++;
+    while (i1 > i0 && rmsArr[i1] < th) i1--;
+    const activeLen = Math.max(1, i1 - i0 + 1);
+    const speechSpanSec = activeLen * hopSec;
+
+    // 顯性停頓（≥ 0.20s，繪製紅色停頓帶）
+    const pauseSpans = [];
+    let pStart = -1;
+    for (let i = i0; i <= i1; i++) {
+      if (rmsArr[i] < th) {
+        if (pStart < 0) pStart = i;
+      } else if (pStart >= 0) {
+        const pDur = (i - pStart) * hopSec;
+        if (pDur >= 0.20) pauseSpans.push({ start: pStart * hopSec, end: i * hopSec, dur: pDur });
+        pStart = -1;
+      }
+    }
+    const totalPauseSec = pauseSpans.reduce((s, p) => s + p.dur, 0);
+    const longestPauseMs = pauseSpans.length ? Math.round(Math.max(...pauseSpans.map(p => p.dur)) * 1000) : 0;
+    const pauseRatioPct = Math.round((totalPauseSec / Math.max(0.25, speechSpanSec)) * 100);
+
+    // 適應環境底噪的句中頓挫微停頓（≥ 0.14s 跌破 p80 有聲振幅 26% 且未歸計於主停頓）
+    const activeSlice = rmsArr.slice(i0, i1 + 1);
+    const voicedSorted = activeSlice.filter(r => r >= th).sort((a, b) => a - b);
+    const p80Rms = voicedSorted.length ? voicedSorted[Math.floor(voicedSorted.length * 0.8)] : maxRms;
+    const microTh = Math.max(th * 1.15, p80Rms * 0.26);
+    let microPauseCount = 0, mpFrames = 0;
+    for (let i = i0; i <= i1; i++) {
+      if (rmsArr[i] < microTh && rmsArr[i] >= th * 0.75) {
+        mpFrames++;
+      } else {
+        if (mpFrames * hopSec >= 0.14) microPauseCount++;
+        mpFrames = 0;
+      }
+    }
+    if (mpFrames * hopSec >= 0.14) microPauseCount++;
+
+    const voicedRms = activeSlice.filter(r => r >= th);
+    const meanRms = voicedRms.length ? voicedRms.reduce((a, b) => a + b, 0) / voicedRms.length : 0.001;
+    const rmsStd = voicedRms.length > 1
+      ? Math.sqrt(voicedRms.reduce((s, v) => s + (v - meanRms) ** 2, 0) / voicedRms.length)
+      : 0;
+    const envCv = +(rmsStd / Math.max(1e-4, meanRms)).toFixed(2);
+    const normMeanDb = +(20 * Math.log10(meanRms + 1e-6)).toFixed(1);
+    const normPeakDb = +(20 * Math.log10(maxRms + 1e-6)).toFixed(1);
+
+    // 1kHz 雙頻帶聲門緊繃／頻譜傾斜度 (hfTiltDb)
+    let lpState = samples.length ? samples[0] : 0;
+    const alpha1k = 1 / (1 + (2 * Math.PI * 1000) / sr);
+    let eLow = 0, eHigh = 0;
+    const sStart = Math.max(0, i0 * hop);
+    const sEnd = Math.min(samples.length, (i1 + 1) * hop);
+    for (let k = sStart; k < sEnd; k++) {
+      const x = samples[k];
+      lpState = lpState + alpha1k * (x - lpState);
+      const hi = x - lpState;
+      eLow += lpState * lpState;
+      eHigh += hi * hi;
+    }
+    const hfTiltDb = +(10 * Math.log10((eHigh + 1e-10) / (eLow + 1e-10))).toFixed(1);
+
+    // 語速音節峰偵測
+    let nuclei = 0, prevUp = false;
+    const nucTh = Math.max(th * 1.35, meanRms * 0.55);
+    for (let i = i0 + 1; i <= i1; i++) {
+      const up = rmsArr[i] > rmsArr[i - 1];
+      if (prevUp && !up && rmsArr[i - 1] >= nucTh) nuclei++;
+      prevUp = up;
+    }
+    const sylPerSec = +(nuclei / Math.max(0.3, speechSpanSec - totalPauseSec)).toFixed(1);
+
+    // 基頻軌跡、半音標準差與前中後形狀
+    const validF0 = f0Arr.slice(i0, i1 + 1).filter(v => v != null);
+    const sortedF0 = validF0.slice().sort((a, b) => a - b);
+    const meanF0 = validF0.length ? Math.round(validF0.reduce((a, b) => a + b, 0) / validF0.length) : 0;
+    const medianF0 = sortedF0.length ? Math.round(sortedF0[Math.floor(sortedF0.length * 0.5)]) : meanF0;
+    const p10F0 = sortedF0.length >= 4 ? sortedF0[Math.floor(sortedF0.length * 0.1)] : meanF0;
+    const p90F0 = sortedF0.length >= 4 ? sortedF0[Math.floor(sortedF0.length * 0.9)] : meanF0;
+    const f0SpanHz = Math.round(p90F0 - p10F0);
+    const semitones = (p10F0 > 40 && p90F0 > p10F0) ? +(12 * Math.log2(p90F0 / p10F0)).toFixed(1) : 0;
+
+    let f0StdSt = 0;
+    if (validF0.length >= 4 && medianF0 > 40) {
+      const stArr = validF0.map(f => 12 * Math.log2(f / medianF0));
+      f0StdSt = +Math.sqrt(stArr.reduce((s, v) => s + v * v, 0) / stArr.length).toFixed(2);
+    }
+
+    let tailDeltaHz = 0, tailSt = 0, archSt = 0, tailLabel = "平穩 →";
+    if (validF0.length >= 6) {
+      const cut = Math.floor(validF0.length * 0.68);
+      const headSlice = validF0.slice(0, cut);
+      const tailSlice = validF0.slice(cut);
+      const headAvg = headSlice.reduce((a, b) => a + b, 0) / headSlice.length;
+      const tailAvg = tailSlice.reduce((a, b) => a + b, 0) / tailSlice.length;
+      const headPeak = Math.max(...headSlice);
+      tailDeltaHz = Math.round(tailAvg - headAvg);
+      tailSt = +(12 * Math.log2(Math.max(40, tailAvg) / Math.max(40, headAvg))).toFixed(2);
+      archSt = +(12 * Math.log2(Math.max(40, headPeak) / Math.max(40, tailAvg))).toFixed(2);
+      if (tailSt >= 1.15 || tailDeltaHz >= 14) tailLabel = `上揚 ↗ (+${tailDeltaHz}Hz)`;
+      else if (tailSt <= -1.15 || tailDeltaHz <= -14) tailLabel = `下沉 ↘ (${tailDeltaHz}Hz)`;
+      else tailLabel = `平穩 → (${tailDeltaHz >= 0 ? "+" : ""}${tailDeltaHz}Hz)`;
+    }
+
+    const rawMeanDb = rawMetrics?.rawMeanDb ?? normMeanDb;
+    const peakDb = rawMetrics?.rawPeakDb ?? normPeakDb;
+    const crestDb = rawMetrics?.crestDb ?? +(peakDb - rawMeanDb).toFixed(1);
+
+    return {
+      metrics: {
+        totalDur: +totalDur.toFixed(2),
+        dur: +speechSpanSec.toFixed(2),
+        speechSpanSec: +speechSpanSec.toFixed(2),
+        meanF0, medianF0, f0SpanHz, semitones, f0StdSt,
+        tailDeltaHz, tailSt, archSt, tailLabel,
+        pauseCount: pauseSpans.length,
+        pauses: pauseSpans.length,
+        microPauseCount,
+        longestPauseMs,
+        pauseRatioPct,
+        sylPerSec,
+        meanDb: rawMeanDb,
+        rawMeanDb,
+        peakDb,
+        crestDb,
+        hfTiltDb,
+        envCv,
+        maxRms: +maxRms.toFixed(3),
+        rawMaxRms: rawMetrics?.rawMaxRms ?? +maxRms.toFixed(3)
+      },
+      contour: { dur: totalDur, hopSec, rmsArr, f0Arr, pauseSpans, wavePeaks, maxRms }
+    };
+  }
+
+  function recordRollingSample(who, ac) {
+    if (!ac || !ac.meanF0 || ac.rawMeanDb == null) return [];
+    const key = (who || "default").trim() || "default";
+    try {
+      const store = JSON.parse(sessionStorage.getItem(ROLLING_SELF_KEY) || "{}");
+      const list = Array.isArray(store[key]) ? store[key] : [];
+      list.push({ f0: ac.meanF0, db: ac.rawMeanDb, ts: Date.now() });
+      store[key] = list.slice(-12);
+      sessionStorage.setItem(ROLLING_SELF_KEY, JSON.stringify(store));
+      return store[key];
+    } catch (e) { return []; }
+  }
+
+  function getRollingSamples(who) {
+    const key = (who || "default").trim() || "default";
+    try {
+      const store = JSON.parse(sessionStorage.getItem(ROLLING_SELF_KEY) || "{}");
+      return Array.isArray(store[key]) ? store[key] : [];
+    } catch (e) { return []; }
+  }
+
+  function scoreContinuousProsody(ac, opts = {}) {
+    const baseline = opts.baseline || null;
+    const isPreset = Boolean(opts.isPreset);
+    const who = opts.who || "default";
+    const delta = baseline ? formatBaselineDelta(ac, baseline) : null;
+
+    if (!isPreset && opts.recordSample !== false) recordRollingSample(who, ac);
+    const hist = isPreset ? [] : getRollingSamples(who);
+
+    const curF0 = ac.meanF0 || 165;
+    const curDb = ac.rawMeanDb ?? ac.meanDb ?? -22;
+
+    // 1. 決定音高參考中心（校準優先 → 同音域預設＋近期自我適應）
+    const f0Vals = hist.map(x => x.f0).filter(v => v > 50).sort((a, b) => a - b);
+    const f0Med = f0Vals.length ? f0Vals[Math.floor(f0Vals.length * 0.5)] : curF0;
+    let bandPriorF0 = (f0Med < 152 && curF0 < 168) ? 112 : (f0Med <= 185 && curF0 <= 195) ? 165 : 205;
+    if (isPreset) bandPriorF0 = curF0 >= 218 || (ac.rawMeanDb >= -19.0 && curF0 >= 200) ? 215 : 196;
+    let refF0 = bandPriorF0;
+    if (baseline?.meanF0 > 50) {
+      refF0 = baseline.meanF0;
+    } else if (f0Vals.length >= 2) {
+      const p35F0 = f0Vals[Math.floor(f0Vals.length * 0.35)];
+      refF0 = Math.round(bandPriorF0 * 0.45 + p35F0 * 0.55);
+    }
+
+    // 2. 決定音量參考中心（區分 24kHz 示範音檔雙聲線 vs. 免 AGC 筆電真人麥克風）
+    const dbVals = hist.map(x => x.db).filter(v => Number.isFinite(v)).sort((a, b) => a - b);
+    let refDb = isPreset ? (curF0 < 205 && curDb < -20.5 ? -21.8 : -18.5) : -23.8;
+    if (baseline?.rawMeanDb != null) {
+      refDb = baseline.rawMeanDb;
+    } else if (!isPreset && dbVals.length >= 2) {
+      const dbMed = dbVals[Math.floor(dbVals.length * 0.5)];
+      const clampedMed = Math.max(-26.5, Math.min(-18.0, dbMed));
+      refDb = +(-23.8 * 0.45 + clampedMed * 0.55).toFixed(1);
+    }
+
+    const spanSt = ac.semitones || 0;
+    const f0RelSt = +(12 * Math.log2(Math.max(60, curF0) / Math.max(60, refF0))).toFixed(2);
+    const tailSt = (ac.tailSt != null)
+      ? ac.tailSt
+      : (curF0 > 50 && ac.tailDeltaHz != null
+        ? +(12 * Math.log2(Math.max(45, curF0 + ac.tailDeltaHz * 0.68) / Math.max(45, curF0 - ac.tailDeltaHz * 0.32))).toFixed(2)
+        : 0);
+    const dbRel = +(curDb - refDb).toFixed(1);
+    const crest = ac.crestDb ?? ((ac.peakDb != null && curDb != null) ? +(ac.peakDb - curDb).toFixed(1) : 14.5);
+    const hfShift = ac.hfTiltDb != null ? +(ac.hfTiltDb + 23.0).toFixed(1) : 0;
+    const pauseCount = ac.pauseCount ?? ac.pauses ?? 0;
+    const microPauses = ac.microPauseCount || 0;
+    const effPauses = +(pauseCount + 0.65 * microPauses).toFixed(2);
+    const speechSec = ac.speechSpanSec ?? ac.dur ?? 2.5;
+    const sylRate = ac.sylPerSec || 4.0;
+    const isLowBand = refF0 < 152;
+    const tailLabel = ac.tailLabel || (tailSt >= 1.15 ? "上揚 ↗" : tailSt <= -1.15 ? "下沉 ↘" : "平穩 →");
+
+    const pos = x => Math.max(0, x);
+    const sig = (x, mid, k) => 1 / (1 + Math.exp(-k * (x - mid)));
+
+    // 3. 連續多特徵評分（高斯平靜先驗：只要出現顯著聲學偏離，「平靜中性」便自然退讓）
+    const excessPause = isPreset ? pos(effPauses - 2.0) : effPauses;
+    const devSq = (f0RelSt / 1.55) ** 2 + ((spanSt - (isPreset ? 8.8 : 6.0)) / (isPreset ? 2.4 : 1.8)) ** 2
+      + ((tailSt + 0.5) / 2.2) ** 2 + (dbRel / 1.8) ** 2 + (excessPause / 1.0) ** 2;
+    const calmScore = 54 * Math.exp(-0.58 * devSq);
+
+    // A) 反諷嘲弄：類型1＝誇張音高起伏(≥9.5半音)＋句尾重摔(≤-2.7半音)；類型2＝刻意多停頓(≥3次)或拖慢唱反調
+    const dramaticArc = (spanSt >= 9.5 && tailSt <= -2.7)
+      ? (pos(spanSt - 8.2) * 1.15 + pos(-tailSt - 2.2) * 1.45 + pos((ac.archSt || 0) - 4.2) * 0.45)
+      : 0;
+    const pauseSarcasm = (pauseCount >= 3 ? 2.6 + (pauseCount - 3) * 0.9 : (!isPreset && effPauses >= 1.1 && dbRel > -2.2 ? 1.5 : 0))
+      + (isPreset && pauseCount >= 2 && speechSec >= 6.5 ? 2.1 : 0)
+      + pos(speechSec - 5.2) * 0.55;
+    const quietFloor = isPreset ? -23.4 : (refDb - 2.3);
+    const notQuietOrHappy = (curDb > quietFloor ? 1 : 0.28) * (tailSt < 0.8 ? 1 : 0.45);
+    const sarcasmRaw = Math.max(
+      14 * dramaticArc,
+      15 * pauseSarcasm * notQuietOrHappy
+    );
+
+    // B) 冷淡敷衍：音高起伏被壓扁單調（≤5.4st）＋平冷微沉尾音或短停頓
+    const flatPitch = pos((isPreset ? 6.8 : 5.7) - spanSt) * 1.45;
+    const coldDetached = (effPauses >= 0.8 ? 1.45 : 0.35) + pos(0.3 - tailSt) * 0.55 + pos(-hfShift) * 0.35;
+    const coldRaw = (8.5 * flatPitch + 10 * coldDetached * sig((isPreset ? 7.0 : 5.9) - spanSt, 0, 1.4)) * (curDb > quietFloor ? 1 : 0.45);
+
+    // C) 壓抑不滿：音高下壓（≤-1.2st）＋音量出力或峰值重音衝擊（crest 或 dbRel 或 hfShift）
+    const hardDown = pos(-tailSt - 1.2) * 1.15;
+    const vocalPunch = pos(dbRel - 0.6) * 1.1 + pos(crest - 15.8) * 0.95 + pos(hfShift - 0.5) * 0.65;
+    const suppressedRaw = (!isPreset && spanSt <= 8.5 && pauseCount <= 1)
+      ? (12 * hardDown * (0.55 + 0.55 * sig(vocalPunch, 0.8, 1.5)) + 7 * vocalPunch)
+      : (isPreset && curDb > refDb + 1.0 && tailSt <= -2.0 && curDb < -17.5 ? 18 : 0);
+
+    // D) 憤怒激動：明顯高聲壓（相對本音域明顯拉高音量）、急促出力且無長猶豫停頓
+    const angryDbGate = isPreset ? pos(dbRel - 2.2) : pos(dbRel - 1.4);
+    const loudDrive = angryDbGate * 2.4 + pos(hfShift - 1.4) * 1.3 + pos((ac.rawMaxRms || 0) - 0.30) * 55;
+    const fastTense = pos(sylRate - 4.8) * 0.6 + pos(crest - 16.0) * 0.8;
+    const angryRaw = (11 * loudDrive + 5 * fastTense * sig(dbRel, isPreset ? 2.0 : 1.2, 1.6)) * (pauseCount <= 1 ? 1 : 0.35);
+
+    // E) 疲倦無奈 & 委屈難過：能量明顯偏低（相對基準 ≤-1.6dB 或實測 <-23.5dB）＋停頓或下沉壓縮
+    const lowThresh = isPreset ? -23.3 : -24.8;
+    const lowEnergy = pos(-dbRel - (isPreset ? 2.0 : 0.8)) * 1.6 + pos(lowThresh - curDb) * 1.7;
+    const hurtSignal = lowEnergy * (1.0 + 0.4 * pauseCount + 0.35 * pos(-tailSt - 0.5) + 0.3 * pos(6.2 - spanSt));
+    const wearyRaw = (lowEnergy > 0.5 || (curDb <= -23.3 && pauseCount >= 2)) ? 14 * hurtSignal : 0;
+    const sadRaw = (lowEnergy > 0.7 || (curDb <= -23.3 && pauseCount >= 2 && tailSt < -1.0)) ? 11 * hurtSignal * (0.65 + 0.35 * pos(-tailSt)) : 0;
+
+    // F) 喜悅興奮 & 真誠溫暖：相對本人基準上揚＋開展自然、停頓少
+    const pitchLift = pos(f0RelSt - (isLowBand ? 1.0 : 0.7)) * 1.65;
+    const brightFlow = (tailSt >= -2.1 ? 1 : 0.25) * (pauseCount <= (isPreset ? 1 : 0) ? 1 : 0.55);
+    const happyRaw = 15 * (pitchLift + pos(spanSt - 6.8) * 0.5 + pos(hfShift - 0.3) * 0.5 + pos(sylRate - 4.5) * 0.35)
+      * brightFlow * (dbRel >= -1.8 ? 1 : 0.3) * sig(f0RelSt + pos(dbRel) * 0.4, isLowBand ? 1.4 : 1.0, 1.5);
+    const warmRaw = 16 * Math.exp(-0.4 * ((f0RelSt - 0.7) ** 2 + (spanSt - (isPreset ? 8.2 : 6.8)) ** 2))
+      * (tailSt >= -1.4 ? 1 : 0.35) * (pauseCount <= 1 ? 1 : 0.35) * (dbRel >= -1.5 ? 1 : 0.35);
+
+    // G) 焦慮猶豫：多停頓斷續或基頻明顯晃動
+    const jitterPause = pos(effPauses - (isPreset ? 2.5 : 1.3)) * 1.8 + pos((ac.f0StdSt || 0) - 2.6) * 1.4;
+    const anxiousRaw = jitterPause > 0.8 ? 9 * jitterPause : 0;
+
+    const raw10 = {
+      "喜悅興奮": happyRaw,
+      "真誠溫暖": warmRaw,
+      "平靜中性": calmScore,
+      "冷淡敷衍": coldRaw,
+      "反諷嘲弄": sarcasmRaw,
+      "憤怒激動": angryRaw,
+      "壓抑不滿": suppressedRaw,
+      "委屈難過": sadRaw,
+      "疲倦無奈": wearyRaw,
+      "焦慮猶豫": anxiousRaw
+    };
+
+    // 防稀釋溫度銳化：突出前 3～4 個有效情緒，微小雜訊歸零
+    const entries = Object.entries(raw10).sort((a, b) => b[1] - a[1]);
+    const topVal = Math.max(1e-3, entries[0][1]);
+    const sharp10 = {};
+    entries.forEach(([k, v], idx) => {
+      sharp10[k] = (idx < 4 && v >= topVal * 0.16 && v >= 2.2) ? Math.pow(v, 1.35) : 0;
+    });
+    const emo10 = normalizeProbMap(sharp10, Object.keys(raw10), "平靜中性");
+    const sorted10 = Object.keys(emo10).sort((a, b) => emo10[b] - emo10[a]);
+    const top10 = sorted10[0];
+
+    // 映射至語音對話頁 5 類心情（保持高一致度）
+    const raw5 = {
+      "真心開心": emo10["喜悅興奮"] + emo10["真誠溫暖"] * 0.65,
+      "平靜自然": emo10["平靜中性"] + emo10["真誠溫暖"] * 0.35 + emo10["冷淡敷衍"] * 0.2,
+      "冷淡嘲諷": emo10["反諷嘲弄"] + emo10["冷淡敷衍"] * 0.8 + emo10["壓抑不滿"] * 0.25,
+      "激動生氣": emo10["憤怒激動"] + emo10["壓抑不滿"] * 0.75,
+      "放棄委屈": emo10["委屈難過"] + emo10["疲倦無奈"] + emo10["焦慮猶豫"] * 0.6
+    };
+    const emo5 = normalizeProbMap(raw5, Object.keys(raw5), "平靜自然");
+
+    // 動態心理四軸
+    const clamp100 = v => Math.max(5, Math.min(98, Math.round(v)));
+    const dimensions = {
+      arousal: clamp100(42 + dbRel * 9 + (spanSt - 6) * 4.5 + pos(sylRate - 4.5) * 4 - pauseCount * 6),
+      valence: clamp100(52 + (emo10["喜悅興奮"] + emo10["真誠溫暖"] - emo10["反諷嘲弄"] - emo10["憤怒激動"] - emo10["壓抑不滿"] - emo10["疲倦無奈"] - emo10["委屈難過"]) * 0.42),
+      tension: clamp100(36 + pos(crest - 14) * 5 + pos(hfShift) * 6 + pos(dbRel) * 5 + pos(-tailSt) * 4),
+      spontaneity: clamp100(78 - pauseCount * 8 - pos(spanSt - 9.5) * 3)
+    };
+
+    // 具體數據驅動之線索、結論與說明
+    const cues = [];
+    cues.push(`基頻 ${curF0}Hz（相較參考 ${f0RelSt >= 0 ? "+" : ""}${f0RelSt} 半音・跨度 ${spanSt} 半音）`);
+    cues.push(`原始音量 ${curDb}dB（相對參考 ${dbRel >= 0 ? "+" : ""}${dbRel}dB・峰值比 ${crest}dB）`);
+    cues.push(pauseCount > 0 || microPauses > 0
+      ? `停頓 ${pauseCount} 次${microPauses ? `+${microPauses}微頓` : ""} · 句尾 ${tailLabel}`
+      : `連續無顯著停頓 · 句尾 ${tailLabel}`);
+
+    const toneDescMap = {
+      "反諷嘲弄": spanSt >= 8 && tailSt <= -1.8
+        ? `音高拉出 ${spanSt} 半音劇烈拱形後句尾下墜 (${tailSt} 半音)，呈現明顯反諷／反話轉折`
+        : "刻意斷句停頓與尾音下沉交錯的冷嘲反諷語調",
+      "冷淡敷衍": `音域壓縮單調 (僅 ${spanSt} 半音) 且偏冷頓挫，透出敷衍或拉開距離感`,
+      "壓抑不滿": `音量重音出力 (${curDb}dB / 峰值比 ${crest}dB) 搭配句尾下壓 (${tailSt} 半音)，呈現壓抑不滿`,
+      "憤怒激動": `高聲壓出力 (${curDb}dB / +${dbRel}dB) 且緊湊無猶豫停頓的激動抗議語調`,
+      "疲倦無奈": `能量偏弱 (${curDb}dB) 且音域低沉壓縮，帶出心累無奈與退讓感`,
+      "委屈難過": `低能量弱收音 (${curDb}dB) 配上沉墜收尾，透出委屈想放棄的情緒`,
+      "喜悅興奮": `音高明顯明亮開展 (+${f0RelSt} 半音 / ${spanSt} 半音) 且節奏輕快流暢`,
+      "真誠溫暖": `音高柔和親切 (+${f0RelSt} 半音) 且無銳利斷點，屬友善肯定的自然語氣`,
+      "焦慮猶豫": `語氣多次微斷續與音高晃動，顯現緊張猶豫或缺乏把握`,
+      "平靜中性": `基頻 (${curF0}Hz)、音量 (${curDb}dB) 與收尾均落在本音域平穩區間`
+    };
+
+    const vocalTone = toneDescMap[top10] || `以「${top10}」為主的發聲輪廓`;
+    const isNeg = ["反諷嘲弄", "冷淡敷衍", "憤怒激動", "壓抑不滿", "委屈難過", "疲倦無奈"].includes(top10);
+    const mismatch = isNeg && (top10 === "反諷嘲弄" || top10 === "疲倦無奈" || top10 === "委屈難過" || top10 === "壓抑不滿");
+    const reasoning = `自適應音域參考 ${refF0}Hz / ${refDb}dB：測得基頻 ${f0RelSt >= 0 ? "+" : ""}${f0RelSt} 半音、起伏 ${spanSt} 半音、句尾 ${tailSt} 半音、音量 ${dbRel >= 0 ? "+" : ""}${dbRel}dB（峰值比 ${crest}dB）、停頓 ${pauseCount} 次，綜合鎖定為「${top10} (${emo10[top10]}%)」。`;
+
+    return {
+      emo10,
+      emo5,
+      top10,
+      dimensions,
+      cues,
+      vocalTone,
+      mismatch,
+      mismatchReason: isNeg
+        ? `聲波偵測到「${top10}」特徵（${cues[0]}；${cues[2]}），若字面講客套好話即形成言不由衷反差。`
+        : "聲波節奏與音高自然平穩或明亮，未見刻意壓低或重摔斷點。",
+      reasoning,
+      tip: baseline
+        ? "已套用你的「3 秒平靜基準」校準！貼上免費 Gemini Key 還可同時精準辨識你講的每個字。"
+        : "若想讓系統更準確區分你的「開心／生氣／委屈」落差，強烈建議按左欄「3秒校準」一次；貼免費 Gemini Key 更能同時讀懂字面文字！",
+      deltaSummary: delta?.summary || (!isPreset ? `自適應${isLowBand ? "男聲/低音域" : "音域"}中心 ${refF0}Hz · 收音基準 ${refDb}dB` : "")
+    };
+  }
+
   window.VoiceCore = {
     autoUpgradeFileOrigin,
     getWarmMicStream,
@@ -613,6 +1029,8 @@ document.addEventListener("DOMContentLoaded", () =>
     rangeTrackStyle,
     normalizeProbMap,
     analyzeChineseLexical,
-    blendDualTrack
+    blendDualTrack,
+    extractProsodyFeatures,
+    scoreContinuousProsody
   };
 })();
