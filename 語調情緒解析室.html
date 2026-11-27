@@ -144,7 +144,7 @@
 <body>
 <header class="top">
   <h1>純語調解析室</h1>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.1</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.2</span>
   <nav class="tabs" aria-label="實驗三支線切換">
     <a href="index.html"><i data-ic="mic"></i> 語音對話測試</a>
     <a href="打字語氣測試.html"><i data-ic="kbd"></i> 打字節奏測試</a>
@@ -180,11 +180,14 @@
       <input type="file" id="fileInput" accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg,.aac,.flac" hidden>
 
       <div class="cal-bar" id="calBar">
-        <span class="cal-txt" id="calTxt">音準：未校準</span>
-        <span class="cal-acts">
-          <button type="button" class="cal-btn" id="calRecBtn" title="錄 3 秒平常說話聲作為參考基準">3秒校準</button>
-          <button type="button" class="cal-btn" id="calResetBtn" hidden>重設</button>
-        </span>
+        <div class="cal-top">
+          <span class="cal-txt" id="calTxt">音準：未校準（建議先校準）</span>
+          <span class="cal-acts">
+            <button type="button" class="cal-btn" id="calRecBtn" title="平靜唸下面那句話 3 秒作為參考基準">3秒校準</button>
+            <button type="button" class="cal-btn" id="calResetBtn" hidden>重設</button>
+          </span>
+        </div>
+        <div class="cal-script" id="calScriptHint">平靜照唸：<b>「今天下午三點，我們在教室門口集合。」</b></div>
       </div>
 
       <details class="side-fold" style="margin-top:8px;box-shadow:none;border-radius:10px">
@@ -427,7 +430,7 @@ function syncProsodyServer() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.1 · ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.2 · ${j.count} 筆`;
     }).catch(() => {});
   }
 }
@@ -684,11 +687,11 @@ function runLocalAcousticDissect(ac, baseline, presetText, isPreset = false, rec
   const scored = VoiceCore.scoreContinuousProsody(ac, {
     baseline,
     isPreset,
-    who: "default",
+    who: ($("who")?.value || "default"),
     recordSample
   });
   const lexRes = VoiceCore.analyzeChineseLexical(presetText || "", "emo10");
-  const engLabel = engineNameOverride || (lexRes.hasLexical && !isPreset ? "本機 Whisper＋聲學（v4.1）" : "純物理聲學（DSP v4.1）");
+  const engLabel = engineNameOverride || (lexRes.hasLexical && !isPreset ? "本機 Whisper＋聲學（v4.2）" : "純物理聲學（DSP v4.2）");
 
   return normalizeDissection({
     transcript: presetText || "（本機未偵測到清晰語音文字；可直接在軌道 A 補填你說的話）",
@@ -741,7 +744,7 @@ async function processAudioBlob(blob, sourceName, opts = {}) {
     const audioBuf = await actx.decodeAudioData(await blob.arrayBuffer());
     const prep = VoiceCore.prepareAudioForAI(audioBuf, 24000);
     const { metrics, contour } = analyzePhysicalAcoustics(prep.trimmedSamples, prep.sr, prep.rawMetrics);
-    const baseline = opts.isPreset ? null : VoiceCore.getVoiceBaseline("default");
+    const baseline = opts.isPreset ? null : VoiceCore.getVoiceBaseline($("who")?.value || "default");
     const useDual = Boolean(baseline && baseline.refWav16kB64 && !opts.isPreset);
 
     const spec = getDefaultEngineSpec();
@@ -754,11 +757,11 @@ async function processAudioBlob(blob, sourceName, opts = {}) {
         const sttText = await VoiceCore.transcribeLocalWav(wav16k);
         if (sttText) {
           lexText = sttText;
-          localEngOverride = "本機 Whisper＋聲學（v4.1）";
+          localEngOverride = "本機 Whisper＋聲學（v4.2）";
         }
       } else if (opts.browserSttText) {
         lexText = opts.browserSttText;
-        localEngOverride = "瀏覽器語音＋聲學（v4.1）";
+        localEngOverride = "瀏覽器語音＋聲學（v4.2）";
       }
     }
 
@@ -772,7 +775,7 @@ async function processAudioBlob(blob, sourceName, opts = {}) {
         const w16 = wav16k || VoiceCore.encodeWavBase64FromFloat(prep.trimmedSamples, prep.sr, 16000);
         lexText = (await VoiceCore.transcribeLocalWav(w16)) || opts.browserSttText || "";
       }
-      mainRun = runLocalAcousticDissect(metrics, baseline, lexText, Boolean(opts.isPreset), true, lexText ? "本機雙軌（v4.1）" : "");
+      mainRun = runLocalAcousticDissect(metrics, baseline, lexText, Boolean(opts.isPreset), true, lexText ? "本機雙軌（v4.2）" : "");
     }
 
     const uid = uidGen();
@@ -826,7 +829,7 @@ async function runAdditionalModelOnRecord(uid, engineSpec) {
   try {
     const audioBuf = await actx.decodeAudioData(await blob.arrayBuffer());
     const prep = VoiceCore.prepareAudioForAI(audioBuf, 24000);
-    const baseline = rec.isPreset ? null : VoiceCore.getVoiceBaseline("default");
+    const baseline = rec.isPreset ? null : VoiceCore.getVoiceBaseline($("who")?.value || "default");
     const useDual = Boolean(baseline && baseline.refWav16kB64 && !rec.isPreset);
     let textHint = rec.runs[0]?.hasLexical ? rec.runs[0]?.transcript : "";
     let localEngOverride = "";
@@ -835,7 +838,7 @@ async function runAdditionalModelOnRecord(uid, engineSpec) {
       const sttText = await VoiceCore.transcribeLocalWav(wav16k);
       if (sttText) {
         textHint = sttText;
-        localEngOverride = "本機 Whisper＋聲學（v4.1）";
+        localEngOverride = "本機 Whisper＋聲學（v4.2）";
       }
     }
     const newRun = await executeEngine(engineSpec, prep.wavB64, rec.acoustics, baseline, useDual, textHint, Boolean(rec.isPreset), localEngOverride);
@@ -1440,15 +1443,19 @@ function renderHistList() {
 }
 
 function renderCalUI() {
-  const bar = $("calBar"), txt = $("calTxt"), rst = $("calResetBtn");
-  const base = VoiceCore.getVoiceBaseline("default");
+  const bar = $("calBar"), txt = $("calTxt"), rst = $("calResetBtn"), hint = $("calScriptHint");
+  const calLine = VoiceCore.CAL_SCRIPT_LINE || "今天下午三點，我們在教室門口集合。";
+  bar.classList.remove("rec-active");
+  const base = VoiceCore.getVoiceBaseline($("who")?.value || "default");
   if (base && base.meanF0) {
     bar.className = "cal-bar ok";
     txt.textContent = `✓ 已校準 (${base.meanF0}Hz · ${base.rawMeanDb}dB)`;
+    if (hint) hint.innerHTML = `校準台詞：<b>「${esc(calLine)}」</b>（同一位同學第 2 輪自動沿用）`;
     rst.hidden = false;
   } else {
     bar.className = "cal-bar";
-    txt.textContent = "音準：未校準（建議先錄 3 秒）";
+    txt.textContent = "音準：未校準（建議先校準）";
+    if (hint) hint.innerHTML = `平靜照唸：<b>「${esc(calLine)}」</b>`;
     rst.hidden = true;
   }
 }
@@ -1456,8 +1463,12 @@ function renderCalUI() {
 async function runQuickCalibration() {
   if (busy || calBusy || micPending) return;
   calBusy = true;
-  const btn = $("calRecBtn"), txt = $("calTxt");
+  const btn = $("calRecBtn"), txt = $("calTxt"), bar = $("calBar"), hint = $("calScriptHint");
+  const calLine = VoiceCore.CAL_SCRIPT_LINE || "今天下午三點，我們在教室門口集合。";
   btn.disabled = true; btn.classList.add("rec");
+  if (bar) bar.classList.add("rec-active");
+  txt.textContent = "準備麥克風…";
+  if (hint) hint.innerHTML = `準備平靜照唸：<b>「${esc(calLine)}」</b>`;
   try {
     const stream = await VoiceCore.getWarmMicStream();
     updateMicReadyUI();
@@ -1467,7 +1478,8 @@ async function runQuickCalibration() {
     const stopped = new Promise(res => { mr.onstop = res; });
     mr.start();
     for (let left = 3; left >= 1; left--) {
-      txt.textContent = `請平靜唸：「今天天氣不錯」${left}s`;
+      txt.textContent = `🔴 校準收音中… 剩 ${left}s`;
+      if (hint) hint.innerHTML = `請現在平靜唸：<b>「${esc(calLine)}」</b>`;
       await new Promise(r => setTimeout(r, 950));
     }
     mr.stop();
@@ -1480,18 +1492,18 @@ async function runQuickCalibration() {
       const prep = VoiceCore.prepareAudioForAI(audioBuf, 24000);
       const { metrics } = analyzePhysicalAcoustics(prep.trimmedSamples, prep.sr, prep.rawMetrics);
       const ref16k = VoiceCore.encodeWavBase64FromFloat(prep.trimmedSamples, prep.sr, 16000);
-      VoiceCore.saveVoiceBaseline("default", metrics, ref16k);
-      renderCalUI();
+      VoiceCore.saveVoiceBaseline($("who")?.value || "default", metrics, ref16k);
     } finally {
       actx.close().catch(() => {});
     }
   } catch (e) {
     $("errMsg").textContent = "音準校準失敗：" + e.message;
     $("errMsg").style.display = "block";
-    renderCalUI();
   } finally {
     btn.disabled = false; btn.classList.remove("rec");
+    if (bar) bar.classList.remove("rec-active");
     calBusy = false;
+    renderCalUI();
   }
 }
 
@@ -1759,7 +1771,7 @@ $("fileInput").onchange = async e => {
 $("micBtn").onclick = toggleMic;
 $("cancelRecBtn").onclick = abortRec;
 $("calRecBtn").onclick = runQuickCalibration;
-$("calResetBtn").onclick = () => { VoiceCore.clearVoiceBaseline("default"); renderCalUI(); };
+$("calResetBtn").onclick = () => { VoiceCore.clearVoiceBaseline($("who")?.value || "default"); renderCalUI(); };
 
 $("quickSampleBtns").onclick = e => {
   const b = e.target.closest("button[data-file]");
@@ -1860,7 +1872,7 @@ const syncLabRoundBtn = () => {
   if ($("labNextRound")) $("labNextRound").textContent = ClassroomCloud.nextRoundLabel($("who").value);
 };
 syncLabRoundBtn();
-$("who").addEventListener("input", () => { ClassroomCloud.setSharedWho($("who").value); syncLabRoundBtn(); });
+$("who").addEventListener("input", () => { ClassroomCloud.setSharedWho($("who").value); syncLabRoundBtn(); renderCalUI(); });
 $("labNextRound").onclick = () => {
   $("who").value = ClassroomCloud.bumpWhoRound($("who").value);
   syncLabRoundBtn();

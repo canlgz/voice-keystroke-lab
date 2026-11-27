@@ -1230,6 +1230,7 @@ document.addEventListener("DOMContentLoaded", () =>
   }
 
   window.VoiceCore = {
+    CAL_SCRIPT_LINE: "今天下午三點，我們在教室門口集合。",
     autoUpgradeFileOrigin,
     getWarmMicStream,
     pauseWarmMic,

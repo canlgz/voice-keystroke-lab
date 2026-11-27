@@ -214,7 +214,7 @@
 <body>
 <header class="top">
   <h1>聽得出真心話嗎？</h1>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.1</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.2</span>
   <nav class="tabs" aria-label="實驗三支線切換">
     <a href="index.html" aria-current="page"><i data-ic="mic"></i> 語音對話測試</a>
     <a href="打字語氣測試.html"><i data-ic="kbd"></i> 打字節奏測試</a>
@@ -250,11 +250,14 @@
       <button type="button" class="engine-btn warn" id="engineBtn" aria-expanded="false">設定 AI 聽音金鑰</button>
 
       <div class="cal-bar" id="calBar">
-        <span class="cal-txt" id="calTxt">音準：未校準</span>
-        <span class="cal-acts">
-          <button type="button" class="cal-btn" id="calRecBtn" title="唸一句輕鬆平常的話 3 秒，讓 AI 更聽得出你的音高與大小聲落差">3秒校準</button>
-          <button type="button" class="cal-btn" id="calResetBtn" hidden>重設</button>
-        </span>
+        <div class="cal-top">
+          <span class="cal-txt" id="calTxt">音準：未校準（建議先校準）</span>
+          <span class="cal-acts">
+            <button type="button" class="cal-btn" id="calRecBtn" title="平靜唸下面那句話 3 秒，讓 AI 更聽得出你的音高與大小聲落差">3秒校準</button>
+            <button type="button" class="cal-btn" id="calResetBtn" hidden>重設</button>
+          </span>
+        </div>
+        <div class="cal-script" id="calScriptHint">平靜照唸：<b>「今天下午三點，我們在教室門口集合。」</b></div>
       </div>
 
       <div class="side-weight-box" id="sideWeightBox">
@@ -356,6 +359,14 @@
             <button type="button" class="emo-pick" data-emo="放棄委屈" aria-pressed="false">放棄委屈</button>
           </div>
           <span class="inline-ref" id="inlineRef" title="此標記只用來對照比較，AI 模型在辨識前不會偷看">只做對答案標籤（AI 盲測不偷看）</span>
+        </div>
+
+        <div class="script-cue-box" id="scriptCueBox" aria-live="polite">
+          <div class="cue-top">
+            <span class="cue-badge" id="cueBadge">建議台詞（冷淡嘲諷）</span>
+            <span class="cue-quote" id="cueQuote">「喔…哇，你這次，真～的幫了超大的忙耶。」</span>
+          </div>
+          <div class="cue-sub" id="cueSub">💡 演法提示：試著拉長尾音、在關鍵字前故意停頓一下、語調平冷不帶笑意（看著這句直接按下方藍色按鈕錄音；也可自由換詞講）</div>
         </div>
 
         <div class="input-actions">
@@ -587,7 +598,7 @@ const syncLocalFile = () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.1 · ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.2 · ${j.count} 筆`;
     }).catch(() => {});
   }
 };
@@ -890,7 +901,7 @@ function localFallbackAnalyze(ac, scene, baseline, presetLine, isPreset = false,
   const literalReply = (neg >= 45 && (lexTop === "真心開心" || lexTop === "平靜自然"))
     ? scene.obliviousPositive
     : replyMap[lexTop];
-  const engLabel = (cleanStt && !isPreset) ? "本機 Whisper＋聲學（v4.1）" : "內建聲學＋音高（DSP v4.1）";
+  const engLabel = (cleanStt && !isPreset) ? "本機 Whisper＋聲學（v4.2）" : "內建聲學＋音高（DSP v4.2）";
   const hasConflict = lexRes.hasLexical && !["真心開心", "平靜自然"].includes(top) && neg >= 48 && (lexTop === "真心開心" || lexTop === "平靜自然");
   const awareTop = ["真心開心", "平靜自然"].includes(top) ? negTop : top;
 
@@ -1004,9 +1015,15 @@ function updateActingTip() {
   const line = meta?.line || sc.refLine;
   $("actingTip").textContent = `💡 自己錄音演法（${pickedEmo}）：${EMO_TIPS[pickedEmo] || ""}`;
   if ($("inlineRef")) $("inlineRef").textContent = `只做對答案標籤（AI 盲測不偷看）`;
+  if ($("cueBadge")) {
+    const isRec = mediaRecorder && mediaRecorder.state === "recording";
+    $("cueBadge").textContent = isRec ? "🔴 收音中・請唸這句" : (sc.id === "S4" ? `參考例句（${pickedEmo}・可自由換詞）` : `建議台詞（${pickedEmo}）`);
+  }
+  if ($("cueQuote")) $("cueQuote").textContent = sc.id === "S4" && !meta?.line ? line : `「${line}」`;
+  if ($("cueSub")) $("cueSub").textContent = `💡 演法提示：${EMO_TIPS[pickedEmo] || ""}（看著這句直接按下方藍色按鈕錄音；也可自由換詞講）`;
   if ($("sampleBtn")) $("sampleBtn").innerHTML = `${icon("play")} 播「${pickedEmo}」範例`;
   if (!mediaRecorder || mediaRecorder.state !== "recording") {
-    $("dockStatus").textContent = `🎙️ 建議台詞：「${line}」（演法：${EMO_TIPS[pickedEmo] || ""}；也可自由換詞，錄音自動存雲端）`;
+    $("dockStatus").textContent = "🎙️ 課堂實測需收集聲音檔：看著上方提詞卡按藍色「直接說話錄音」（自動同步雲端），或按綠色播範例測試！";
   }
   renderPresetList();
   renderChatStepBar(1);
@@ -1021,16 +1038,20 @@ function setPickedEmo(emo) {
 }
 
 function renderCalUI() {
-  const bar = $("calBar"), txt = $("calTxt"), btn = $("calRecBtn"), rst = $("calResetBtn");
+  const bar = $("calBar"), txt = $("calTxt"), rst = $("calResetBtn"), hint = $("calScriptHint");
   if (!bar) return;
+  const calLine = VoiceCore.CAL_SCRIPT_LINE || "今天下午三點，我們在教室門口集合。";
+  bar.classList.remove("rec-active");
   const base = VoiceCore.getVoiceBaseline(whoNow());
   if (base && base.meanF0) {
     bar.className = "cal-bar ok";
     txt.textContent = `✓ 已校準 (${base.meanF0}Hz · ${base.rawMeanDb}dB)`;
+    if (hint) hint.innerHTML = `校準台詞：<b>「${esc(calLine)}」</b>（同一位同學第 2 輪自動沿用）`;
     rst.hidden = false;
   } else {
     bar.className = "cal-bar";
-    txt.textContent = "音準：未校準（建議錄 3 秒平靜句）";
+    txt.textContent = "音準：未校準（建議先按校準）";
+    if (hint) hint.innerHTML = `平靜照唸：<b>「${esc(calLine)}」</b>`;
     rst.hidden = true;
   }
 }
@@ -1132,6 +1153,8 @@ function resetMicButtonUI() {
   btn.classList.remove("rec");
   btn.innerHTML = `<span class="mic-ready-dot" id="micReadyDot" ${VoiceCore.hasLiveWarmStream() ? "" : "hidden"}></span>${icon("mic")} 直接說話錄音`;
   $("cancelRecBtn").hidden = true;
+  if ($("scriptCueBox")) $("scriptCueBox").classList.remove("rec-live");
+  updateActingTip();
 }
 
 function stopWave() {
@@ -1261,6 +1284,8 @@ async function toggleMic() {
     $("micBtn").classList.add("rec");
     $("micBtn").textContent = "■ 講完了，送出（0.0s）";
     $("cancelRecBtn").hidden = false;
+    if ($("scriptCueBox")) $("scriptCueBox").classList.add("rec-live");
+    if ($("cueBadge")) $("cueBadge").textContent = "🔴 收音中・請唸這句";
     startWave(recStream);
   } catch (e) {
     micPending = false;
@@ -1277,10 +1302,17 @@ let calBusy = false;
 async function runQuickCalibration() {
   if (busy || calBusy || micPending) return;
   calBusy = true;
-  const btn = $("calRecBtn"), txt = $("calTxt");
+  const btn = $("calRecBtn"), txt = $("calTxt"), bar = $("calBar"), hint = $("calScriptHint");
+  const calLine = VoiceCore.CAL_SCRIPT_LINE || "今天下午三點，我們在教室門口集合。";
   btn.disabled = true;
   btn.classList.add("rec");
-  txt.textContent = "請唸：「今天天氣不錯」… 3s";
+  if (bar) bar.classList.add("rec-active");
+  txt.textContent = "準備麥克風…";
+  if (hint) hint.innerHTML = `準備平靜照唸：<b>「${esc(calLine)}」</b>`;
+  if ($("scriptCueBox")) $("scriptCueBox").classList.add("rec-live");
+  if ($("cueBadge")) $("cueBadge").textContent = "🎯 3秒音準校準中";
+  if ($("cueQuote")) $("cueQuote").textContent = `「${calLine}」`;
+  if ($("cueSub")) $("cueSub").textContent = "請用平常最放鬆、無情緒起伏的音量與語速唸完這句話（僅用於建立個人平靜基準）";
   try {
     const stream = await VoiceCore.getWarmMicStream();
     updateMicReadyUI();
@@ -1290,7 +1322,9 @@ async function runQuickCalibration() {
     const stopped = new Promise(res => { mr.onstop = res; });
     mr.start();
     for (let left = 3; left >= 1; left--) {
-      txt.textContent = `請平靜唸一句話… ${left}s`;
+      txt.textContent = `🔴 校準收音中… 剩 ${left}s`;
+      if (hint) hint.innerHTML = `請現在平靜唸：<b>「${esc(calLine)}」</b>`;
+      if ($("cueBadge")) $("cueBadge").textContent = `🎯 3秒音準校準中（剩 ${left}s）`;
       await new Promise(r => setTimeout(r, 950));
     }
     mr.stop();
@@ -1304,18 +1338,20 @@ async function runQuickCalibration() {
       const ac = measureAudioAcoustics(prep.trimmedSamples, prep.sr, prep.rawMetrics);
       const ref16k = VoiceCore.encodeWavBase64FromFloat(prep.trimmedSamples, prep.sr, 16000);
       VoiceCore.saveVoiceBaseline(whoNow(), ac, ref16k);
-      renderCalUI();
     } finally {
       actx.close().catch(() => {});
     }
   } catch (e) {
     $("dockErr").textContent = "音準校準失敗：" + e.message;
     $("dockErr").style.display = "block";
-    renderCalUI();
   } finally {
     btn.disabled = false;
     btn.classList.remove("rec");
+    if (bar) bar.classList.remove("rec-active");
+    if ($("scriptCueBox")) $("scriptCueBox").classList.remove("rec-live");
     calBusy = false;
+    renderCalUI();
+    updateActingTip();
   }
 }
 
