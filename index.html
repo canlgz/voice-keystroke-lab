@@ -34,26 +34,20 @@
   .admin-btn.active .badge { background:rgba(255,255,255,.22); }
 
   /* ===== 視圖一：左側常駐資訊欄 ＋ 右側專注對話視窗 ===== */
-  .who-row { display:flex; align-items:center; gap:6px; margin-bottom:8px; }
-  .who-row input[type=text] { flex:1; min-width:0; font-size:14px; padding:5px 8px; }
-  .mini-stat { font-size:12px; color:var(--mute); background:var(--surface-2); border-radius:6px; padding:2px 7px; font-weight:600; }
+  .who-row { display:flex; align-items:center; gap:6px; margin-bottom:7px; }
+  .who-row input[type=text] { flex:1; min-width:0; font-size:14px; padding:4px 8px; }
+  .mini-stat { font-size:11.5px; color:var(--mute); background:var(--surface-2); border-radius:6px; padding:2px 7px; font-weight:600; }
 
   .engine-btn { width:100%; border:1px solid var(--line); background:var(--surface-2); color:var(--ink);
-                border-radius:9px; padding:7px 11px; font-size:13px; font-weight:700; cursor:pointer;
+                border-radius:9px; padding:6px 10px; font-size:12.5px; font-weight:700; cursor:pointer;
                 display:flex; align-items:center; justify-content:space-between; gap:6px; text-align:left; }
-  .engine-btn::after { content:"▾"; font-size:12px; opacity:.7; }
+  .engine-btn::after { content:"▾"; font-size:11px; opacity:.7; }
   .engine-btn[aria-expanded=true]::after { content:"▴"; }
-  .engine-btn.ready { background:var(--ok-soft); color:#14532d; border-color:#a7dfc0; }
-  .engine-btn.warn { background:var(--warn-soft); color:#5c4100; border-color:#ecd9a0; }
-
-  /* 未設 API 金鑰時的輕巧提示 */
-  .key-nudge { margin-top:7px; background:#eef4ff; border:1px solid #bfd2fb; border-radius:9px;
-               padding:7px 10px; font-size:12px; color:#1e3a8a; line-height:1.45; }
-  .key-nudge .nudge-link { border:none; background:none; color:var(--accent); font-weight:700; padding:0;
-                           font-size:12px; text-decoration:underline; cursor:pointer; margin-left:4px; }
+  .engine-btn.ready { background:var(--ok-soft); color:#14532d; border-color:#bbf7d0; }
+  .engine-btn.warn { background:var(--warn-soft); color:#713f12; border-color:#fde68a; }
 
   /* 左欄內嵌式 AI 模型設定抽屜 */
-  .api-panel { margin-top:8px; background:var(--surface-2); border:1px solid #93b4f8; border-radius:10px;
+  .api-panel { margin-top:8px; background:var(--surface-2); border:1px solid #93c5fd; border-radius:10px;
                padding:10px; font-size:13px; }
   .provider-tabs { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; margin:6px 0; }
   .prov-tab { border:1px solid var(--line); background:#fff; color:var(--ink); border-radius:7px;
@@ -61,7 +55,7 @@
   .prov-tab[aria-selected=true] { background:var(--accent); color:#fff; border-color:var(--accent); }
   .api-row { display:flex; flex-direction:column; gap:6px; margin-top:6px; }
   .api-row input[type=password], .api-row select {
-    width:100%; font:inherit; font-size:13px; padding:6px 8px; border:1px solid #9aa1ab; border-radius:7px; background:#fff; color:var(--ink);
+    width:100%; font:inherit; font-size:13px; padding:6px 8px; border:1px solid #cbd5e1; border-radius:7px; background:#fff; color:var(--ink);
   }
   .api-row .key-inp { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
   .api-msg { margin-top:6px; font-size:12px; line-height:1.4; }
@@ -74,16 +68,16 @@
              padding:8px 10px; cursor:pointer; transition:border-color .15s, background-color .15s;
              display:flex; flex-direction:column; gap:2px; width:100%; }
   .sc-card:hover { border-color:#cbd5e1; background:#eef2f7; }
-  .sc-card[aria-selected=true] { border-color:var(--accent); background:var(--accent-soft); box-shadow:0 1px 4px rgba(36,86,201,.10); }
-  .sc-card .sc-top { display:flex; align-items:center; gap:7px; font-size:14px; font-weight:700; color:var(--ink); }
-  .sc-card .dot-av { width:24px; height:24px; border-radius:50%; color:#fff; font-size:12px; font-weight:700; display:grid; place-items:center; flex:none; }
+  .sc-card[aria-selected=true] { border-color:var(--accent); background:var(--accent-soft); box-shadow:0 1px 4px rgba(37,99,235,.09); }
+  .sc-card .sc-top { display:flex; align-items:center; gap:7px; font-size:13.5px; font-weight:700; color:var(--ink); }
+  .sc-card .dot-av { width:23px; height:23px; border-radius:50%; color:#fff; font-size:12px; font-weight:700; display:grid; place-items:center; flex:none; }
   .sc-card .sc-cnt { margin-left:auto; font-size:11px; font-weight:600; padding:1px 6px; border-radius:99px; background:#fff; color:var(--ok); border:1px solid #bbf7d0; }
-  .sc-card .sc-sub { font-size:12px; color:var(--mute); padding-left:31px; line-height:1.35; }
+  .sc-card .sc-sub { font-size:12px; color:var(--mute); padding-left:30px; line-height:1.35; }
 
-  /* 左欄常駐：現成 5 種語氣音檔庫（免自己演・點選試聽或送測） */
+  /* 左欄可收合：現成 5 種語氣音檔庫 */
   .preset-list { display:flex; flex-direction:column; gap:5px; }
   .preset-item { background:var(--surface-2); border:1.5px solid transparent; border-radius:9px; padding:6px 8px;
-                 display:flex; flex-direction:column; gap:4px; transition:border-color .15s, background-color .15s; cursor:pointer; }
+                 display:flex; flex-direction:column; gap:3px; transition:border-color .15s, background-color .15s; cursor:pointer; }
   .preset-item:hover { border-color:#cbd5e1; background:#eef2f7; }
   .preset-item.active { border-color:var(--accent); background:var(--accent-soft); }
   .preset-top { display:flex; align-items:center; gap:5px; }
@@ -96,7 +90,7 @@
   .p-btn.send { background:var(--ok); color:#fff; border-color:var(--ok); }
   .p-btn.send:hover { background:#145c33; }
   .preset-line { font-size:12px; color:#334155; line-height:1.35; }
-  .acting-how { margin-top:6px; color:#1e3a8a; background:#eef4ff; padding:6px 8px; border-radius:7px; font-size:12px; font-weight:600; line-height:1.4; }
+  .acting-how { margin-top:7px; color:#1e3a8a; background:#eef4ff; padding:6px 8px; border-radius:7px; font-size:12px; font-weight:600; line-height:1.4; }
 
   /* 右欄全高聊天室主視窗 */
   .chat-shell { background:var(--surface); border:1px solid var(--line); border-radius:16px; overflow:hidden;
@@ -135,33 +129,23 @@
   .bubble.typing-ind { color:var(--mute); letter-spacing:3px; font-size:17px; padding:8px 16px; }
   @keyframes popIn { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:none; } }
 
-  /* 語音泡泡與情緒成分比對卡 */
-  .voice-msg audio { height:34px; width:250px; max-width:100%; display:block; margin-bottom:4px; }
-  .voice-msg .stt-line { font-size:15px; color:#1e3a1e; border-top:1px dashed rgba(0,0,0,.18); padding-top:4px; }
-  .emo-card { background:rgba(255,255,255,.97); border:1px solid #cbd5e1; border-radius:12px; padding:10px 12px;
-              font-size:13px; width:350px; max-width:100%; box-shadow:0 2px 5px rgba(0,0,0,.05); }
-  .verdict-banner { padding:4px 8px; border-radius:7px; font-weight:700; font-size:13px; margin-bottom:6px;
-                    display:flex; align-items:center; justify-content:space-between; gap:6px; }
-  .verdict-banner.match { background:var(--ok-soft); color:#14532d; }
-  .verdict-banner.diff  { background:var(--warn-soft); color:#6b4c00; }
-  .ec-head { display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap; margin-bottom:6px; font-size:12px; }
+  /* 語音泡泡與視覺化流程判讀卡（漸進式資訊層級） */
+  .voice-msg audio { height:32px; width:260px; max-width:100%; display:block; margin-bottom:4px; }
+  .voice-msg .stt-line { font-size:14.5px; color:#1e3a1e; border-top:1px dashed rgba(0,0,0,.18); padding-top:4px; }
+  .emo-card { background:rgba(255,255,255,.98); border:1px solid #cbd5e1; border-radius:12px; padding:10px 12px;
+              font-size:13px; width:560px; max-width:100%; box-shadow:0 2px 6px rgba(15,23,42,.05); }
+  .verdict-row { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
+  .verdict-pill { padding:3px 9px; border-radius:99px; font-weight:700; font-size:12.5px; display:inline-flex; align-items:center; gap:5px; }
+  .verdict-pill.match { background:var(--ok-soft); color:#14532d; }
+  .verdict-pill.diff  { background:var(--warn-soft); color:#713f12; }
   .mini-bars { display:flex; flex-direction:column; gap:4px; }
   .mini-bar-row { display:grid; grid-template-columns:62px minmax(0,1fr) 34px; align-items:center; gap:6px; font-size:12px; }
   .mini-bar-track { height:7px; background:#edf0f5; border-radius:99px; overflow:hidden; }
   .mini-bar-fill { height:100%; border-radius:99px; }
-  .ec-note { margin-top:6px; padding-top:5px; border-top:1px dashed var(--line); color:#334155; line-height:1.45; }
 
-  /* 木頭人字面對照 & 貼切度回饋 */
-  .blind-cmp { background:rgba(255,255,255,.88); border:1px solid #cbd5e1; border-radius:10px; font-size:13px; max-width:470px; }
-  .blind-cmp > summary { padding:5px 10px; font-size:13px; color:var(--mute); font-weight:600; cursor:pointer; list-style:none; }
-  .blind-cmp > summary::-webkit-details-marker { display:none; }
-  .blind-cmp > summary::before { content:"▸ "; }
-  .blind-cmp[open] > summary::before { content:"▾ "; }
-  .blind-cmp .b-body { padding:0 10px 8px; color:#475569; line-height:1.45; }
-
-  .fit-bar { display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:13px; color:#334155; }
-  .fit-btn { border:1px solid #9aa1ab; background:#fff; color:var(--ink); border-radius:99px;
-             padding:3px 11px; font-size:12px; font-weight:600; cursor:pointer; }
+  .fit-bar { display:flex; align-items:center; gap:5px; flex-wrap:wrap; font-size:12.5px; color:#475569; }
+  .fit-btn { border:1px solid #cbd5e1; background:#fff; color:var(--ink); border-radius:99px;
+             padding:2px 10px; font-size:12px; font-weight:600; cursor:pointer; }
   .fit-btn:hover { background:#f1f5f9; }
   .fit-btn[aria-pressed=true].good { background:var(--ok); color:#fff; border-color:var(--ok); }
   .fit-btn[aria-pressed=true].miss { background:var(--bad); color:#fff; border-color:var(--bad); }
@@ -173,34 +157,31 @@
   .step-num { display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; border-radius:50%;
               background:var(--ink); color:#fff; font-size:12px; font-weight:700; flex:none; }
   .step-lbl { font-weight:700; color:var(--ink); }
-  .inline-ref { margin-left:auto; font-size:12.5px; color:var(--mute); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:340px; }
+  .inline-ref { margin-left:auto; font-size:12px; color:var(--mute); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:300px; }
   .emo-pick { border:1px solid var(--line); background:var(--surface-2); color:var(--ink); border-radius:99px;
               padding:3px 11px; font-size:13px; font-weight:600; cursor:pointer; transition:transform .08s; }
   .emo-pick:hover { background:#e6eaf0; }
   .emo-pick[aria-pressed=true] { color:#fff; border-color:transparent; box-shadow:0 2px 5px rgba(0,0,0,.15); }
   .emo-pick[data-emo="真心開心"][aria-pressed=true] { background:#b45309; }
   .emo-pick[data-emo="平靜自然"][aria-pressed=true] { background:#4b5563; }
-  .emo-pick[data-emo="冷淡嘲諷"][aria-pressed=true] { background:#1d4ed8; }
-  .emo-pick[data-emo="激動生氣"][aria-pressed=true] { background:#b3261e; }
+  .emo-pick[data-emo="冷淡嘲諷"][aria-pressed=true] { background:#2563eb; }
+  .emo-pick[data-emo="激動生氣"][aria-pressed=true] { background:#b91c1c; }
   .emo-pick[data-emo="放棄委屈"][aria-pressed=true] { background:#334155; }
 
   .input-actions { display:flex; align-items:center; gap:7px; flex-wrap:wrap; }
-  .btn-preset-go { background:var(--ok); color:#fff; border:none; border-radius:999px; padding:7px 18px;
-                   font-size:15px; font-weight:700; min-height:42px; cursor:pointer; display:inline-flex; align-items:center; gap:6px;
-                   box-shadow:0 2px 8px rgba(25,117,66,.22); }
-  .btn-preset-go:hover { background:#145c33; }
-  .btn-preset-go:disabled { opacity:.6; cursor:not-allowed; }
-  .btn-mic { background:var(--accent); color:#fff; border:none; border-radius:999px; padding:7px 16px;
-             font-size:14.5px; font-weight:700; min-height:40px; cursor:pointer; display:inline-flex; align-items:center; gap:6px;
-             box-shadow:0 2px 6px rgba(29,78,216,.18); font-variant-numeric:tabular-nums; }
-  .btn-mic:hover { background:#1e40af; }
+  .btn-mic { background:var(--accent); color:#fff; border:none; border-radius:999px; padding:7px 20px;
+             font-size:15px; font-weight:700; min-height:42px; cursor:pointer; display:inline-flex; align-items:center; gap:7px;
+             box-shadow:0 2px 8px rgba(37,99,235,.22); font-variant-numeric:tabular-nums; }
+  .btn-mic:hover { background:#1d4ed8; }
   .btn-mic:disabled { opacity:.65; cursor:wait; }
-  .btn-mic.rec { background:#b3261e; animation:pulseRec 1.1s infinite; }
-  .btn-mic.rec:hover { background:#961d17; }
-  .btn-cancel-rec { border-color:#f1b7b3; background:var(--bad-soft); color:var(--bad); font-weight:700; border-radius:999px; min-height:36px; padding:5px 13px; }
-  .btn-cancel-rec:hover { background:#f8d2cf; }
-  @keyframes pulseRec { 0%,100% { box-shadow:0 0 0 0 rgba(179,38,30,.45); } 50% { box-shadow:0 0 0 9px rgba(179,38,30,0); } }
-  .mini-wave { flex:1; min-width:140px; height:38px; border-radius:8px; background:#f4f6fa; border:1px solid var(--line); }
+  .btn-mic.rec { background:var(--bad); animation:pulseRec 1.1s infinite; }
+  .btn-mic.rec:hover { background:#991b1b; }
+  .btn-preset-go { background:var(--ok-soft); color:#14532d; border:1px solid #bbf7d0; border-radius:999px; padding:6px 14px;
+                   font-size:13.5px; font-weight:700; min-height:38px; cursor:pointer; display:inline-flex; align-items:center; gap:5px; }
+  .btn-preset-go:hover { background:#dcfce7; }
+  .btn-cancel-rec { border-color:#fecaca; background:var(--bad-soft); color:var(--bad); font-weight:700; border-radius:999px; min-height:36px; padding:5px 13px; }
+  @keyframes pulseRec { 0%,100% { box-shadow:0 0 0 0 rgba(185,28,28,.45); } 50% { box-shadow:0 0 0 9px rgba(185,28,28,0); } }
+  .mini-wave { flex:1; min-width:140px; height:36px; border-radius:8px; background:#fef2f2; border:1px solid #fecaca; }
   .dock-err { font-size:13px; color:var(--bad); font-weight:600; display:none; }
 
   /* ===== 視圖二：管理者後台 ===== */
@@ -232,11 +213,11 @@
 <body>
 <header class="top">
   <h1>聽得出真心話嗎？</h1>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v3.5 · 校園語音篇</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v3.6</span>
   <nav class="tabs" aria-label="實驗三支線切換">
-    <a href="index.html" aria-current="page"><i data-ic="mic"></i> 聽得出真心話嗎？（語音對話）</a>
-    <a href="打字語氣測試.html"><i data-ic="kbd"></i> 打字藏著心情嗎？（打字）</a>
-    <a href="語調情緒解析室.html"><i data-ic="wave"></i> 聲音語調解析室（純剖析）</a>
+    <a href="index.html" aria-current="page"><i data-ic="mic"></i> 語音對話測試</a>
+    <a href="打字語氣測試.html"><i data-ic="kbd"></i> 打字節奏測試</a>
+    <a href="語調情緒解析室.html"><i data-ic="wave"></i> 純語調解析室</a>
   </nav>
   <div class="role-bar">
     <span class="role-pill" id="rolePill">受試者對話</span>
@@ -246,25 +227,28 @@
   </div>
 </header>
 
-<!-- ===== 視圖一：左側常駐資訊欄 ＋ 右側專注對話視窗 ===== -->
+<!-- ===== 視圖一：左側常駐資訊欄 ＋ 右側視覺化流程對話視窗 ===== -->
 <main id="view-chat" class="test-workspace">
   <aside class="side-rail" aria-label="受測設定與情境導覽">
-    <!-- 左卡 1：受測者代稱 ＋ AI 聽音模型設定 -->
+    <!-- 左卡 1：受測者代稱 ＋ AI 模型 ＋ 個人平靜音準 -->
     <section class="side-card">
       <h2>
-        <span>受測者與 AI 聽音引擎</span>
-        <span class="mini-stat" id="sideStat">已測 0 則</span>
+        <span>受測者與 AI 模型</span>
+        <span class="mini-stat" id="sideStat">尚未測試</span>
       </h2>
       <div class="who-row">
         <input type="text" id="who" value="同學甲" maxlength="16" aria-label="受測者代稱">
-        <button type="button" class="btn btn-sm" id="nextWho">換下一位</button>
+        <button type="button" class="btn btn-sm" id="nextWho">換人</button>
       </div>
 
-      <button type="button" class="engine-btn warn" id="engineBtn" aria-expanded="false">設定 AI 聽音模型</button>
+      <button type="button" class="engine-btn warn" id="engineBtn" aria-expanded="false">設定 AI 聽音金鑰</button>
 
-      <div class="key-nudge" id="keyNudge">
-        建議接上免費額度的 <b>Gemini</b>（或 OpenAI 1.5）直接聽聲音辨識反話！
-        <button type="button" class="nudge-link" id="nudgeOpenBtn">點此貼金鑰</button>
+      <div class="cal-bar" id="calBar">
+        <span class="cal-txt" id="calTxt">音準：未校準</span>
+        <span class="cal-acts">
+          <button type="button" class="cal-btn" id="calRecBtn" title="唸一句輕鬆平常的話 3 秒，讓 AI 更聽得出你的音高與大小聲落差">3秒校準</button>
+          <button type="button" class="cal-btn" id="calResetBtn" hidden>重設</button>
+        </span>
       </div>
 
       <div class="api-panel" id="apiPanel" hidden>
@@ -310,36 +294,41 @@
 
     <!-- 左卡 2：常駐校園對話頻道清單 -->
     <section class="side-card">
-      <h2><span>選擇校園對話對象</span><span style="font-weight:500;font-size:12px">點選切換</span></h2>
+      <h2><span>校園對話對象</span><span style="font-weight:500;font-size:12px">點選切換</span></h2>
       <div class="scene-grid" id="sceneGrid" role="tablist" aria-label="選擇校園對話情境"></div>
     </section>
 
-    <!-- 左卡 3：現成 5 種語氣音檔庫（不用自己演・點一下就能播與測試） -->
-    <section class="side-card">
-      <h2><span>現成語氣音檔（點選即播即測）</span><span style="font-weight:500;font-size:12px">免自己演</span></h2>
-      <div class="preset-list" id="presetList"></div>
-      <div class="acting-how" id="actingTip"></div>
-    </section>
+    <!-- 左卡 3：預設收合的現成語氣音檔庫與演法提示 -->
+    <details class="side-fold" id="presetDrawer">
+      <summary>現成 5 種語氣音檔試聽 ＆ 演法小抄</summary>
+      <div class="side-fold-body">
+        <div class="preset-list" id="presetList"></div>
+        <div class="acting-how" id="actingTip"></div>
+      </div>
+    </details>
   </aside>
 
-  <!-- 右欄：專注全高對話歷程 ＋ 底部固定錄音操作列 -->
+  <!-- 右欄：視覺化流程條 ＋ 全高對話歷程 ＋ 底部錄音列 -->
   <div class="main-stage">
     <section class="chat-shell" aria-label="校園語音訊息對話視窗">
       <div class="chat-top">
         <div class="chat-av" id="chatAv">凱</div>
         <div class="meta">
           <div class="partner" id="chatTitle">報告組員 阿凱</div>
-          <div class="sub" id="chatSub">可點選現成情緒音檔直接播放測試，或自己錄音／上傳音訊檔！</div>
+          <div class="sub" id="chatSub">情境 1｜分組報告躺分隊友</div>
         </div>
-        <button type="button" class="reset-btn" id="resetChatBtn">重開這段對話</button>
+        <button type="button" class="reset-btn" id="resetChatBtn">重開對話</button>
       </div>
+
+      <!-- 頂部簡潔 3 步視覺化操作流程導引 -->
+      <div class="vflow-bar" id="chatStepBar" aria-label="語音對話測試流程"></div>
 
       <div class="chat-feed" id="chatFeed" aria-live="polite"></div>
 
       <div class="voice-dock">
         <div class="step-box">
           <span class="step-num">1</span>
-          <span class="step-lbl">想測試的心情：</span>
+          <span class="step-lbl">心情：</span>
           <div id="emoPickBar" style="display:flex;gap:5px;flex-wrap:wrap">
             <button type="button" class="emo-pick" data-emo="真心開心" aria-pressed="false">真心開心</button>
             <button type="button" class="emo-pick" data-emo="平靜自然" aria-pressed="false">平靜自然</button>
@@ -352,15 +341,15 @@
 
         <div class="input-actions">
           <span class="step-num">2</span>
-          <button type="button" class="btn-preset-go" id="sampleBtn"><i data-ic="play"></i> 播放現成音檔並測試</button>
-          <button type="button" class="btn btn-sm" id="previewBtn" title="先聽聽看這段預錄音檔的語氣">▶ 只先試聽</button>
-          <button type="button" class="btn-mic" id="micBtn"><i data-ic="mic"></i> 自己錄音講</button>
-          <button type="button" class="btn btn-sm btn-cancel-rec" id="cancelRecBtn" hidden>✕ 取消重錄</button>
-          <button type="button" class="btn btn-sm" id="uploadBtn"><i data-ic="upload"></i> 上傳音檔</button>
+          <button type="button" class="btn-mic" id="micBtn"><span class="mic-ready-dot" id="micReadyDot" hidden></span><i data-ic="mic"></i> 直接說話錄音</button>
+          <button type="button" class="btn btn-sm btn-cancel-rec" id="cancelRecBtn" hidden>✕ 取消</button>
+          <canvas class="mini-wave" id="liveWave" width="240" height="36" aria-label="錄音即時波形" hidden></canvas>
+          <button type="button" class="btn-preset-go" id="sampleBtn"><i data-ic="play"></i> 播現成音檔測試</button>
+          <button type="button" class="btn btn-sm" id="previewBtn" title="先聽這段預錄音檔的語氣">試聽</button>
+          <button type="button" class="btn btn-sm" id="uploadBtn"><i data-ic="upload"></i> 上傳</button>
           <input type="file" id="uploadInput" accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg" hidden>
-          <canvas class="mini-wave" id="liveWave" width="280" height="38" aria-label="錄音即時波形"></canvas>
         </div>
-        <div class="note" id="dockStatus" style="font-size:12.5px">已備妥 5 種語氣音檔！點綠色「播放現成音檔並測試」即可直接播放並讓 AI 判讀，或點藍色自己錄音。</div>
+        <div class="note" id="dockStatus" style="font-size:12px">選好心情後直接按藍色「直接說話錄音」（首次允許後免再重複授權），或按綠色播現成音檔測試！</div>
         <div class="dock-err" id="dockErr"></div>
       </div>
     </section>
@@ -568,7 +557,7 @@ const syncLocalFile = () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v3.5 · 已同步 ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v3.6 · ${j.count} 筆`;
     }).catch(() => {});
   }
 };
@@ -582,74 +571,123 @@ const saveRecords = () => {
 const whoNow = () => $("who").value.trim() || "同學甲";
 const uidGen = () => "vs_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6);
 
-// ===== 3. 音訊轉 24kHz WAV Base64 =====
-function audioBufferToWavBase64(audioBuf, targetSr = 24000) {
-  const src = audioBuf.getChannelData(0);
-  const ratio = audioBuf.sampleRate / targetSr;
-  const outLen = Math.max(1, Math.floor(src.length / ratio));
-  const buffer = new ArrayBuffer(44 + outLen * 2);
-  const view = new DataView(buffer);
-  const ws = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
-  ws(0, "RIFF"); view.setUint32(4, 36 + outLen * 2, true); ws(8, "WAVE");
-  ws(12, "fmt "); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
-  view.setUint32(24, targetSr, true); view.setUint32(28, targetSr * 2, true);
-  view.setUint16(32, 2, true); view.setUint16(34, 16, true);
-  ws(36, "data"); view.setUint32(40, outLen * 2, true);
-  let pos = 44;
-  for (let i = 0; i < outLen; i++) {
-    const idx = i * ratio, i0 = Math.floor(idx), i1 = Math.min(src.length - 1, i0 + 1), frac = idx - i0;
-    const sample = Math.max(-1, Math.min(1, src[i0] * (1 - frac) + src[i1] * frac));
-    view.setInt16(pos, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
-    pos += 2;
+// ===== 3. 說話者物理特徵量測 & 證據優先聽辨提示詞 =====
+function estimatePitchHz(frame, sr) {
+  let rms = 0;
+  for (let i = 0; i < frame.length; i++) rms += frame[i] * frame[i];
+  if (Math.sqrt(rms / frame.length) < 0.015) return null;
+  const minLag = Math.floor(sr / 420), maxLag = Math.floor(sr / 75);
+  let bestLag = -1, bestCorr = 0;
+  for (let lag = minLag; lag <= maxLag; lag++) {
+    let sum = 0, e1 = 0, e2 = 0;
+    for (let i = 0; i + lag < frame.length; i++) {
+      const a = frame[i], b = frame[i + lag];
+      sum += a * b; e1 += a * a; e2 += b * b;
+    }
+    const corr = sum / (Math.sqrt(e1 * e2) + 1e-8);
+    if (corr > bestCorr) { bestCorr = corr; bestLag = lag; }
   }
-  const bytes = new Uint8Array(buffer);
-  let bin = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-  }
-  return btoa(bin);
+  return bestCorr > 0.60 && bestLag > 0 ? sr / bestLag : null;
 }
 
-// 校園情境對話式情緒聽辨提示詞（完全盲測，不透露受試者選了哪顆心情按鈕）
-function buildCampusPrompt(scene) {
+function measureAudioAcoustics(samples, sr, rawMetrics) {
+  const hop = Math.floor(sr * 0.02), win = Math.floor(sr * 0.04);
+  let maxRms = 0;
+  const rmsArr = [], f0s = [];
+  for (let i = 0; i + win <= samples.length; i += hop) {
+    let s = 0;
+    for (let j = 0; j < win; j++) s += samples[i + j] * samples[i + j];
+    const r = Math.sqrt(s / win);
+    if (r > maxRms) maxRms = r;
+    rmsArr.push(r);
+    if (i % (hop * 2) === 0) {
+      const f0 = estimatePitchHz(samples.subarray(i, i + win), sr);
+      if (f0) f0s.push(f0);
+    }
+  }
+  const th = Math.max(0.012, maxRms * 0.12);
+  let i0 = 0, i1 = rmsArr.length - 1;
+  while (i0 < rmsArr.length && rmsArr[i0] < th) i0++;
+  while (i1 > i0 && rmsArr[i1] < th) i1--;
+  const active = rmsArr.slice(i0, i1 + 1);
+  const dur = Math.max(0.3, active.length * 0.02);
+  let pauses = 0, curSilent = 0;
+  for (const r of active) {
+    if (r < th) curSilent += 0.02;
+    else { if (curSilent >= 0.24) pauses++; curSilent = 0; }
+  }
+  const voiced = active.filter(r => r >= th);
+  const normMeanDb = +(20 * Math.log10((voiced.reduce((a, b) => a + b, 0) / Math.max(1, voiced.length)) + 1e-6)).toFixed(1);
+  let nuclei = 0, prevUp = false;
+  const nucTh = Math.max(th * 1.35, maxRms * 0.18);
+  for (let i = i0 + 1; i <= i1; i++) {
+    const up = rmsArr[i] > rmsArr[i - 1];
+    if (prevUp && !up && rmsArr[i - 1] >= nucTh) nuclei++;
+    prevUp = up;
+  }
+  const sylPerSec = +(nuclei / Math.max(0.3, dur)).toFixed(1);
+  f0s.sort((a, b) => a - b);
+  const meanF0 = f0s.length ? Math.round(f0s.reduce((a, b) => a + b, 0) / f0s.length) : 165;
+  const f0Span = f0s.length >= 5 ? Math.round(f0s[Math.floor(f0s.length * 0.9)] - f0s[Math.floor(f0s.length * 0.1)]) : 40;
+  const semitones = (f0s.length >= 5 && f0s[Math.floor(f0s.length * 0.1)] > 40)
+    ? +(12 * Math.log2(f0s[Math.floor(f0s.length * 0.9)] / f0s[Math.floor(f0s.length * 0.1)])).toFixed(1) : 0;
+  return {
+    dur: +dur.toFixed(2), pauses, meanF0, f0Span, semitones, sylPerSec, maxRms,
+    meanDb: normMeanDb,
+    rawMeanDb: rawMetrics?.rawMeanDb ?? normMeanDb,
+    rawMaxRms: rawMetrics?.rawMaxRms ?? maxRms,
+    crestDb: rawMetrics?.crestDb ?? 8
+  };
+}
+
+// 校園情境對話式情緒聽辨提示詞（支援雙音檔基準對照＋證據優先＋防分數稀釋）
+function buildCampusPrompt(scene, ac, baseline, useDualAudio) {
   const histText = chatHistory.slice(-6).map(m =>
     m.role === "assistant" ? `${scene.partner}：${m.text}` : `同學（前一句）：${m.text}`
   ).join("\n");
+  const delta = baseline ? VoiceCore.formatBaselineDelta(ac, baseline) : null;
 
   const sys = [
     `你現在扮演台灣校園裡的「${scene.partner}」，同時具備敏銳的「華語語音情緒聽辨力（很會讀空氣）」。`,
-    "請直接聆聽對方同學剛剛傳來的這段真實語音訊息，結合你們的對話情境，分辨他聲音裡真正夾雜的情緒成分，並用自然的大學生／高中生同學口吻直接回他一句話！",
-    "【聽辨重點】",
-    "1. 千萬不要只看字面文字！同學之間常說反話或客套話（例如明明氣炸或翻白眼卻冷冷說『你真的幫了超大的忙耶』『好棒喔又改一次』，或明明很累很委屈卻小聲說『沒關係我自己弄完就好』）；但也可能真的是開心稱讚或輕鬆平靜。",
-    "2. 請從聲音本身的音高起伏、笑意、緊繃火氣、嘆氣無力感、語速快慢、刻意停頓與尾音轉折，客觀評估五種情緒成分比例：",
-    "   - 真心開心：聲音明亮輕快、自然上揚有活力或帶笑意。",
-    "   - 平靜自然：語調平穩輕鬆、日常自然對話。",
-    "   - 冷淡嘲諷：語調平冷乾扁、刻意拖長停頓、或拉高後下墜的唱反調酸人感。",
-    "   - 激動生氣：口氣緊繃急促、重音用力刺耳、音量提高或壓抑怒火的不爽感。",
-    "   - 放棄委屈：聲音偏輕氣虛、尾音下沉無力、嘆氣、心累妥協感。",
-    `3. 接著以「${scene.partner}」的身分回話：`,
-    "   - 如果聽出冷淡嘲諷、激動生氣或放棄委屈（代表對方其實不滿或心累）：請展現你『讀懂空氣了！』——立刻收起白目態度，真誠道歉、關心對方或馬上主動幫忙補救（例如重做簡報、不去買飲料留下來幫忙畫海報、幫忙爭取時段）。",
-    "   - 如果聽出真的是真心開心或平靜自然：就開開心心、自然地跟同學聊下去！"
+    "請直接聆聽對方同學傳來的真實語音訊息（若有提供音檔 1 平靜基準，請與音檔 2 待測語音直接比較落差），分辨他聲音裡真正的情緒，再用自然的大學生／高中生口吻回他一句話！",
+    "【聽辨重點（防字面與男性低音誤判）】",
+    "1. 不要只看字面文字！同學常說反話或客套話（例如明明不爽或翻白眼卻刻意拉長停頓說『你真的幫了超大的忙耶』，或心累嘆氣說『沒關係我自己弄完』）；但也完全可能是真心稱讚或輕鬆聊天，請以真實聽到的語調做平衡判斷。",
+    "2. 勿把男性天生較低的基頻（85–140Hz）當成冷淡或敷衍：若對方音量集中、節奏平穩無刻意拖腔或嘆氣，就應判為平靜自然或真心開心，不應預設立場。",
+    "3. 先聽出具體聲音線索（氣息、笑意、緊繃火氣、嘆氣無力、刻意停頓、尾音上揚或下墜）再填 probs，並將分數集中給真正聽到的 1～2 種主要情緒（無關情緒設為 0），不要平均攤在五個欄位裡！",
+    "   - 真心開心：音高明亮或相較本人基準上揚、有笑意活力、節奏自然流暢。",
+    "   - 平靜自然：語調平穩自在、無明顯火氣嘆氣或刻意反諷停頓。",
+    "   - 冷淡嘲諷：語氣平冷乾扁、關鍵字前刻意停頓或拖長音、抑揚突變的唱反調酸人感。",
+    "   - 激動生氣：咬字緊繃急促、重音用力刺耳、音量提高或壓抑怒氣的不爽感。",
+    "   - 放棄委屈：聲音偏輕氣虛、嘆氣、尾音下沉無力、長時間無奈停頓。",
+    `4. 接著以「${scene.partner}」身分自然回覆：若 read_the_room 為 true（察覺嘲諷、生氣或委屈），立刻真誠道歉關心並補救；否則輕鬆自然接著聊！`
   ].join("\n");
+
+  const acLine = `發聲 ${ac.dur}s · 基頻 ${ac.meanF0}Hz (${ac.semitones} 半音) · 停頓 ${ac.pauses} 次 · 原始音量 ${ac.rawMeanDb}dB`
+    + (delta ? `\n【此說話者相對自己平靜基準的變化】${delta.summary}` : "");
 
   const usr = [
     `【校園情境】${scene.name}（${scene.context}）`,
     `【目前對話紀錄】\n${histText}`,
-    "請聆聽對方最新傳來的這段語音，只輸出一個合法 JSON 物件（不要加 Markdown 標記）：",
+    `【物理聲波參考】${acLine}`,
+    useDualAudio
+      ? "說明：第 1 段音檔為說話者『平靜校準基準』，第 2 段音檔才是本次待分析的最新語音。"
+      : "請直接聆聽這段音訊。",
+    "只輸出一個合法 JSON 物件（欄位順序代表推理步驟，不要加 Markdown 標記）：",
     "{",
     '  "transcript": "你聽到的繁體中文逐字稿",',
+    '  "tone_note": "用 1 句白話說明你實際從聲音聽出的線索（氣息、停頓、重音、火氣或笑意）",',
+    '  "lexical_conflict": true 或 false（字面意思與真實語氣是否衝突／言不由衷）,',
     '  "probs": { "真心開心": 0, "平靜自然": 0, "冷淡嘲諷": 0, "激動生氣": 0, "放棄委屈": 0 },',
-    '  "tone_note": "用 1 句白話說明你從他的聲音聽出了什麼線索（例如語速、停頓、重音、火氣、笑意或嘆氣）",',
-    '  "read_the_room": true 或 false（當聽出嘲諷、生氣或委屈等隱藏負向情緒、需要讀空氣補救時設為 true）,',
-    `  "reply": "你身為『${scene.partner}』聽懂他語氣後，直接回他的一句自然校園對話"`,
+    '  "read_the_room": true 或 false（聽出嘲諷、生氣或委屈時設為 true）,',
+    `  "reply": "你身為『${scene.partner}』聽懂語氣後直接回的一句自然校園對話"`,
     "}",
-    "注意：probs 五個整數加總必須剛好等於 100。"
+    "注意：probs 五個整數加總必須剛好等於 100；無關的情緒請填 0。"
   ].join("\n");
 
-  return { sys, usr };
+  return { sys, usr, deltaSummary: delta?.summary || "" };
 }
 
-function normalizeAiJson(parsed, engineLabel) {
+function normalizeAiJson(parsed, engineLabel, deltaSummary) {
   const probs = {};
   let sum = 0;
   for (const k of EMOS) {
@@ -668,7 +706,9 @@ function normalizeAiJson(parsed, engineLabel) {
     probs,
     topEmo,
     aware,
+    conflict: typeof parsed.lexical_conflict === "boolean" ? parsed.lexical_conflict : aware,
     toneNote: parsed.tone_note || "",
+    deltaSummary: deltaSummary || "",
     reply: parsed.reply || (aware
       ? "欸等等…聽你這個語氣好像不太對勁，對不起啦！我現在馬上過來一起幫忙弄！"
       : "哈哈那就好！那我們待會見囉～"),
@@ -677,9 +717,15 @@ function normalizeAiJson(parsed, engineLabel) {
 }
 
 // ===== 4A. Google Gemini 原生聽音 =====
-async function callGeminiAudio(wavB64, scene) {
-  const { sys, usr } = buildCampusPrompt(scene);
+async function callGeminiAudio(wavB64, scene, ac, baseline, useDualAudio) {
+  const { sys, usr, deltaSummary } = buildCampusPrompt(scene, ac, baseline, useDualAudio);
   const model = aiCfg.gemModel || "gemini-4-hydrogen";
+  const inputArr = [{ type: "text", text: usr }];
+  if (useDualAudio && baseline?.refWav16kB64) {
+    inputArr.push({ type: "audio", data: baseline.refWav16kB64, mime_type: "audio/wav" });
+  }
+  inputArr.push({ type: "audio", data: wavB64, mime_type: "audio/wav" });
+
   const resp = await fetch("https://generativelanguage.googleapis.com/v1/interactions", {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": aiCfg.gemKey },
@@ -687,10 +733,8 @@ async function callGeminiAudio(wavB64, scene) {
       model,
       store: false,
       system_instruction: sys,
-      input: [
-        { type: "text", text: usr },
-        { type: "audio", data: wavB64, mime_type: "audio/wav" }
-      ],
+      generation_config: { temperature: 0.2 },
+      input: inputArr,
       response_format: {
         type: "text",
         mime_type: "application/json",
@@ -698,6 +742,8 @@ async function callGeminiAudio(wavB64, scene) {
           type: "object",
           properties: {
             transcript: { type: "string" },
+            tone_note: { type: "string" },
+            lexical_conflict: { type: "boolean" },
             probs: {
               type: "object",
               properties: {
@@ -709,11 +755,10 @@ async function callGeminiAudio(wavB64, scene) {
               },
               required: ["真心開心", "平靜自然", "冷淡嘲諷", "激動生氣", "放棄委屈"]
             },
-            tone_note: { type: "string" },
             read_the_room: { type: "boolean" },
             reply: { type: "string" }
           },
-          required: ["transcript", "probs", "tone_note", "read_the_room", "reply"]
+          required: ["transcript", "tone_note", "lexical_conflict", "probs", "read_the_room", "reply"]
         }
       }
     })
@@ -734,13 +779,19 @@ async function callGeminiAudio(wavB64, scene) {
   }
   const m = outText.match(/\{[\s\S]*\}/);
   if (!m) throw new Error("Gemini 未回傳有效 JSON");
-  return normalizeAiJson(JSON.parse(m[0]), `Gemini (${model})`);
+  return normalizeAiJson(JSON.parse(m[0]), `Gemini (${model})`, deltaSummary);
 }
 
 // ===== 4B. OpenAI Audio 原生聽音 =====
-async function callOpenAIAudio(wavB64, scene) {
-  const { sys, usr } = buildCampusPrompt(scene);
+async function callOpenAIAudio(wavB64, scene, ac, baseline, useDualAudio) {
+  const { sys, usr, deltaSummary } = buildCampusPrompt(scene, ac, baseline, useDualAudio);
   const candidates = [aiCfg.oaiModel, "gpt-audio-1.5", "gpt-audio-mini", "gpt-audio"].filter((v, i, a) => v && a.indexOf(v) === i);
+  const contentParts = [{ type: "text", text: usr }];
+  if (useDualAudio && baseline?.refWav16kB64) {
+    contentParts.push({ type: "input_audio", input_audio: { data: baseline.refWav16kB64, format: "wav" } });
+  }
+  contentParts.push({ type: "input_audio", input_audio: { data: wavB64, format: "wav" } });
+
   let lastErr = null;
   for (const model of candidates) {
     const resp = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -752,7 +803,7 @@ async function callOpenAIAudio(wavB64, scene) {
         temperature: 0.2,
         messages: [
           { role: "system", content: sys },
-          { role: "user", content: [{ type: "text", text: usr }, { type: "input_audio", input_audio: { data: wavB64, format: "wav" } }] }
+          { role: "user", content: contentParts }
         ]
       })
     });
@@ -767,71 +818,28 @@ async function callOpenAIAudio(wavB64, scene) {
     const txt = data?.choices?.[0]?.message?.content || "";
     const m = txt.match(/\{[\s\S]*\}/);
     if (!m) throw new Error("OpenAI 未回傳有效 JSON");
-    return normalizeAiJson(JSON.parse(m[0]), `OpenAI (${model})`);
+    return normalizeAiJson(JSON.parse(m[0]), `OpenAI (${model})`, deltaSummary);
   }
   throw lastErr || new Error("OpenAI 無可用音訊模型");
 }
 
-// ===== 4C. 本機免金鑰五情緒聲學＋音高辨識備援 =====
-function estimatePitchHz(frame, sr) {
-  let rms = 0;
-  for (let i = 0; i < frame.length; i++) rms += frame[i] * frame[i];
-  if (Math.sqrt(rms / frame.length) < 0.018) return null;
-  const minLag = Math.floor(sr / 420), maxLag = Math.floor(sr / 85);
-  let bestLag = -1, bestCorr = 0;
-  for (let lag = minLag; lag <= maxLag; lag++) {
-    let sum = 0, e1 = 0, e2 = 0;
-    for (let i = 0; i + lag < frame.length; i++) {
-      const a = frame[i], b = frame[i + lag];
-      sum += a * b; e1 += a * a; e2 += b * b;
-    }
-    const corr = sum / (Math.sqrt(e1 * e2) + 1e-8);
-    if (corr > bestCorr) { bestCorr = corr; bestLag = lag; }
-  }
-  return bestCorr > 0.62 && bestLag > 0 ? sr / bestLag : null;
-}
-
-function localFallbackAnalyze(audioBuf, scene, presetLine) {
-  const sr = audioBuf.sampleRate, raw = audioBuf.getChannelData(0);
-  const hop = Math.floor(sr * 0.02), win = Math.floor(sr * 0.04);
-  let maxRms = 0;
-  const rmsArr = [], f0s = [];
-  for (let i = 0; i + win <= raw.length; i += hop) {
-    let s = 0;
-    for (let j = 0; j < win; j++) s += raw[i + j] * raw[i + j];
-    const r = Math.sqrt(s / win);
-    if (r > maxRms) maxRms = r;
-    rmsArr.push(r);
-    if (i % (hop * 2) === 0) {
-      const f0 = estimatePitchHz(raw.subarray(i, i + win), sr);
-      if (f0) f0s.push(f0);
-    }
-  }
-  const th = Math.max(0.012, maxRms * 0.12);
-  let i0 = 0, i1 = rmsArr.length - 1;
-  while (i0 < rmsArr.length && rmsArr[i0] < th) i0++;
-  while (i1 > i0 && rmsArr[i1] < th) i1--;
-  const active = rmsArr.slice(i0, i1 + 1);
-  const dur = Math.max(0.3, active.length * 0.02);
-  let pauses = 0, curSilent = 0;
-  for (const r of active) {
-    if (r < th) curSilent += 0.02;
-    else { if (curSilent >= 0.24) pauses++; curSilent = 0; }
-  }
-  const voiced = active.filter(r => r >= th);
-  const meanDb = 20 * Math.log10((voiced.reduce((a, b) => a + b, 0) / Math.max(1, voiced.length)) + 1e-6);
-  f0s.sort((a, b) => a - b);
-  const meanF0 = f0s.length ? f0s.reduce((a, b) => a + b, 0) / f0s.length : 195;
-  const f0Span = f0s.length >= 5 ? f0s[Math.floor(f0s.length * 0.9)] - f0s[Math.floor(f0s.length * 0.1)] : 45;
+// ===== 4C. 本機免金鑰聲學＋基準校準辨識備援 =====
+function localFallbackAnalyze(ac, scene, baseline, presetLine) {
+  const delta = baseline ? VoiceCore.formatBaselineDelta(ac, baseline) : null;
+  const { dur, pauses, meanF0, meanDb, rawMeanDb, maxRms, rawMaxRms } = ac;
+  const f0Up = delta ? delta.f0Pct >= 10 : meanF0 >= 234;
+  const quietRaw = (baseline ? (delta && delta.dbDiff <= -2.5) : (rawMaxRms <= 0.165 || rawMeanDb <= -23.0));
 
   let probs;
-  if (pauses >= 2 && (maxRms <= 0.165 || meanDb <= -23.2)) {
+  if (pauses >= 3 && (quietRaw || dur >= 6.8 && rawMeanDb <= -19.5)) {
+    probs = { "真心開心": 2, "平靜自然": 10, "冷淡嘲諷": 24, "激動生氣": 2, "放棄委屈": 62 };
+  } else if (pauses >= 2 && quietRaw) {
     probs = { "真心開心": 4, "平靜自然": 12, "冷淡嘲諷": 20, "激動生氣": 4, "放棄委屈": 60 };
-  } else if (pauses >= 2 || (pauses >= 1 && dur >= 5.6 && maxRms < 0.29)) {
+  } else if (pauses >= 2 || (pauses >= 1 && dur >= 5.6 && maxRms < 0.36)) {
     probs = { "真心開心": 6, "平靜自然": 12, "冷淡嘲諷": 54, "激動生氣": 8, "放棄委屈": 20 };
-  } else if (maxRms >= 0.315 || meanDb >= -15.4) {
+  } else if ((delta && delta.dbDiff >= 3.5 && pauses === 0) || rawMaxRms >= 0.315 || rawMeanDb >= -15.4) {
     probs = { "真心開心": 14, "平靜自然": 8, "冷淡嘲諷": 12, "激動生氣": 60, "放棄委屈": 6 };
-  } else if ((meanF0 >= 234 && meanDb >= -17.4) || (meanDb >= -19.8 && meanDb <= -18.9 && maxRms >= 0.23)) {
+  } else if ((f0Up && rawMeanDb >= -21) || (meanF0 >= 234 && meanDb >= -17.4) || (meanDb >= -19.8 && meanDb <= -18.5 && maxRms >= 0.23)) {
     probs = { "真心開心": 58, "平靜自然": 22, "冷淡嘲諷": 8, "激動生氣": 8, "放棄委屈": 4 };
   } else {
     probs = { "真心開心": 18, "平靜自然": 56, "冷淡嘲諷": 10, "激動生氣": 6, "放棄委屈": 10 };
@@ -849,10 +857,11 @@ function localFallbackAnalyze(audioBuf, scene, presetLine) {
   return normalizeAiJson({
     transcript: presetLine || `（參考句：${scene.refLine}）`,
     probs,
-    tone_note: `聲學特徵：長度 ${dur.toFixed(1)} 秒、句中停頓 ${pauses} 次、平均音高 ${Math.round(meanF0)}Hz、音量 ${meanDb.toFixed(1)}dB（接上免費 Gemini Key 可進一步聽懂完整語意細節）。`,
+    lexical_conflict: neg >= 45,
+    tone_note: `長度 ${dur.toFixed(1)}s、停頓 ${pauses} 次、平均音高 ${meanF0}Hz、原始音量 ${rawMeanDb}dB。`,
     read_the_room: neg >= 45,
     reply: replyMap[top]
-  }, "內建聲學＋音高分析（免金鑰）");
+  }, "內建聲學＋音高（免金鑰）", delta?.summary || "");
 }
 
 // ===== 5. 校園情境卡片與對話互動 =====
@@ -928,15 +937,30 @@ function renderPresetList() {
   }).join("");
 }
 
+function renderChatStepBar(stage = 1) {
+  const bar = $("chatStepBar");
+  if (!bar) return;
+  const s1Cls = stage === 1 ? "active" : "done";
+  const s2Cls = stage === 2 ? "active" : stage > 2 ? "done" : "";
+  const s3Cls = stage >= 3 ? "active" : "";
+  bar.innerHTML = `
+    <span class="vf-step ${s1Cls}"><span class="vf-n">1</span> 挑心情（${esc(pickedEmo)}）</span>
+    <span class="vf-arr">→</span>
+    <span class="vf-step ${s2Cls}"><span class="vf-n">2</span> 錄音說話或播音檔</span>
+    <span class="vf-arr">→</span>
+    <span class="vf-step ${s3Cls}"><span class="vf-n">3</span> 聲音線索 → 情緒判定 → AI 同學回應</span>`;
+}
+
 function updateActingTip() {
   const sc = SCENES.find(s => s.id === curSceneId) || SCENES[0];
   const file = sc.samples?.[pickedEmo];
   const meta = (file && window.PRESET_AUDIO_META?.[file]) || null;
   const line = meta?.line || sc.refLine;
   $("actingTip").textContent = `💡 自己錄音演法（${pickedEmo}）：${EMO_TIPS[pickedEmo] || ""}`;
-  if ($("inlineRef")) $("inlineRef").textContent = `預錄句：「${line}」`;
-  if ($("sampleBtn")) $("sampleBtn").innerHTML = `${icon("play")} 播放「${pickedEmo}」音檔並測試`;
+  if ($("inlineRef")) $("inlineRef").textContent = `台詞：「${line}」`;
+  if ($("sampleBtn")) $("sampleBtn").innerHTML = `${icon("play")} 播「${pickedEmo}」測試`;
   renderPresetList();
+  renderChatStepBar(1);
 }
 
 function setPickedEmo(emo) {
@@ -947,12 +971,28 @@ function setPickedEmo(emo) {
   updateActingTip();
 }
 
+function renderCalUI() {
+  const bar = $("calBar"), txt = $("calTxt"), btn = $("calRecBtn"), rst = $("calResetBtn");
+  if (!bar) return;
+  const base = VoiceCore.getVoiceBaseline(whoNow());
+  if (base && base.meanF0) {
+    bar.className = "cal-bar ok";
+    txt.textContent = `✓ 已校準 (${base.meanF0}Hz · ${base.rawMeanDb}dB)`;
+    rst.hidden = false;
+  } else {
+    bar.className = "cal-bar";
+    txt.textContent = "音準：未校準（建議錄 3 秒平靜句）";
+    rst.hidden = true;
+  }
+}
+
 function startScene(sceneId) {
   if (mediaRecorder && mediaRecorder.state === "recording") abortActiveRecording();
   stopPreviewAudio();
   curSceneId = sceneId;
   const sc = SCENES.find(s => s.id === sceneId) || SCENES[0];
   renderSceneGrid();
+  renderCalUI();
   setPickedEmo(sc.defaultEmo);
 
   $("chatAv").textContent = sc.av;
@@ -979,12 +1019,12 @@ function appendChatHtml(html) {
   return el;
 }
 
-const IDLE_STATUS = "已備妥 5 種語氣音檔！點綠色「播放音檔並測試」即可直接播放並讓 AI 判讀，或點藍色「自己錄音講」。";
+const IDLE_STATUS = "選好心情後直接按藍色「直接說話錄音」（首次允許後免再重複授權），或按綠色播現成音檔測試！";
 
 function syncWaveCanvas(c) {
   const dpr = window.devicePixelRatio || 1;
-  const w = Math.max(160, Math.round(c.clientWidth || 240));
-  const h = Math.max(34, Math.round(c.clientHeight || 38));
+  const w = Math.max(140, Math.round(c.clientWidth || 200));
+  const h = Math.max(32, Math.round(c.clientHeight || 36));
   if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
     c.width = Math.round(w * dpr);
     c.height = Math.round(h * dpr);
@@ -994,30 +1034,22 @@ function syncWaveCanvas(c) {
   return { ctx, w, h };
 }
 
+function updateMicReadyUI() {
+  const dot = $("micReadyDot");
+  if (dot) dot.hidden = !VoiceCore.hasLiveWarmStream();
+}
+
 function drawIdleWave() {
   const c = $("liveWave");
   if (!c) return;
-  const { ctx, w, h } = syncWaveCanvas(c);
-  ctx.clearRect(0, 0, w, h);
-  ctx.save();
-  ctx.setLineDash([4, 4]);
-  ctx.strokeStyle = "#cbd5e1";
-  ctx.lineWidth = 1.2;
-  ctx.beginPath(); ctx.moveTo(10, h / 2); ctx.lineTo(w - 10, h / 2); ctx.stroke();
-  ctx.setLineDash([]);
-  ctx.fillStyle = "#8a94a6";
-  ctx.font = "600 12px -apple-system, BlinkMacSystemFont, 'PingFang TC', sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText("待命中（尚未錄音）", w / 2, h / 2);
-  ctx.restore();
+  c.hidden = true;
 }
 
 function resetMicButtonUI() {
   const btn = $("micBtn");
   btn.disabled = false;
   btn.classList.remove("rec");
-  btn.innerHTML = `${icon("mic")} 自己錄音講`;
+  btn.innerHTML = `<span class="mic-ready-dot" id="micReadyDot" ${VoiceCore.hasLiveWarmStream() ? "" : "hidden"}></span>${icon("mic")} 直接說話錄音`;
   $("cancelRecBtn").hidden = true;
 }
 
@@ -1029,10 +1061,8 @@ function stopWave() {
 }
 
 function stopStreamTracks() {
-  if (recStream) {
-    recStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
-    recStream = null;
-  }
+  VoiceCore.pauseWarmMic();
+  recStream = null;
 }
 
 function abortActiveRecording(customMsg) {
@@ -1045,32 +1075,34 @@ function abortActiveRecording(customMsg) {
   stopStreamTracks();
   micPending = false;
   resetMicButtonUI();
+  renderChatStepBar(1);
   $("dockStatus").textContent = customMsg || IDLE_STATUS;
 }
 
 function startWave(stream) {
   stopWave();
+  const c = $("liveWave");
+  c.hidden = false;
   const myGen = ++waveGen;
   liveCtx = new (window.AudioContext || window.webkitAudioContext)();
   const src = liveCtx.createMediaStreamSource(stream);
   const an = liveCtx.createAnalyser();
   an.fftSize = 128; src.connect(an);
   const data = new Uint8Array(an.frequencyBinCount);
-  const c = $("liveWave");
   const loop = () => {
     if (myGen !== waveGen || !mediaRecorder || mediaRecorder.state !== "recording") {
       drawIdleWave();
       return;
     }
     if (!stream.active || stream.getTracks().every(t => t.readyState === "ended")) {
-      abortActiveRecording("麥克風連線已中斷，請重新點擊「自己錄音講」。");
+      abortActiveRecording("麥克風連線已中斷，請重新點擊「直接說話錄音」。");
       return;
     }
     liveRaf = requestAnimationFrame(loop);
     an.getByteTimeDomainData(data);
     const { ctx, w, h } = syncWaveCanvas(c);
     ctx.clearRect(0, 0, w, h);
-    ctx.lineWidth = 2.2; ctx.strokeStyle = "#b3261e";
+    ctx.lineWidth = 2.2; ctx.strokeStyle = "#b91c1c";
     ctx.beginPath();
     const step = w / data.length;
     for (let i = 0; i < data.length; i++) {
@@ -1080,7 +1112,7 @@ function startWave(stream) {
     ctx.stroke();
     const sec = ((performance.now() - recStart) / 1000).toFixed(1);
     $("micBtn").textContent = `■ 講完了，送出（${sec}s）`;
-    $("dockStatus").textContent = `正在收音中 ${sec} 秒… 講完再按一次紅色按鈕即送出（或按旁邊「取消重錄」）。`;
+    $("dockStatus").textContent = `正在收音中 ${sec} 秒… 講完再按一次紅色按鈕即送出！`;
   };
   loop();
 }
@@ -1093,22 +1125,16 @@ async function toggleMic() {
     mediaRecorder.stop();
     return;
   }
-  if (!navigator.mediaDevices?.getUserMedia) {
-    $("dockErr").textContent = "目前瀏覽器未開放麥克風，請用 http://localhost:8770/index.html 開啟或點「上傳音訊檔」。";
-    $("dockErr").style.display = "block";
-    return;
-  }
   stopWave();
-  stopStreamTracks();
   micPending = true;
   recCancelled = false;
   $("micBtn").disabled = true;
-  $("micBtn").textContent = "正在開啟麥克風…";
-  $("dockStatus").textContent = "正在向瀏覽器請求麥克風權限…";
+  $("micBtn").textContent = "準備麥克風…";
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    const stream = await VoiceCore.getWarmMicStream();
+    updateMicReadyUI();
     if (recCancelled || currentView !== "chat") {
-      stream.getTracks().forEach(t => t.stop());
+      VoiceCore.pauseWarmMic();
       micPending = false;
       resetMicButtonUI();
       $("dockStatus").textContent = IDLE_STATUS;
@@ -1130,19 +1156,22 @@ async function toggleMic() {
       stopStreamTracks();
       resetMicButtonUI();
       if (wasCancelled) {
+        renderChatStepBar(1);
         $("dockStatus").textContent = "已取消剛才的錄音，尚未送出。";
         return;
       }
       const blob = new Blob(chunks, { type: mime });
       if (durSec < 0.35 || blob.size < 400) {
-        $("dockStatus").textContent = "剛才錄音不到 0.4 秒，已略過未送出；準備好再點藍色按鈕開始說話！";
+        renderChatStepBar(1);
+        $("dockStatus").textContent = "剛才錄音太短，已略過未送出；準備好再按藍色按鈕說話！";
         return;
       }
-      await handleUserAudio(blob, "麥克風語音");
+      await handleUserAudio(blob, "麥克風語音", { isPreset: false });
     };
     recStart = performance.now();
     mr.start();
     micPending = false;
+    renderChatStepBar(2);
     $("micBtn").disabled = false;
     $("micBtn").classList.add("rec");
     $("micBtn").textContent = "■ 講完了，送出（0.0s）";
@@ -1154,8 +1183,54 @@ async function toggleMic() {
     stopStreamTracks();
     resetMicButtonUI();
     $("dockStatus").textContent = IDLE_STATUS;
-    $("dockErr").textContent = "無法取得麥克風權限，請允許麥克風或直接點「上傳音訊檔」。";
+    $("dockErr").textContent = e.message || "無法取得麥克風權限，請改用 http://localhost:8770 或上傳音檔。";
     $("dockErr").style.display = "block";
+  }
+}
+
+let calBusy = false;
+async function runQuickCalibration() {
+  if (busy || calBusy || micPending) return;
+  calBusy = true;
+  const btn = $("calRecBtn"), txt = $("calTxt");
+  btn.disabled = true;
+  btn.classList.add("rec");
+  txt.textContent = "請唸：「今天天氣不錯」… 3s";
+  try {
+    const stream = await VoiceCore.getWarmMicStream();
+    updateMicReadyUI();
+    const chunks = [];
+    const mr = new MediaRecorder(stream);
+    mr.ondataavailable = e => { if (e.data?.size > 0) chunks.push(e.data); };
+    const stopped = new Promise(res => { mr.onstop = res; });
+    mr.start();
+    for (let left = 3; left >= 1; left--) {
+      txt.textContent = `請平靜唸一句話… ${left}s`;
+      await new Promise(r => setTimeout(r, 950));
+    }
+    mr.stop();
+    await stopped;
+    VoiceCore.pauseWarmMic();
+    const blob = new Blob(chunks, { type: mr.mimeType || "audio/webm" });
+    const actx = new (window.AudioContext || window.webkitAudioContext)();
+    try {
+      const audioBuf = await actx.decodeAudioData(await blob.arrayBuffer());
+      const prep = VoiceCore.prepareAudioForAI(audioBuf, 24000);
+      const ac = measureAudioAcoustics(prep.trimmedSamples, prep.sr, prep.rawMetrics);
+      const ref16k = VoiceCore.encodeWavBase64FromFloat(prep.trimmedSamples, prep.sr, 16000);
+      VoiceCore.saveVoiceBaseline(whoNow(), ac, ref16k);
+      renderCalUI();
+    } finally {
+      actx.close().catch(() => {});
+    }
+  } catch (e) {
+    $("dockErr").textContent = "音準校準失敗：" + e.message;
+    $("dockErr").style.display = "block";
+    renderCalUI();
+  } finally {
+    btn.disabled = false;
+    btn.classList.remove("rec");
+    calBusy = false;
   }
 }
 
@@ -1163,6 +1238,7 @@ async function handleUserAudio(blob, sourceLabel, opts = {}) {
   if (busy) return;
   busy = true;
   stopPreviewAudio();
+  renderChatStepBar(2);
   $("dockErr").style.display = "none";
   const sc = SCENES.find(s => s.id === curSceneId) || SCENES[0];
   const intendedEmo = pickedEmo;
@@ -1174,10 +1250,10 @@ async function handleUserAudio(blob, sourceLabel, opts = {}) {
       <div class="msg-col">
         <div class="bubble voice-msg">
           <audio controls src="${audioUrl}"></audio>
-          <div class="stt-line" data-stt>正在播放並聆聽語氣…</div>
+          <div class="stt-line" data-stt>正在前處理並聆聽語氣…</div>
         </div>
         <div class="emo-card" data-ecard>
-          <div class="note">AI 正在分析這段聲音裡的情緒成分…</div>
+          <div class="note">AI 正在拆解聲音線索與情緒成分…</div>
         </div>
       </div>
     </div>`);
@@ -1196,17 +1272,20 @@ async function handleUserAudio(blob, sourceLabel, opts = {}) {
   const actx = new (window.AudioContext || window.webkitAudioContext)();
   try {
     const audioBuf = await actx.decodeAudioData(await blob.arrayBuffer());
-    const wavB64 = audioBufferToWavBase64(audioBuf, 24000);
+    const prep = VoiceCore.prepareAudioForAI(audioBuf, 24000);
+    const ac = measureAudioAcoustics(prep.trimmedSamples, prep.sr, prep.rawMetrics);
+    const baseline = opts.isPreset ? null : VoiceCore.getVoiceBaseline(whoNow());
+    const useDual = Boolean(baseline && baseline.refWav16kB64 && !opts.isPreset);
 
     let res = null;
     if (aiCfg.provider === "gemini" && aiCfg.gemKey.length > 10) {
-      $("dockStatus").textContent = `正在由 Google Gemini（${aiCfg.gemModel}）直接聽音辨識情緒…`;
-      res = await callGeminiAudio(wavB64, sc);
+      $("dockStatus").textContent = `Google Gemini（${aiCfg.gemModel}）分析中…`;
+      res = await callGeminiAudio(prep.wavB64, sc, ac, baseline, useDual);
     } else if (aiCfg.provider === "openai" && aiCfg.oaiKey.length > 10) {
-      $("dockStatus").textContent = `正在由 OpenAI（${aiCfg.oaiModel}）直接聽音辨識情緒…`;
-      res = await callOpenAIAudio(wavB64, sc);
+      $("dockStatus").textContent = `OpenAI（${aiCfg.oaiModel}）分析中…`;
+      res = await callOpenAIAudio(prep.wavB64, sc, ac, baseline, useDual);
     } else {
-      res = localFallbackAnalyze(audioBuf, sc, opts.presetLine);
+      res = localFallbackAnalyze(ac, sc, baseline, opts.presetLine);
     }
 
     userRow.querySelector("[data-stt]").textContent = `「${res.transcript}」`;
@@ -1216,25 +1295,42 @@ async function handleUserAudio(blob, sourceLabel, opts = {}) {
     const isDirMatch = negGroup.has(intendedEmo) === negGroup.has(res.topEmo);
 
     userRow.querySelector("[data-ecard]").innerHTML = `
-      <div class="verdict-banner ${isExactMatch ? "match" : "diff"}">
-        <span>${isExactMatch ? "✓ AI 精準聽出你的心情了！" : isDirMatch ? "○ AI 聽出負面／正面方向，但細類不同" : "△ AI 聽出的語氣和你想的不一樣"}</span>
+      <div class="verdict-row">
+        <span class="verdict-pill ${isExactMatch ? "match" : "diff"}">
+          ${isExactMatch ? "✓ 精準聽出你的心情！" : isDirMatch ? "○ 方向正確，細類略不同" : "△ 與你設定的心情不同"}
+        </span>
+        <span style="font-size:12px;color:var(--mute)">想表達：<b>${intendedEmo}</b></span>
       </div>
-      <div class="ec-head">
-        <span>你想表達：<span class="tag ${intendedEmo}" style="font-size:11px;padding:1px 6px">${intendedEmo}</span></span>
-        <span>AI 聽出：<span class="tag ${res.topEmo}" style="font-size:11px;padding:1px 6px">${res.topEmo} ${res.probs[res.topEmo]}%</span></span>
+      <div class="pipe-row" aria-label="AI 情緒判讀視覺流程">
+        <div class="pipe-node">
+          <span class="p-kicker">① 聽到聲音線索</span>
+          <div class="p-main">${esc(res.toneNote || "平穩語調")}</div>
+        </div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-node ${res.conflict ? "warn" : ""}">
+          <span class="p-kicker">② 字面 × 語氣</span>
+          <div class="p-main">${res.conflict ? "⚡ 言不由衷／語氣有反差" : "✓ 字面與語氣一致"}</div>
+        </div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-node ${isExactMatch ? "ok" : "accent"}">
+          <span class="p-kicker">③ AI 主判情緒</span>
+          <div class="p-main"><span class="tag ${res.topEmo}">${res.topEmo} ${res.probs[res.topEmo]}%</span></div>
+        </div>
       </div>
-      <div class="mini-bars">
-        ${sortedEmos.map(e => `
-          <div class="mini-bar-row">
-            <span>${e}</span>
-            <div class="mini-bar-track"><div class="mini-bar-fill" style="width:${res.probs[e]}%;background:${EMO_COLOR[e]}"></div></div>
-            <b style="text-align:right">${res.probs[e]}%</b>
-          </div>`).join("")}
-      </div>
-      <div class="ec-note">
-        <b>AI 聽到的聲音線索：</b>${esc(res.toneNote)}
-        <div style="margin-top:3px;color:var(--mute);font-size:11px">模型：${esc(res.engineLabel)}</div>
-      </div>`;
+      <details class="more-fold">
+        <summary>展開 5 種情緒比例與模型資訊（${esc(res.engineLabel)}）</summary>
+        <div class="fold-body">
+          ${res.deltaSummary ? `<div style="font-size:12px;color:var(--accent);font-weight:600;margin-bottom:6px">基準對照：${esc(res.deltaSummary)}</div>` : ""}
+          <div class="mini-bars">
+            ${sortedEmos.map(e => `
+              <div class="mini-bar-row">
+                <span>${e}</span>
+                <div class="mini-bar-track"><div class="mini-bar-fill" style="width:${res.probs[e]}%;background:${EMO_COLOR[e]}"></div></div>
+                <b style="text-align:right">${res.probs[e]}%</b>
+              </div>`).join("")}
+          </div>
+        </div>
+      </details>`;
 
     botTyping.remove();
     const uid = uidGen();
@@ -1273,16 +1369,16 @@ async function handleUserAudio(blob, sourceLabel, opts = {}) {
             ${res.aware ? `<div style="font-size:12px;font-weight:700;color:#b45309;margin-bottom:3px">💡 ${esc(sc.partner)}讀懂空氣了（察覺語氣裡的${esc(res.topEmo)}）</div>` : ""}
             ${esc(res.reply)}
           </div>
-          <details class="blind-cmp">
-            <summary>對照：如果對方是「只看字面、讀不懂空氣」的木頭人會怎麼回？</summary>
-            <div class="b-body">${esc(sc.obliviousPositive)}</div>
-          </details>
           <div class="fit-bar" data-fit="${uid}">
-            <span>AI 同學這句回應，符合你剛才語氣想傳達的效果嗎？</span>
-            <button type="button" class="fit-btn good" data-v="good">✓ 很貼切</button>
+            <span>這句回應貼切嗎？</span>
+            <button type="button" class="fit-btn good" data-v="good">✓ 貼切</button>
             <button type="button" class="fit-btn mid" data-v="mid">△ 普通</button>
-            <button type="button" class="fit-btn miss" data-v="miss">✕ 沒讀懂我</button>
+            <button type="button" class="fit-btn miss" data-v="miss">✕ 沒懂我</button>
           </div>
+          <details class="more-fold" style="max-width:480px">
+            <summary>對照：只看字面的「木頭人」會怎麼回？</summary>
+            <div class="fold-body" style="font-size:12.5px;color:#475569">${esc(sc.obliviousPositive)}</div>
+          </details>
         </div>
       </div>`);
 
@@ -1294,12 +1390,14 @@ async function handleUserAudio(blob, sourceLabel, opts = {}) {
       replyRow.querySelectorAll(".fit-btn").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === rec.fitRating)));
     };
 
-    $("dockStatus").textContent = "可以繼續接著聊下一句，或切到別種心情再講同一句話，比較 AI 同學反應差多少！";
+    renderChatStepBar(3);
+    $("dockStatus").textContent = "可繼續說下一句，或點別的心情再講同一句比比看！";
   } catch (err) {
     botTyping.remove();
     userRow.querySelector("[data-ecard]").innerHTML = `<div style="color:var(--bad);font-weight:600">分析失敗：${esc(err.message)}</div>`;
     $("dockErr").textContent = `呼叫失敗：${err.message}`;
     $("dockErr").style.display = "block";
+    renderChatStepBar(1);
   } finally {
     actx.close().catch(() => {});
     busy = false;
@@ -1315,22 +1413,19 @@ function renderProviderUI() {
   $("gemFields").hidden = p !== "gemini";
   $("oaiFields").hidden = p !== "openai";
 
-  const hasCloudKey = (p === "gemini" && aiCfg.gemKey.length > 10) || (p === "openai" && aiCfg.oaiKey.length > 10);
-  $("keyNudge").hidden = hasCloudKey;
-
   const btn = $("engineBtn");
   if (p === "gemini" && aiCfg.gemKey.length > 10) {
     btn.className = "engine-btn ready";
-    btn.textContent = `✓ AI 聽音：Gemini (${aiCfg.gemModel})`;
+    btn.textContent = `✓ Gemini (${aiCfg.gemModel})`;
   } else if (p === "openai" && aiCfg.oaiKey.length > 10) {
     btn.className = "engine-btn ready";
-    btn.textContent = `✓ AI 聽音：OpenAI (${aiCfg.oaiModel})`;
+    btn.textContent = `✓ OpenAI (${aiCfg.oaiModel})`;
   } else if (p === "local") {
     btn.className = "engine-btn";
-    btn.textContent = "AI 聽音：本機備援（點此接 Gemini / OpenAI）";
+    btn.textContent = "本機聲學（點此改接雲端 AI）";
   } else {
     btn.className = "engine-btn warn";
-    btn.textContent = `設定 AI 聽音金鑰（目前選 ${p === "gemini" ? "Gemini" : "OpenAI"}）`;
+    btn.textContent = `點此貼上免費 Gemini / OpenAI 金鑰`;
   }
 }
 
@@ -1557,12 +1652,14 @@ $("sceneGrid").onclick = e => {
 $("resetChatBtn").onclick = () => startScene(curSceneId);
 
 const ALIAS_SEQ = ["同學甲","同學乙","同學丙","同學丁","同學戊","同學己","同學庚","同學辛"];
-$("who").addEventListener("input", renderSceneGrid);
+$("who").addEventListener("input", () => { renderSceneGrid(); renderCalUI(); });
 $("nextWho").onclick = () => {
   const idx = ALIAS_SEQ.indexOf(whoNow());
   $("who").value = idx >= 0 && idx < ALIAS_SEQ.length - 1 ? ALIAS_SEQ[idx + 1] : `同學${records.length + 1}`;
   startScene(curSceneId);
 };
+$("calRecBtn").onclick = runQuickCalibration;
+$("calResetBtn").onclick = () => { VoiceCore.clearVoiceBaseline(whoNow()); renderCalUI(); };
 
 $("emoPickBar").onclick = e => {
   const b = e.target.closest(".emo-pick");
@@ -1612,7 +1709,7 @@ async function sendPresetForEmo(emo) {
   try {
     const blob = await getPresetAudioBlob(file);
     const meta = window.PRESET_AUDIO_META?.[file];
-    await handleUserAudio(blob, `預錄音檔 (${emo})`, { autoPlay: true, presetLine: meta?.line });
+    await handleUserAudio(blob, `預錄音檔 (${emo})`, { autoPlay: true, isPreset: true, presetLine: meta?.line });
   } catch (e) {
     $("dockErr").textContent = "讀取預錄音檔失敗：" + e.message;
     $("dockErr").style.display = "block";
@@ -1653,12 +1750,7 @@ $("engineBtn").onclick = () => {
   $("apiPanel").hidden = !open;
   $("engineBtn").setAttribute("aria-expanded", String(open));
 };
-$("nudgeOpenBtn").onclick = () => {
-  $("apiPanel").hidden = false;
-  $("engineBtn").setAttribute("aria-expanded", "true");
-  ($("gemKey").offsetParent ? $("gemKey") : $("oaiKey")).focus();
-};
-$("closeApiBtn").onclick = () => { $("apiPanel").hidden = true; };
+$("closeApiBtn").onclick = () => { $("apiPanel").hidden = true; $("engineBtn").setAttribute("aria-expanded", "false"); };
 $("provTabs").onclick = e => {
   const b = e.target.closest(".prov-tab");
   if (!b) return;
@@ -1689,6 +1781,8 @@ $("navCount").textContent = records.length;
 renderProviderUI();
 drawIdleWave();
 startScene("S1");
+VoiceCore.autoUpgradeFileOrigin();
+VoiceCore.initMicPermissionWatcher(() => { updateMicReadyUI(); resetMicButtonUI(); });
 if (records.length) syncLocalFile();
 </script>
 </body>

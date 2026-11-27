@@ -242,11 +242,11 @@
 <body>
 <header class="top">
   <h1>打字藏著心情嗎？</h1>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v3.5 · 校園打字篇</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v3.6</span>
   <nav class="tabs" aria-label="實驗三支線切換">
-    <a href="index.html"><i data-ic="mic"></i> 聽得出真心話嗎？（語音對話）</a>
-    <a href="打字語氣測試.html" aria-current="page"><i data-ic="kbd"></i> 打字藏著心情嗎？（打字）</a>
-    <a href="語調情緒解析室.html"><i data-ic="wave"></i> 聲音語調解析室（純剖析）</a>
+    <a href="index.html"><i data-ic="mic"></i> 語音對話測試</a>
+    <a href="打字語氣測試.html" aria-current="page"><i data-ic="kbd"></i> 打字節奏測試</a>
+    <a href="語調情緒解析室.html"><i data-ic="wave"></i> 純語調解析室</a>
   </nav>
   <div class="role-bar">
     <span class="role-pill" id="rolePill">受試者視圖</span>
@@ -263,7 +263,7 @@
     <section class="side-card">
       <h2>
         <span>受測者資料</span>
-        <button type="button" class="btn btn-sm" id="sideNextWho" style="min-height:24px;padding:1px 8px;font-size:12px">換下一位</button>
+        <button type="button" class="btn btn-sm" id="sideNextWho" style="min-height:24px;padding:1px 8px;font-size:12px">換人</button>
       </h2>
       <div class="side-form">
         <div>
@@ -289,49 +289,67 @@
             </select>
           </div>
         </div>
-        <div class="base-pill" id="baseStatusPill">個人平靜基準：尚未建立（第 1 段自動建立）</div>
+        <div class="base-pill" id="baseStatusPill">個人平靜基準：第 1 段自動建立</div>
       </div>
     </section>
 
-    <!-- 左卡 2：常駐 4 段校園對話章節與即時進度 -->
+    <!-- 左卡 2：常駐 4 段校園對話章節進度 -->
     <section class="side-card">
-      <h2><span>校園對話章節與進度</span><span id="sideRoundLbl" style="font-weight:600;font-size:12px">待開始</span></h2>
-      <div class="side-form">
-        <select id="scriptPickSel" aria-label="選擇測試劇本範圍">
-          <option value="full" selected>完整 4 段對話（推薦・共 10 回合）</option>
-          <option value="S1">只測劇本 1｜日常聯絡（平靜基準・2回合）</option>
-          <option value="S2">只測劇本 2｜活動籌備群組（稱讚句・3回合）</option>
-          <option value="S3">只測劇本 3｜報告截稿前夕（質問句・3回合）</option>
-          <option value="S4">只測劇本 4｜求助與心算干擾（3回合）</option>
-        </select>
-      </div>
+      <h2><span>校園對話進度流程</span><span id="sideRoundLbl" style="font-weight:600;font-size:12px">待開始</span></h2>
       <div class="stage-list" id="sideStages"></div>
     </section>
 
-    <!-- 左卡 3：免滑鼠操作提示 -->
-    <section class="side-card">
-      <h2><span>快速操作小抄</span><span>免動滑鼠</span></h2>
-      <div class="note" style="font-size:12.5px;line-height:1.55">
-        1. 照提示句打完字，直接按 <b>Enter</b> 送出（注音選字按 Enter 不會誤送）。<br>
-        2. 送出後直接敲數字鍵 <b>3 / 2 / 1</b> 秒評入戲度，自動進入下一題！
+    <!-- 左卡 3：預設收合之劇本範圍與快捷鍵說明 -->
+    <details class="side-fold">
+      <summary>更換劇本範圍 ＆ 快捷鍵說明</summary>
+      <div class="side-fold-body">
+        <div class="side-form" style="margin-bottom:8px">
+          <select id="scriptPickSel" aria-label="選擇測試劇本範圍">
+            <option value="full" selected>完整 4 段對話（推薦・共 10 回合）</option>
+            <option value="S1">只測劇本 1｜日常聯絡（平靜基準・2回合）</option>
+            <option value="S2">只測劇本 2｜活動籌備群組（稱讚句・3回合）</option>
+            <option value="S3">只測劇本 3｜報告截稿前夕（質問句・3回合）</option>
+            <option value="S4">只測劇本 4｜求助與心算干擾（3回合）</option>
+          </select>
+        </div>
+        <div class="note" style="font-size:12px;line-height:1.5">
+          1. 打完提示句按 <b>Enter</b> 送出（注音選字不會誤送）。<br>
+          2. 接著按數字鍵 <b>3 / 2 / 1</b> 免滑鼠直跳下一題。
+        </div>
       </div>
-    </section>
+    </details>
   </aside>
 
   <div class="main-stage">
-    <!-- 階段 1：右側對話準備開場卡 -->
+    <!-- 階段 1：右側視覺化流程開場卡 -->
     <section id="simSetup" class="setup-card">
       <h2>校園日常訊息打字模擬</h2>
       <p class="lead">
-        左側確認好你的代稱與輸入法後，點下方按鈕開始。<br>
-        右側聊天視窗會模擬同學傳訊息給你，請照當下情境自然打字回覆，背景會安靜記錄毫秒級擊鍵節奏。
+        左欄確認代稱與輸入法後即可開始，系統會在背景安靜記錄毫秒級擊鍵節奏。
       </p>
 
+      <div class="pipe-row" style="width:100%;max-width:680px;margin-bottom:14px" aria-label="每回合操作流程">
+        <div class="pipe-node">
+          <span class="p-kicker">① 讀訊息</span>
+          <div class="p-main">看同學傳來的校園互動情境</div>
+        </div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-node">
+          <span class="p-kicker">② 自然打字</span>
+          <div class="p-main">照指定心情打字按 <b>Enter</b> 送出</div>
+        </div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-node accent">
+          <span class="p-kicker">③ 秒評下一題</span>
+          <div class="p-main">按數字鍵 <b>3 / 2 / 1</b> 自動接下題</div>
+        </div>
+      </div>
+
       <div class="flow-preview" aria-label="四段對話流程預覽">
-        <div class="flow-step"><b>① 日常約集合（2 回合）</b><span>建立你平靜時的個人打字基準速度與停留時間</span></div>
-        <div class="flow-step"><b>② 班級活動群組（3 回合）</b><span>同一句稱讚，分別在開心、嘲諷、敷衍下打出</span></div>
-        <div class="flow-step"><b>③ 報告截稿前夕（3 回合）</b><span>同一句質問，分別在生氣、焦慮、開玩笑下打出</span></div>
-        <div class="flow-step"><b>④ 求助與分心對照（2 回合）</b><span>測試心累委屈無奈，以及邊心算邊打字干擾對照</span></div>
+        <div class="flow-step"><b>① 日常約集合（2 回合）</b><span>建立個人平靜基準速度</span></div>
+        <div class="flow-step"><b>② 班級活動群組（3 回合）</b><span>同句稱讚 × 開心／嘲諷／敷衍</span></div>
+        <div class="flow-step"><b>③ 報告截稿前夕（3 回合）</b><span>同句質問 × 生氣／焦慮／玩笑</span></div>
+        <div class="flow-step"><b>④ 求助與分心對照（2 回合）</b><span>委屈無奈 vs. 邊心算干擾</span></div>
       </div>
 
       <div class="setup-actions">
@@ -1659,11 +1677,15 @@ function renderStatsAndModel(records) {
 
   $("statsBox").innerHTML = `
     ${distHtml}
-    <h3 style="margin-top:12px">跨情緒擊鍵特徵平均（${useNorm ? "個人基準倍率" : "原始毫秒"}）</h3>
-    <table class="stat-tbl">
-      <thead><tr><th>情緒</th><th>筆/人</th><th>${useNorm ? "耗時比" : "ms/字"}</th><th>${useNorm ? "停留比" : "Dwell"}</th><th>變異CV</th><th>刪除率</th><th>停頓/10字</th></tr></thead>
-      <tbody>${rowsHtml}</tbody>
-    </table>
+    <details class="fold" style="margin-top:10px">
+      <summary>展開跨情緒擊鍵特徵平均數值表（${useNorm ? "個人基準倍率" : "原始毫秒"}）</summary>
+      <div class="body" style="overflow-x:auto">
+        <table class="stat-tbl">
+          <thead><tr><th>情緒</th><th>筆/人</th><th>${useNorm ? "耗時比" : "ms/字"}</th><th>${useNorm ? "停留比" : "Dwell"}</th><th>變異CV</th><th>刪除率</th><th>停頓/10字</th></tr></thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+    </details>
     ${etaHtml}
     ${buildLooModelHtml(records, useNorm)}
     ${bridgeHtml}`;
