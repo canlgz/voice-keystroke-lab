@@ -1433,9 +1433,13 @@ document.addEventListener("DOMContentLoaded", () =>
     const base = location.origin + location.pathname;
     const params = new URLSearchParams();
     const gas = getGasUrl();
-    if (gas) params.set("gas", gas);
-    params.set("room", getClassCode());
-    return `${base}?${params.toString()}`;
+    const defGas = (cfgDefaults().DEFAULT_GAS_URL || "").trim();
+    const room = getClassCode();
+    const defRoom = (cfgDefaults().DEFAULT_CLASS_CODE || "課堂實測").trim();
+    if (gas && gas !== defGas) params.set("gas", gas);
+    if (room && room !== defRoom) params.set("room", room);
+    const qs = params.toString();
+    return qs ? `${base}?${qs}` : base;
   }
 
   function mountHeaderCloudUI(opts = {}) {
@@ -1507,8 +1511,10 @@ document.addEventListener("DOMContentLoaded", () =>
 
     document.getElementById("saveTestCloudBtn").onclick = async () => {
       const room = setClassCode(document.getElementById("cloudRoomInp").value);
-      const gas = document.getElementById("cloudGasInp").value.trim();
-      setGasUrl(gas);
+      const rawGas = document.getElementById("cloudGasInp").value.trim();
+      setGasUrl(rawGas);
+      const gas = getGasUrl();
+      document.getElementById("cloudGasInp").value = gas;
       if (typeof opts.onConfigChanged === "function") opts.onConfigChanged({ room, gas });
       const msgEl = document.getElementById("cloudModalMsg");
       if (!gas) {
