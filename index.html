@@ -214,12 +214,12 @@
 <body>
 <header class="top">
   <h1>聽得出真心話嗎？</h1>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.4</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.5</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="index.html" aria-current="page"><i data-ic="mic"></i> 語音對話測試</a>
     <a href="打字語氣測試.html"><i data-ic="kbd"></i> 打字節奏測試</a>
     <a href="語調情緒解析室.html"><i data-ic="wave"></i> 純語調解析室</a>
-    <a href="情緒對話機器人.html"><i data-ic="bot"></i> 情緒對話機器人</a>
+    <a href="情緒對話機器人.html"><i data-ic="bot"></i> 音感情緒對話機器人</a>
   </nav>
   <div class="role-bar">
     <span class="role-pill" id="rolePill">受試者對話</span>
@@ -586,7 +586,7 @@ const syncLocalFile = () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.4 · ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.5 · ${j.count} 筆`;
     }).catch(() => {});
   }
 };
@@ -889,7 +889,7 @@ function localFallbackAnalyze(ac, scene, baseline, presetLine, isPreset = false,
   const literalReply = (neg >= 45 && (lexTop === "真心開心" || lexTop === "平靜自然"))
     ? scene.obliviousPositive
     : replyMap[lexTop];
-  const engLabel = (cleanStt && !isPreset) ? "本機 Whisper＋聲學（v4.4）" : "內建聲學＋音高（DSP v4.4）";
+  const engLabel = (cleanStt && !isPreset) ? "本機 Whisper＋聲學（v4.5）" : "內建聲學＋音高（DSP v4.5）";
   const hasConflict = lexRes.hasLexical && !["真心開心", "平靜自然"].includes(top) && neg >= 48 && (lexTop === "真心開心" || lexTop === "平靜自然");
   const awareTop = ["真心開心", "平靜自然"].includes(top) ? negTop : top;
 

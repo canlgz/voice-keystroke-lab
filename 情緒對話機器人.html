@@ -3,332 +3,442 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>情緒對話機器人 · 全班共創語音情感感知</title>
+<title>音感情緒對話機器人 · 小聆</title>
 <link rel="stylesheet" href="共用.css">
 <script src="雲端設定.js"></script>
 <script src="共用.js"></script>
-<script src="音檔/預設音檔庫.js"></script>
 <style>
   [hidden] { display:none !important; }
 
-  .tag.真心開心 { background:#b45309; }
-  .tag.平靜自然 { background:#4b5563; }
-  .tag.冷淡嘲諷 { background:#1d4ed8; }
-  .tag.激動生氣 { background:#b3261e; }
-  .tag.放棄委屈 { background:#334155; }
-
-  .ver-pill { font-size:12px; font-weight:600; color:var(--mute); background:var(--surface-2);
-              border:1px solid var(--line); border-radius:6px; padding:2px 8px; font-variant-numeric:tabular-nums; }
-  .branch-pill { margin-left:auto; font-size:12.5px; font-weight:700; padding:4px 11px; border-radius:99px;
-                 background:var(--accent-soft); color:#1e40af; white-space:nowrap; }
-
-  /* 左欄控制與基準校準 */
-  .who-row { display:flex; align-items:center; gap:5px; margin-bottom:6px; }
-  .who-row input[type=text] { flex:1; min-width:0; font-size:13.5px; padding:4px 8px; }
-  .engine-btn { width:100%; border:1px solid var(--line); background:var(--surface-2); color:var(--ink);
-                border-radius:9px; padding:6px 10px; font-size:12.5px; font-weight:700; cursor:pointer;
-                display:flex; align-items:center; justify-content:space-between; gap:6px; text-align:left; }
-  .engine-btn::after { content:"▾"; font-size:11px; opacity:.7; }
-  .engine-btn[aria-expanded=true]::after { content:"▴"; }
-  .engine-btn.ready { background:var(--ok-soft); color:#14532d; border-color:#bbf7d0; }
-  .engine-btn.warn { background:var(--warn-soft); color:#713f12; border-color:#fde68a; }
-
-  .api-panel { margin-top:8px; background:var(--surface-2); border:1px solid #93c5fd; border-radius:10px; padding:10px; font-size:13px; }
-  .provider-tabs { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; margin:6px 0; }
-  .prov-tab { border:1px solid var(--line); background:#fff; color:var(--ink); border-radius:7px;
-              padding:5px 4px; font-size:12px; font-weight:600; cursor:pointer; text-align:center; }
-  .prov-tab[aria-selected=true] { background:var(--accent); color:#fff; border-color:var(--accent); }
-  .api-row { display:flex; flex-direction:column; gap:6px; margin-top:6px; }
-  .api-row input[type=password], .api-row select {
-    width:100%; font:inherit; font-size:13px; padding:6px 8px; border:1px solid #cbd5e1; border-radius:7px; background:#fff; color:var(--ink);
+  body.line-page {
+    height:100dvh;
+    display:flex;
+    flex-direction:column;
+    overflow:hidden;
+    background:#eef2f7;
   }
-  .api-row .key-inp { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
-  .api-msg { margin-top:6px; font-size:12px; line-height:1.4; }
-  .api-msg.ok { color:var(--ok); font-weight:600; }
-  .api-msg.bad { color:var(--bad); font-weight:600; }
 
-  .cal-acts-grid { display:grid; grid-template-columns:1fr auto; gap:5px; margin-bottom:6px; }
-  .noise-chk { display:flex; align-items:flex-start; gap:6px; font-size:12px; color:#334155; cursor:pointer;
-               background:var(--surface-2); border:1px solid var(--line); border-radius:8px; padding:5px 8px; margin-bottom:6px; line-height:1.35; }
-  .noise-chk input { margin-top:2px; flex:none; width:15px; height:15px; }
-  .demo-quick-grid { display:flex; flex-wrap:wrap; gap:5px; }
-  .demo-qbtn { border:1px solid var(--line); background:var(--surface-2); color:var(--ink); border-radius:8px;
-               padding:4px 8px; font-size:12px; font-weight:600; cursor:pointer; }
-  .demo-qbtn:hover { background:#e2e8f0; }
+  .ver-pill {
+    font-size:12px; font-weight:600; color:var(--mute); background:var(--surface-2);
+    border:1px solid var(--line); border-radius:6px; padding:2px 8px; font-variant-numeric:tabular-nums;
+  }
 
-  /* 右側對話舞台 */
-  .chat-shell { background:var(--surface); border:1px solid var(--line); border-radius:16px; overflow:hidden;
-                display:flex; flex-direction:column; flex:1; height:100%; min-height:0;
-                box-shadow:0 4px 18px rgba(15,23,42,.05); }
-  .chat-top { background:#0f172a; color:#fff; padding:10px 16px; display:flex; align-items:center; gap:10px; }
-  .chat-av { width:36px; height:36px; border-radius:50%; background:linear-gradient(135deg,#2563eb,#0d9488);
-             color:#fff; display:grid; place-items:center; font-weight:800; font-size:16px; flex:none; }
-  .chat-top .meta { flex:1; min-width:0; }
-  .chat-top .partner { font-weight:700; font-size:16px; }
-  .chat-top .sub { font-size:12px; color:#cbd5e1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .chat-top .reset-btn { background:rgba(255,255,255,.14); color:#fff; border:1px solid rgba(255,255,255,.24);
-                         border-radius:7px; padding:4px 10px; font-size:13px; cursor:pointer; flex:none; }
-  .chat-top .reset-btn:hover { background:rgba(255,255,255,.24); }
+  /* ===== 置中純 LINE 聊天室舞台 ===== */
+  .line-stage {
+    flex:1;
+    min-height:0;
+    display:flex;
+    justify-content:center;
+    padding:10px 14px 14px;
+    overflow:hidden;
+  }
 
-  .chat-feed { flex:1; overflow:auto; padding:14px 18px; background:linear-gradient(180deg,#eef3f9 0%,#e2e8f0 100%);
-               display:flex; flex-direction:column; gap:11px; }
-  .msg-row { display:flex; gap:8px; align-items:flex-start; max-width:88%; animation:popIn .18s ease-out; }
-  .msg-row.me { align-self:flex-end; flex-direction:row-reverse; }
-  .mini-av { width:32px; height:32px; border-radius:50%; background:linear-gradient(135deg,#2563eb,#0d9488); color:#fff;
-             display:grid; place-items:center; font-size:13px; font-weight:700; flex:none; margin-top:2px; }
-  .mini-av.me { background:#2456c9; }
-  .mini-av.aware { background:#d97706; }
-  .msg-col { display:flex; flex-direction:column; gap:6px; min-width:0; }
-  .msg-row.me .msg-col { align-items:flex-end; }
+  .line-chat {
+    width:100%;
+    max-width:740px;
+    height:100%;
+    min-height:0;
+    display:flex;
+    flex-direction:column;
+    border-radius:18px;
+    overflow:hidden;
+    background:#8cabd9;
+    border:1px solid #b8c7dc;
+    box-shadow:0 10px 30px rgba(15, 23, 42, .12);
+  }
+
+  /* LINE 深藍頂欄 */
+  .line-header {
+    background:#2b374b;
+    color:#fff;
+    padding:10px 14px;
+    display:flex;
+    align-items:center;
+    gap:10px;
+    flex:none;
+  }
+  .line-av {
+    width:38px; height:38px; border-radius:50%;
+    background:linear-gradient(135deg, #06c755, #059669);
+    color:#fff; display:grid; place-items:center;
+    font-weight:800; font-size:17px; flex:none;
+    box-shadow:0 1px 3px rgba(0,0,0,.22);
+  }
+  .line-meta { flex:1; min-width:0; }
+  .line-title-row { display:flex; align-items:center; gap:7px; }
+  .line-title { font-size:16px; font-weight:700; color:#fff; letter-spacing:.01em; }
+  .line-online {
+    width:8px; height:8px; border-radius:50%; background:#06c755; display:inline-block;
+    box-shadow:0 0 0 2px rgba(6,199,85,.28);
+  }
+  .line-sub {
+    font-size:12px; color:#cbd5e1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:1px;
+  }
+  .line-hdr-acts { display:flex; align-items:center; gap:6px; flex:none; }
+  .line-ghost-btn {
+    background:rgba(255,255,255,.12);
+    color:#f8fafc;
+    border:1px solid rgba(255,255,255,.22);
+    border-radius:99px;
+    padding:4px 10px;
+    font-size:12.5px;
+    font-weight:600;
+    cursor:pointer;
+    white-space:nowrap;
+    transition:background .15s ease;
+  }
+  .line-ghost-btn:hover { background:rgba(255,255,255,.22); }
+  .line-ghost-btn:disabled { opacity:.55; cursor:wait; }
+
+  /* LINE 天藍訊息流 */
+  .line-feed {
+    flex:1;
+    min-height:0;
+    overflow-y:auto;
+    padding:14px 16px 18px;
+    background:linear-gradient(180deg, #8cabd9 0%, #83a3d3 100%);
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+  }
+  .line-date-chip {
+    align-self:center;
+    background:rgba(15, 23, 42, .22);
+    color:#f8fafc;
+    font-size:11.5px;
+    font-weight:600;
+    padding:3px 11px;
+    border-radius:99px;
+    margin-bottom:2px;
+  }
+
+  .msg-row {
+    display:flex;
+    align-items:flex-start;
+    gap:8px;
+    max-width:88%;
+    animation:popIn .16s ease-out;
+  }
+  .msg-row.me {
+    align-self:flex-end;
+    flex-direction:row-reverse;
+  }
   @keyframes popIn { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:none; } }
 
-  .bubble { padding:10px 14px; border-radius:16px; font-size:16.5px; line-height:1.5;
-            background:#fff; color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.07); max-width:100%; }
-  .msg-row.bot .bubble { border-top-left-radius:4px; }
-  .msg-row.aware .bubble { background:#fffbeb; border:1px solid #fcd34d; border-top-left-radius:4px; }
-  .msg-row.me .bubble { background:#c9f0b6; border-top-right-radius:4px; }
-  .bubble.typing-ind { color:var(--mute); letter-spacing:3px; font-size:16px; padding:8px 16px; }
-  .voice-msg audio { height:32px; width:260px; max-width:100%; display:block; margin-bottom:4px; }
-  .voice-msg .stt-line { font-size:14.5px; color:#1e3a1e; border-top:1px dashed rgba(0,0,0,.18); padding-top:4px; }
+  .mini-av {
+    width:32px; height:32px; border-radius:50%;
+    background:linear-gradient(135deg, #06c755, #059669);
+    color:#fff; display:grid; place-items:center;
+    font-size:13px; font-weight:800; flex:none; margin-top:2px;
+    box-shadow:0 1px 2px rgba(0,0,0,.15);
+  }
+  .mini-av.aware { background:linear-gradient(135deg, #f59e0b, #d97706); }
 
-  .emo-comp-card { background:rgba(255,255,255,.98); border:1px solid #cbd5e1; border-radius:12px; padding:10px 12px;
-                   font-size:13px; width:580px; max-width:100%; box-shadow:0 2px 6px rgba(15,23,42,.05); }
-  .comp-head { display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap; margin-bottom:6px; }
-  .comp-badges { display:flex; align-items:center; gap:5px; flex-wrap:wrap; }
-  .bench-note { font-size:12.5px; color:#1e293b; font-weight:600; line-height:1.4; }
-  .bench-note.is-conflict { color:#9a3412; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:3px 7px; }
+  .msg-col { display:flex; flex-direction:column; gap:6px; min-width:0; max-width:100%; }
+  .msg-row.me .msg-col { align-items:flex-end; }
 
-  .mini-bars { display:flex; flex-direction:column; gap:4px; margin-top:6px; }
-  .mini-bar-row { display:grid; grid-template-columns:68px minmax(0,1fr) 36px; align-items:center; gap:6px; font-size:12px; }
-  .mini-bar-track { height:7px; background:#edf0f5; border-radius:99px; overflow:hidden; }
-  .mini-bar-fill { height:100%; border-radius:99px; }
+  .bubble-line-wrap {
+    display:flex;
+    align-items:flex-end;
+    gap:6px;
+    max-width:100%;
+  }
+  .msg-row.me .bubble-line-wrap { flex-direction:row-reverse; }
 
-  /* 底部免費聊天輸入台 */
-  .voice-dock { background:#fff; border-top:1px solid var(--line); padding:9px 16px 10px; display:flex; flex-direction:column; gap:6px; flex-shrink:0; }
-  .topic-row { display:flex; align-items:center; gap:5px; flex-wrap:wrap; font-size:12px; color:var(--mute); }
-  .input-actions { display:flex; align-items:center; gap:7px; flex-wrap:wrap; }
-  .btn-mic { background:var(--accent); color:#fff; border:none; border-radius:999px; padding:7px 20px;
-             font-size:15px; font-weight:700; min-height:42px; cursor:pointer; display:inline-flex; align-items:center; gap:7px;
-             box-shadow:0 2px 8px rgba(37,99,235,.22); font-variant-numeric:tabular-nums; flex:none; }
-  .btn-mic:hover { background:#1d4ed8; }
-  .btn-mic:disabled { opacity:.65; cursor:wait; }
-  .btn-mic.rec { background:var(--bad); animation:pulseRec 1.1s infinite; }
-  .btn-mic.rec:hover { background:#991b1b; }
-  @keyframes pulseRec { 0%,100% { box-shadow:0 0 0 0 rgba(185,28,28,.45); } 50% { box-shadow:0 0 0 9px rgba(185,28,28,0); } }
-  .btn-preset-go { background:var(--ok-soft); color:#14532d; border:1px solid #bbf7d0; border-radius:999px; padding:6px 14px;
-                   font-size:13.5px; font-weight:700; min-height:38px; cursor:pointer; display:inline-flex; align-items:center; gap:5px; flex:none; }
-  .btn-preset-go:hover { background:#dcfce7; }
-  .btn-cancel-rec { border-color:#fecaca; background:var(--bad-soft); color:var(--bad); font-weight:700; border-radius:999px; min-height:36px; padding:5px 13px; flex:none; }
-  .mini-wave { width:160px; min-width:110px; height:36px; border-radius:8px; background:#fef2f2; border:1px solid #fecaca; flex:none; }
-  .manual-stt-inp { flex:1; min-width:180px; font-size:13.5px; padding:7px 11px; border:1px solid #cbd5e1; border-radius:999px; background:var(--surface-2); color:var(--ink); }
-  .manual-stt-inp:focus { background:#fff; border-color:var(--accent); }
-  .dock-err { font-size:13px; color:var(--bad); font-weight:600; display:none; }
+  .bubble {
+    padding:10px 14px;
+    border-radius:16px;
+    font-size:15.5px;
+    line-height:1.52;
+    color:#111827;
+    background:#ffffff;
+    box-shadow:0 1px 2px rgba(15, 23, 42, .10);
+    max-width:100%;
+    word-break:break-word;
+  }
+  .msg-row.bot .bubble, .msg-row.aware .bubble { border-top-left-radius:4px; }
+  .msg-row.aware .bubble { background:#fffbeb; border:1px solid #fcd34d; }
+  .msg-row.me .bubble {
+    background:#8de055;
+    border-top-right-radius:4px;
+  }
+  .bubble.typing-ind { color:#64748b; letter-spacing:3px; font-size:15px; padding:8px 15px; }
 
-  @media (max-width:960px) {
-    .chat-shell { height:72vh; min-height:480px; }
+  .msg-meta {
+    display:flex;
+    flex-direction:column;
+    align-items:flex-end;
+    font-size:11px;
+    line-height:1.25;
+    color:#eef4fc;
+    text-shadow:0 1px 1px rgba(15,23,42,.22);
+    flex:none;
+    white-space:nowrap;
+  }
+  .msg-row.bot .msg-meta, .msg-row.aware .msg-meta { align-items:flex-start; }
+
+  .voice-msg audio {
+    height:34px;
+    width:260px;
+    max-width:100%;
+    display:block;
+  }
+  .voice-msg .stt-line {
+    font-size:14.5px;
+    color:#143114;
+    border-top:1px dashed rgba(15, 23, 42, .16);
+    padding-top:5px;
+    margin-top:6px;
+  }
+
+  /* 精簡 LINE 內嵌語音情感成分卡（只列「可能的語音情感成分」與比例） */
+  .line-emo-card {
+    background:rgba(255, 255, 255, .95);
+    border:1px solid rgba(255, 255, 255, .95);
+    border-radius:13px;
+    padding:9px 12px;
+    width:min(410px, 100%);
+    box-shadow:0 2px 8px rgba(15, 23, 42, .10);
+  }
+  .emo-card-head {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+    flex-wrap:wrap;
+    margin-bottom:7px;
+  }
+  .emo-card-title {
+    font-size:12.5px;
+    font-weight:700;
+    color:#334155;
+  }
+  .emo-conflict-pill {
+    font-size:11.5px;
+    font-weight:700;
+    color:#9a3412;
+    background:#ffedd5;
+    border:1px solid #fdba74;
+    border-radius:99px;
+    padding:1px 8px;
+  }
+  .line-emo-card .comp-stack-bar {
+    display:flex;
+    height:8px;
+    border-radius:99px;
+    overflow:hidden;
+    background:#e2e8f0;
+    margin-bottom:7px;
+  }
+  .line-emo-card .comp-seg {
+    height:100%;
+    transition:width .25s ease;
+  }
+  .line-emo-card .comp-legend {
+    display:flex;
+    flex-wrap:wrap;
+    gap:5px 12px;
+    font-size:12.5px;
+    color:#1e293b;
+  }
+  .line-emo-card .comp-legend span {
+    display:inline-flex;
+    align-items:center;
+    gap:5px;
+  }
+  .line-emo-card .comp-dot {
+    width:8px;
+    height:8px;
+    border-radius:50%;
+    display:inline-block;
+    flex:none;
+  }
+
+  /* LINE 底部單列錄音／輸入列 */
+  .line-dock {
+    background:#ffffff;
+    border-top:1px solid #d5dfec;
+    padding:9px 12px;
+    flex:none;
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+  }
+  .dock-row {
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .line-plus-btn {
+    width:38px; height:38px;
+    border-radius:50%;
+    border:1px solid #cbd5e1;
+    background:#f8fafc;
+    color:#334155;
+    font-size:20px;
+    font-weight:500;
+    display:grid;
+    place-items:center;
+    cursor:pointer;
+    flex:none;
+    transition:background .15s ease;
+  }
+  .line-plus-btn:hover { background:#e2e8f0; }
+
+  .line-text-inp {
+    flex:1;
+    min-width:120px;
+    height:38px;
+    border:1px solid #cbd5e1;
+    background:#f4f6f9;
+    border-radius:99px;
+    padding:0 14px;
+    font:inherit;
+    font-size:14.5px;
+    color:#0f172a;
+    outline:none;
+  }
+  .line-text-inp:focus { background:#fff; border-color:#60a5fa; }
+
+  .line-mic-btn {
+    height:38px;
+    padding:0 16px;
+    border:0;
+    border-radius:99px;
+    background:#06c755;
+    color:#fff;
+    font:inherit;
+    font-size:14.5px;
+    font-weight:700;
+    cursor:pointer;
+    display:inline-flex;
+    align-items:center;
+    gap:7px;
+    white-space:nowrap;
+    flex:none;
+    box-shadow:0 2px 6px rgba(6, 199, 85, .28);
+    transition:transform .1s ease, background .15s ease;
+  }
+  .line-mic-btn:hover { background:#05b34c; }
+  .line-mic-btn:active { transform:scale(.98); }
+  .line-mic-btn:disabled { opacity:.58; cursor:wait; }
+  .line-mic-btn.rec {
+    background:#dc2626;
+    box-shadow:0 2px 8px rgba(220, 38, 38, .32);
+  }
+  .mic-ready-dot {
+    width:7px; height:7px; border-radius:50%; background:#dcfce7; display:inline-block;
+  }
+  .line-cancel-btn {
+    height:34px;
+    padding:0 11px;
+    border-radius:99px;
+    border:1px solid #fecaca;
+    background:#fef2f2;
+    color:#b91c1c;
+    font-size:13px;
+    font-weight:600;
+    cursor:pointer;
+    flex:none;
+  }
+  .mini-wave {
+    width:110px; height:34px;
+    border-radius:10px;
+    background:#fef2f2;
+    border:1px solid #fecaca;
+    flex:none;
+  }
+  .dock-err {
+    font-size:12.5px;
+    color:#b91c1c;
+    font-weight:600;
+    padding:2px 4px;
+    display:none;
+  }
+
+  @media (max-width: 760px) {
+    body.line-page { height:auto; min-height:100dvh; overflow:auto; }
+    .line-stage { padding:0; height:calc(100dvh - 54px); }
+    .line-chat { border-radius:0; border-left:0; border-right:0; }
+    .msg-row { max-width:94%; }
   }
 </style>
 </head>
-<body>
+<body class="line-page">
+
 <header class="top">
-  <h1>情緒對話機器人</h1>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.4</span>
+  <h1>音感情緒對話機器人</h1>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.5</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="index.html"><i data-ic="mic"></i> 語音對話測試</a>
     <a href="打字語氣測試.html"><i data-ic="kbd"></i> 打字節奏測試</a>
     <a href="語調情緒解析室.html"><i data-ic="wave"></i> 純語調解析室</a>
-    <a href="情緒對話機器人.html" aria-current="page"><i data-ic="bot"></i> 情緒對話機器人</a>
+    <a href="情緒對話機器人.html" aria-current="page"><i data-ic="bot"></i> 音感情緒對話機器人</a>
   </nav>
-  <span class="branch-pill">支線四 · 全班數據基準對話</span>
 </header>
 
-<main class="test-workspace">
-  <!-- ===== 左側常駐資訊與全班基準庫 ===== -->
-  <aside class="side-rail" aria-label="說話者與全班情緒基準設定">
-    <!-- 左卡 1：說話者 ＋ AI 聽音 ＋ 3秒校準 -->
-    <section class="side-card">
-      <h2>
-        <span>說話者與聽音引擎</span>
-        <span style="font-size:11.5px;color:var(--mute)">課堂：<b data-cloud-room-label style="color:var(--ink)">課堂實測</b></span>
-      </h2>
-      <div class="who-row">
-        <input type="text" id="who" value="同學甲" maxlength="24" aria-label="說話者代稱">
-        <button type="button" class="btn btn-sm" id="botNextRound" title="同一人切換第 2 輪（沿用個人平靜音準）">＋第2輪</button>
-        <button type="button" class="btn btn-sm" id="botNextWho" title="共用電腦換下一位同學">換人</button>
-      </div>
-
-      <button type="button" class="engine-btn warn" id="engineBtn" aria-expanded="false">設定 AI 聽音金鑰</button>
-
-      <div class="cal-bar" id="calBar">
-        <div class="cal-top">
-          <span class="cal-txt" id="calTxt">音準：未校準（建議先校準）</span>
-          <span class="cal-acts">
-            <button type="button" class="cal-btn" id="calRecBtn" title="平靜唸下面這句 3 秒，對齊個人音高與音量基準">3秒校準</button>
-            <button type="button" class="cal-btn" id="calResetBtn" hidden>重設</button>
-          </span>
+<main class="line-stage">
+  <section class="line-chat" aria-label="音感情緒對話機器人聊天室">
+    <div class="line-header">
+      <div class="line-av" aria-hidden="true">聆</div>
+      <div class="line-meta">
+        <div class="line-title-row">
+          <span class="line-title">小聆</span>
+          <span class="line-online" title="在線中"></span>
         </div>
-        <div class="cal-script" id="calScriptHint">平靜照唸：<b>「今天下午三點，我們在教室門口集合。」</b></div>
+        <div class="line-sub" id="botSubTitle">已載入語音情感基準 · 直接按麥克風對我說話就好</div>
       </div>
-
-      <div class="api-panel" id="apiPanel" hidden>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
-          <b style="font-size:12.5px">回覆＆聽音引擎（與前頁共用）</b>
-          <button type="button" class="btn btn-sm" id="closeApiBtn" style="min-height:24px;padding:1px 8px;font-size:12px">收起</button>
-        </div>
-        <div class="provider-tabs" id="provTabs" role="tablist">
-          <button type="button" class="prov-tab" data-prov="gemini" aria-selected="true">Gemini</button>
-          <button type="button" class="prov-tab" data-prov="openai" aria-selected="false">OpenAI</button>
-          <button type="button" class="prov-tab" data-prov="local" aria-selected="false">本機雙軌</button>
-        </div>
-        <div id="gemFields" class="api-row">
-          <input type="password" id="gemKey" class="key-inp" placeholder="貼上 Gemini Key (AIza...)" autocomplete="off">
-          <select id="gemModel" aria-label="Gemini 模型">
-            <option value="gemini-4-hydrogen">gemini-4-hydrogen（有免費額度・推薦）</option>
-            <option value="gemini-3.8-flash">gemini-3.8-flash（極速划算）</option>
-            <option value="gemini-4-neon">gemini-4-neon（高階推理）</option>
-          </select>
-          <button type="button" class="btn btn-primary btn-sm" id="testApiBtn">驗證並啟用 Gemini</button>
-        </div>
-        <div id="oaiFields" class="api-row" hidden>
-          <input type="password" id="oaiKey" class="key-inp" placeholder="貼上 OpenAI Key (sk-...)" autocomplete="off">
-          <select id="oaiModel" aria-label="OpenAI 模型">
-            <option value="gpt-audio-1.5">gpt-audio-1.5（推薦・中文細膩）</option>
-            <option value="gpt-audio-mini">gpt-audio-mini（較省）</option>
-            <option value="gpt-audio">gpt-audio（標準版）</option>
-          </select>
-          <button type="button" class="btn btn-primary btn-sm" id="testOaiBtn">測試 OpenAI 連線</button>
-        </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;margin-top:6px">
-          <label style="font-size:12px;color:var(--mute);cursor:pointer">
-            <input type="checkbox" id="rememberKey" checked style="width:14px;height:14px"> 記在本機瀏覽器
-          </label>
-          <button type="button" class="btn btn-sm" id="clearKeyBtn" style="min-height:24px;padding:1px 7px;font-size:12px">清金鑰</button>
-        </div>
-        <div class="api-msg" id="apiMsg"></div>
+      <div class="line-hdr-acts">
+        <button type="button" class="line-ghost-btn" id="syncSheetModelBtn" title="從全班試算表更新相對聲學基準">☁️ 同步班級基準</button>
+        <button type="button" class="line-ghost-btn" id="resetBotChatBtn">清空對話</button>
       </div>
-    </section>
+    </div>
 
-    <!-- 左卡 2：全班情緒基準庫（相對標準化＋資料清理＋一鍵同步訓練） -->
-    <section class="side-card">
-      <h2>
-        <span>全班情緒基準庫</span>
-        <span style="font-size:11.5px;color:var(--accent);font-weight:700" id="modelBadge">先驗就緒</span>
-      </h2>
-      <div class="stat-box-cal" id="modelStatBox">
-        載入基準中…
+    <div class="line-feed" id="chatFeed" aria-live="polite"></div>
+
+    <div class="line-dock">
+      <div class="dock-row">
+        <button type="button" class="line-plus-btn" id="uploadBtn" title="上傳音檔實測">+</button>
+        <input type="file" id="uploadInput" accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg" hidden>
+        <input type="text" id="manualTextInp" class="line-text-inp" placeholder="自由說話，或直接打字後按 Enter…" aria-label="輸入對話文字或說話逐字補字">
+        <canvas class="mini-wave" id="liveWave" width="110" height="34" aria-label="錄音即時波形" hidden></canvas>
+        <button type="button" class="line-cancel-btn" id="cancelRecBtn" hidden>取消</button>
+        <button type="button" class="line-mic-btn" id="micBtn"><span class="mic-ready-dot" id="micReadyDot" hidden></span><i data-ic="mic"></i> 按一下開始說話</button>
       </div>
-      <div class="cal-acts-grid">
-        <button type="button" class="btn btn-primary btn-sm" id="syncSheetModelBtn">☁️ 匯入全班試算表訓練</button>
-        <button type="button" class="btn btn-sm" id="copyCalUrlBtn" title="把全班學到的相對基準編碼進短網址分享給學生，免輸入密碼即可使用全班基準">📋 分享基準</button>
-      </div>
-      <label class="noise-chk">
-        <input type="checkbox" id="cleanNoiseChk" checked>
-        <span><b>資料清理</b>：自動扣除男女音域差，並濾除短於 0.75s 或標錯／未入戲離群雜訊</span>
-      </label>
-      <div id="syncCalMsg" class="note" style="font-size:11.5px;margin-bottom:4px"></div>
-      <div id="centroidList"></div>
-    </section>
-
-    <!-- 左卡 3：預設收合之示範語音快速實測 -->
-    <details class="side-fold">
-      <summary>一鍵用示範音檔實測機器人</summary>
-      <div class="side-fold-body">
-        <div class="note" style="font-size:12px;margin-bottom:6px">可點任一預錄語氣立刻測試小聆會列出什麼成分與怎麼回應：</div>
-        <div class="demo-quick-grid" id="demoQuickGrid"></div>
-      </div>
-    </details>
-  </aside>
-
-  <!-- ===== 右側主舞台：自由語音情緒對話 ===== -->
-  <div class="main-stage">
-    <section class="chat-shell" aria-label="全班校準語音情緒對話視窗">
-      <div class="chat-top">
-        <div class="chat-av">聆</div>
-        <div class="meta">
-          <div class="partner">小聆 · 全班共創情緒對話機器人</div>
-          <div class="sub" id="botSubTitle">已載入相對聲學基準 · 直接開口聊什麼都可以，系統會列出情感成分組成％</div>
-        </div>
-        <button type="button" class="reset-btn" id="resetBotChatBtn">重開對話</button>
-      </div>
-
-      <div class="vflow-bar" aria-label="對話分析流程">
-        <span class="vf-step active"><span class="vf-n">1</span> 自由開口說話（免先選心情）</span>
-        <span class="vf-arr">→</span>
-        <span class="vf-step"><span class="vf-n">2</span> 扣除個人基準比對全班群聚</span>
-        <span class="vf-arr">→</span>
-        <span class="vf-step"><span class="vf-n">3</span> 列出情感成分組成 ％ 並共感回應</span>
-      </div>
-
-      <div class="chat-feed" id="chatFeed" aria-live="polite"></div>
-
-      <div class="voice-dock">
-        <div class="topic-row">
-          <span>試說一句看看成分：</span>
-          <button type="button" class="topic-chip" data-say="沒事啦，剩下的我自己一個人弄完就好。">「沒事啦我自己弄完就好…」</button>
-          <button type="button" class="topic-chip" data-say="哇，你這次真的幫了超大的忙耶！">「哇你真的幫了超大的忙耶」</button>
-          <button type="button" class="topic-chip" data-say="明天就要交了可是我還完全沒有頭緒…">「明天要交了我還沒有頭緒…」</button>
-        </div>
-
-        <div class="input-actions">
-          <button type="button" class="btn-mic" id="micBtn"><span class="mic-ready-dot" id="micReadyDot" hidden></span><i data-ic="mic"></i> 直接說話聊天</button>
-          <button type="button" class="btn btn-sm btn-cancel-rec" id="cancelRecBtn" hidden>✕ 取消</button>
-          <canvas class="mini-wave" id="liveWave" width="160" height="36" aria-label="錄音即時波形" hidden></canvas>
-          <button type="button" class="btn-preset-go" id="quickDemoBtn"><i data-ic="play"></i> 播反話範例實測</button>
-          <button type="button" class="btn btn-sm" id="uploadBtn"><i data-ic="upload"></i> 上傳音檔</button>
-          <input type="file" id="uploadInput" accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg" hidden>
-          <input type="text" id="manualTextInp" class="manual-stt-inp" placeholder="選填：順手輸入剛說的句子（或留空由語音自動轉字）" aria-label="選填說話逐字稿">
-        </div>
-        <div class="note" id="dockStatus" style="font-size:12px">🎙️ 自由語音測試模式：講完後會顯示「說話情感成分組成％」，此頁自由聊天不會洗進前頁的課堂作業紀錄。</div>
-        <div class="dock-err" id="dockErr"></div>
-      </div>
-    </section>
-  </div>
+      <div class="dock-err" id="dockErr"></div>
+    </div>
+  </section>
 </main>
 
 <script>
-// ===== 1. 全班相對聲學基準校準引擎（防男女音域平均抵銷 ＋ 資料清理 ＋ 核密度軟組成） =====
+// ===== 1. 全班相對聲學基準引擎（幕後自動對齊個人音域 ＋ 資料清理 ＋ 核密度軟組成） =====
 const EMOS = ["真心開心", "平靜自然", "冷淡嘲諷", "激動生氣", "放棄委屈"];
 const EMO_META = {
-  "真心開心": { color: "#d97706", badge: "真心開心" },
-  "平靜自然": { color: "#4b5563", badge: "平靜自然" },
-  "冷淡嘲諷": { color: "#2563eb", badge: "冷淡嘲諷" },
-  "激動生氣": { color: "#dc2626", badge: "激動生氣" },
-  "放棄委屈": { color: "#475569", badge: "放棄委屈" }
-};
-const EMO10_IDS = [
-  "喜悅興奮", "真誠溫暖", "平靜中性", "冷淡敷衍", "反諷嘲弄",
-  "憤怒激動", "壓抑不滿", "委屈難過", "疲倦無奈", "焦慮猶豫"
-];
-const EMO10_COLOR = {
-  "喜悅興奮": "#d97706", "真誠溫暖": "#0f766e", "平靜中性": "#4b5563", "冷淡敷衍": "#0369a1",
-  "反諷嘲弄": "#2563eb", "憤怒激動": "#b91c1c", "壓抑不滿": "#7c2d12", "委屈難過": "#334155",
-  "疲倦無奈": "#64748b", "焦慮猶豫": "#7e22ce"
+  "真心開心": { color: "#d97706" },
+  "平靜自然": { color: "#4b5563" },
+  "冷淡嘲諷": { color: "#2563eb" },
+  "激動生氣": { color: "#dc2626" },
+  "放棄委屈": { color: "#475569" }
 };
 
 const ClassCalibrationEngine = (() => {
-  // 內建 20 筆「相對自己平靜基準」的先驗原型庫（dF0St, dDb, spanSt, tailSt, pauses, dHf）
   const SEED_BANK = [
-    // 真心開心 (4)
     { emo: "真心開心", dF0St: 2.35, dDb: 2.8, spanSt: 8.1, tailSt: -0.9, pauses: 0.2, dHf: 0.9 },
     { emo: "真心開心", dF0St: 1.85, dDb: 1.9, spanSt: 7.4, tailSt: 1.1,  pauses: 0.0, dHf: 0.7 },
     { emo: "真心開心", dF0St: 2.65, dDb: 3.4, spanSt: 8.8, tailSt: -1.6, pauses: 0.4, dHf: 1.1 },
     { emo: "真心開心", dF0St: 1.45, dDb: 1.4, spanSt: 7.1, tailSt: 0.5,  pauses: 0.2, dHf: 0.5 },
-    // 平靜自然 (4)
     { emo: "平靜自然", dF0St: 0.0,  dDb: 0.0,  spanSt: 6.2, tailSt: -1.0, pauses: 0.5, dHf: -0.3 },
     { emo: "平靜自然", dF0St: -0.3, dDb: -0.6, spanSt: 5.5, tailSt: -0.7, pauses: 0.9, dHf: -0.5 },
     { emo: "平靜自然", dF0St: 0.4,  dDb: 0.4,  spanSt: 7.0, tailSt: -1.4, pauses: 0.4, dHf: -0.1 },
     { emo: "平靜自然", dF0St: 0.1,  dDb: -0.2, spanSt: 6.0, tailSt: -0.4, pauses: 1.0, dHf: -0.2 },
-    // 冷淡嘲諷 (4：同時涵蓋戲劇拱形反諷 ＋ 多停頓冷酸 ＋ 低起伏敷衍反諷)
     { emo: "冷淡嘲諷", dF0St: 2.1,  dDb: 0.5,  spanSt: 9.8, tailSt: -3.4, pauses: 2.8, dHf: -0.5 },
     { emo: "冷淡嘲諷", dF0St: 1.4,  dDb: -0.4, spanSt: 7.6, tailSt: -2.4, pauses: 2.2, dHf: -0.7 },
     { emo: "冷淡嘲諷", dF0St: -0.2, dDb: -0.6, spanSt: 4.4, tailSt: -1.5, pauses: 1.4, dHf: -0.8 },
     { emo: "冷淡嘲諷", dF0St: 0.7,  dDb: 0.1,  spanSt: 8.6, tailSt: -3.8, pauses: 3.1, dHf: -0.4 },
-    // 激動生氣 (4)
     { emo: "激動生氣", dF0St: 1.2,  dDb: 3.8,  spanSt: 7.6, tailSt: -2.6, pauses: 0.3, dHf: 1.4 },
     { emo: "激動生氣", dF0St: 0.6,  dDb: 2.9,  spanSt: 6.8, tailSt: -2.2, pauses: 0.5, dHf: 1.1 },
     { emo: "激動生氣", dF0St: 1.8,  dDb: 4.5,  spanSt: 8.2, tailSt: -2.0, pauses: 0.2, dHf: 1.7 },
     { emo: "激動生氣", dF0St: 0.2,  dDb: 2.4,  spanSt: 6.1, tailSt: -2.8, pauses: 0.6, dHf: 0.8 },
-    // 放棄委屈 (4)
     { emo: "放棄委屈", dF0St: -1.1, dDb: -3.2, spanSt: 5.2, tailSt: -2.3, pauses: 1.8, dHf: -1.3 },
     { emo: "放棄委屈", dF0St: -0.6, dDb: -2.4, spanSt: 4.8, tailSt: -1.8, pauses: 1.4, dHf: -1.0 },
     { emo: "放棄委屈", dF0St: -1.6, dDb: -4.1, spanSt: 5.9, tailSt: -2.9, pauses: 2.2, dHf: -1.5 },
@@ -376,7 +486,6 @@ const ClassCalibrationEngine = (() => {
       return true;
     });
 
-    // 依每一位受測者建立本人基準（防止男女高低音域與遠近麥克風直接平均抵銷）
     const bySpeaker = new Map();
     for (const r of realOnly) {
       const spk = String(r.who || "同學").trim().replace(/#R\d+$/i, "").trim() || "同學";
@@ -428,7 +537,7 @@ const ClassCalibrationEngine = (() => {
     for (const emo of EMOS) {
       const grp = cleanSamples.filter(s => s.emo === emo);
       const n = grp.length;
-      const wCls = n / (3 + n); // 該情緒收集越多班級實測，中心點越貼近全班表現
+      const wCls = n / (3 + n);
       const sd = seedCentroids[emo];
       centroids[emo] = {
         n,
@@ -544,14 +653,12 @@ const ClassCalibrationEngine = (() => {
     }
   }
 
-  // 對單句待測音訊，計算相對座標與「全班核密度群聚 × 連續聲學」混合分布
   function analyzeWithClassModel(ac, opts, modelState) {
     const isPreset = Boolean(opts.isPreset);
     const baseline = opts.baseline || null;
     const who = opts.who || "同學";
     const dsp = VoiceCore.scoreContinuousProsody(ac, { baseline, isPreset, who, recordSample: !isPreset });
 
-    // 決定待測語音的參考點，與 VoiceCore 自我適應基準對齊
     const curF0 = ac.meanF0 || 165;
     const curDb = ac.rawMeanDb ?? ac.meanDb ?? (isPreset ? -21.0 : -24.5);
     const baseF0 = baseline?.meanF0 > 50 ? baseline.meanF0 : (isPreset ? (curF0 >= 200 ? 208 : 194) : (curF0 < 168 ? 110 : curF0 <= 195 ? 165 : 205));
@@ -579,27 +686,20 @@ const ClassCalibrationEngine = (() => {
     const priorW = 10 / (10 + (modelState.cleanCount || 0));
     const clsW = 1 - priorW;
     const rawProto = {};
-    const centroidSims = {};
 
     for (const emo of EMOS) {
-      // A) 先驗原型群聚核密度
       const seeds = SEED_BANK.filter(s => s.emo === emo);
       const seedKern = avg(seeds.map(s => Math.exp(-0.5 * kernelDistSq(x, { f: s.dF0St, d: s.dDb, s: s.spanSt, t: s.tailSt, p: s.pauses, h: s.dHf }))));
-
-      // B) 全班採納樣本（或質心）核密度
       const clsGrp = (modelState.cleanSamples || []).filter(s => s.emo === emo);
       const cen = modelState.centroids[emo];
       const clsKern = clsGrp.length
         ? avg(clsGrp.map(s => Math.exp(-0.5 * kernelDistSq(x, { f: s.dF0St, d: s.dDb, s: s.spanSt, t: s.tailSt, p: s.pauses, h: s.dHf }))))
         : Math.exp(-0.5 * kernelDistSq(x, cen));
-
       const comb = clsGrp.length ? (priorW * seedKern + clsW * clsKern) : seedKern;
       rawProto[emo] = Math.round(comb * 1000);
-      centroidSims[emo] = Math.round(Math.exp(-0.35 * kernelDistSq(x, cen)) * 100);
     }
 
     const protoProbs = VoiceCore.normalizeProbMap(rawProto, EMOS, "平靜自然");
-    // 結合「群聚機率」與「物理聲學引擎」：全班樣本越豐富，群聚原型佔比越高
     const kMix = Math.min(0.68, 0.35 + (modelState.cleanCount || 0) * 0.015);
     const vocCombined = {};
     for (const emo of EMOS) {
@@ -608,15 +708,7 @@ const ClassCalibrationEngine = (() => {
     const vocalProbs = VoiceCore.normalizeProbMap(vocCombined, EMOS, "平靜自然");
     const nearestProto = EMOS.slice().sort((a, b) => protoProbs[b] - protoProbs[a])[0];
 
-    return {
-      rel: x,
-      dsp,
-      protoProbs,
-      vocalProbs,
-      nearestProto,
-      nearestSim: Math.max(protoProbs[nearestProto], centroidSims[nearestProto] || 0),
-      centroidSims
-    };
+    return { rel: x, dsp, protoProbs, vocalProbs, nearestProto };
   }
 
   return {
@@ -630,18 +722,10 @@ const ClassCalibrationEngine = (() => {
 })();
 window.ClassCalibrationEngine = ClassCalibrationEngine;
 
-// ===== 2. 頁面狀態管理 =====
+// ===== 2. 靜默基準狀態與共用設定讀取 =====
 const CFG_KEY = "voice-ai-provider-v3";
 const MODEL_STORE_KEY = "class-calibrated-bot-v1";
 const BASE_LOCAL_VOICE_KEY = "voice-chat-student-v31";
-
-const PRESET_DEMOS = [
-  { label: "反話酸隊友", file: "音檔/學生S1-嘲諷.m4a", emo: "冷淡嘲諷" },
-  { label: "心累說沒關係", file: "音檔/學生S3-委屈.m4a", emo: "放棄委屈" },
-  { label: "真心超開心", file: "音檔/學生S1-真心.m4a", emo: "真心開心" },
-  { label: "火大抗議", file: "音檔/學生S2-生氣.m4a", emo: "激動生氣" },
-  { label: "平靜回報", file: "音檔/學生S1-平靜.m4a", emo: "平靜自然" }
-];
 
 let aiCfg = (() => {
   let cfg = { provider: "gemini", gemKey: "", gemModel: "gemini-4-hydrogen", oaiKey: "", oaiModel: "gpt-audio-1.5", remember: true };
@@ -649,13 +733,12 @@ let aiCfg = (() => {
   return cfg;
 })();
 
-let rawSheetVoiceRecords = [];
-let botTurns = []; // 已分析的對話輪次，用來隨資料清理開關重算或即時更新介面
-let chatHistory = [];
-let busy = false, calBusy = false, micPending = false;
+let botTurns = [];
+let busy = false, micPending = false;
 let mediaRecorder = null, recStream = null, recChunks = [], liveCtx = null, liveRaf = null, recStart = 0, waveGen = 0, recCancelled = false;
 
-const whoNow = () => ($("who")?.value || "").trim() || "同學甲";
+const whoNow = () => ClassroomCloud.getSharedWho();
+const timeNow = () => new Date().toLocaleTimeString("zh-TW", { hour12: false, hour: "2-digit", minute: "2-digit" });
 
 function loadInitialModelState() {
   try {
@@ -671,116 +754,25 @@ function loadInitialModelState() {
     const saved = JSON.parse(localStorage.getItem(MODEL_STORE_KEY) || "null");
     if (saved && saved.centroids) return saved;
   } catch (e) {}
-  // 嘗試納入同一瀏覽器剛測過的真實語音紀錄作為初始補充
   let localRecs = [];
   try { localRecs = JSON.parse(localStorage.getItem(BASE_LOCAL_VOICE_KEY) || "[]"); } catch (e) {}
   return ClassCalibrationEngine.buildCalibratedModel(localRecs, { cleanNoise: true, room: ClassroomCloud.getClassCode() });
 }
 
 let modelState = loadInitialModelState();
-if ($("cleanNoiseChk")) $("cleanNoiseChk").checked = modelState.cleanNoise !== false;
-let botDefaultWeight = modelState.recWeight || VoiceCore.getDualWeight() || 65;
+let botDefaultWeight = modelState.recWeight || 65;
 
-function renderModelSidebar() {
-  const isShared = modelState.sourceType === "shared";
+function updateHeaderSub(customMsg) {
+  const el = $("botSubTitle");
+  if (!el) return;
+  if (customMsg) { el.textContent = customMsg; return; }
   const k = modelState.cleanCount || 0;
-  const z = modelState.filteredNoiseCount || 0;
-  const badge = $("modelBadge");
-  if (badge) {
-    badge.textContent = k > 0 ? `已校準 ${k} 筆` : "先驗 20 筆";
-    badge.style.color = k > 0 ? "var(--ok)" : "var(--accent)";
-  }
-
-  const statBox = $("modelStatBox");
-  if (statBox) {
-    if (k === 0) {
-      statBox.innerHTML = `目前無試算表資料，使用內建 <b>20 筆相對基準先驗</b>；待全班測試後點下方即可用班級數據動態校準！`;
-    } else if (isShared) {
-      statBox.innerHTML = `✓ 已套用老師分享的 <b>「${esc(modelState.room)}」全班基準</b>（採納 <b>${k}</b> 筆乾淨樣本${z ? `・已濾除 ${z} 筆雜訊` : ""}，推薦權重 <b>${modelState.recWeight}%</b>）。`;
-    } else {
-      statBox.innerHTML = `✓ <b>${modelState.speakerCount || 1}</b> 位同學實測：採納 <b>${k}</b> 筆（已濾除 <b>${z}</b> 筆離群雜訊），先驗防呆保護 ${modelState.priorWeightPct}%・班級建議權重 <b>${modelState.recWeight}%</b>。`;
-    }
-  }
-
-  if ($("botSubTitle")) {
-    $("botSubTitle").textContent = k > 0
-      ? `已套用全班 ${k} 筆相對基準（濾除 ${z} 筆雜訊）・直接開口聊，列出情感成分組成％`
-      : `已載入相對聲學先驗基準 · 直接開口聊什麼都可以，系統會列出情感成分組成％`;
-  }
-
-  const list = $("centroidList");
-  if (list) {
-    list.innerHTML = EMOS.map(emo => {
-      const c = modelState.centroids[emo];
-      const fStr = `${c.f >= 0 ? "+" : ""}${c.f}st`;
-      const dStr = `${c.d >= 0 ? "+" : ""}${c.d}dB`;
-      return `
-        <div class="centroid-row">
-          <span><span class="tag ${emo}" style="font-size:11px;padding:1px 6px">${emo}</span> <span class="note" style="font-size:11px">${c.n ? `班級 ${c.n} 筆` : "先驗"}</span></span>
-          <span style="color:#475569;font-variant-numeric:tabular-nums">音高 ${fStr} · ${dStr} · 頓 ${c.p}</span>
-        </div>`;
-    }).join("");
-  }
+  el.textContent = k > 0
+    ? `已同步全班 ${k} 筆語音基準 · 自由說話即可辨識情感成分`
+    : `已載入語音情感基準 · 直接按麥克風對我說話就好`;
 }
 
-function saveCfg() {
-  aiCfg.gemKey = $("gemKey").value.trim();
-  aiCfg.gemModel = $("gemModel").value;
-  aiCfg.oaiKey = $("oaiKey").value.trim();
-  aiCfg.oaiModel = $("oaiModel").value;
-  aiCfg.remember = $("rememberKey").checked;
-  try {
-    localStorage.setItem(CFG_KEY, JSON.stringify({
-      ...aiCfg,
-      gemKey: aiCfg.remember ? aiCfg.gemKey : "",
-      oaiKey: aiCfg.remember ? aiCfg.oaiKey : ""
-    }));
-  } catch (e) {}
-  renderProviderUI();
-}
-
-function renderProviderUI() {
-  const p = aiCfg.provider;
-  document.querySelectorAll("#provTabs .prov-tab").forEach(b => b.setAttribute("aria-selected", String(b.dataset.prov === p)));
-  $("gemFields").hidden = p !== "gemini";
-  $("oaiFields").hidden = p !== "openai";
-  const btn = $("engineBtn");
-  if (p === "gemini" && aiCfg.gemKey.length > 10) {
-    btn.className = "engine-btn ready";
-    btn.textContent = `✓ Gemini (${aiCfg.gemModel}) ＋ 全班基準`;
-  } else if (p === "openai" && aiCfg.oaiKey.length > 10) {
-    btn.className = "engine-btn ready";
-    btn.textContent = `✓ OpenAI (${aiCfg.oaiModel}) ＋ 全班基準`;
-  } else if (VoiceCore.hasLocalStt()) {
-    btn.className = "engine-btn ready";
-    btn.textContent = "✓ 本機 Whisper ＋ 全班聲學基準";
-  } else {
-    btn.className = "engine-btn ready";
-    btn.textContent = "✓ 全班基準 ＋ 瀏覽器語音（免金鑰）";
-  }
-}
-
-function renderCalUI() {
-  const bar = $("calBar"), txt = $("calTxt"), btn = $("calRecBtn"), rst = $("calResetBtn"), hint = $("calScriptHint");
-  const calLine = VoiceCore.CAL_SCRIPT_LINE || "今天下午三點，我們在教室門口集合。";
-  bar.classList.remove("rec-active");
-  const base = VoiceCore.getVoiceBaseline(whoNow());
-  if (base && base.meanF0) {
-    bar.className = "cal-bar ok";
-    txt.textContent = `✓ 已校準 (${base.meanF0}Hz / ${Math.round(base.rawMeanDb)}dB)`;
-    if (btn) btn.textContent = "重測";
-    if (hint) hint.innerHTML = `校準台詞：<b>「${esc(calLine)}」</b>（對話基準已對齊）`;
-    rst.hidden = false;
-  } else {
-    bar.className = "cal-bar";
-    txt.textContent = "音準：未校準（建議先校準）";
-    if (btn) btn.textContent = "3秒校準";
-    if (hint) hint.innerHTML = `平靜照唸：<b>「${esc(calLine)}」</b>`;
-    rst.hidden = true;
-  }
-}
-
-// ===== 3. 共感對話回覆生成（免金鑰高情商規則 ＋ 可選 Gemini / OpenAI 多模態增強） =====
+// ===== 3. 自然對話回覆生成（免金鑰高情商規則 ＋ 若已有金鑰則增強） =====
 function generateLocalChatbotReply(blended, transcript) {
   const p = blended.probs;
   const top = blended.topEmo;
@@ -789,66 +781,50 @@ function generateLocalChatbotReply(blended, transcript) {
   const secondPct = p[second] || 0;
   const negSum = p["冷淡嘲諷"] + p["激動生氣"] + p["放棄委屈"];
   const txt = String(transcript || "");
-
-  // 偵測低調／微妙混合情緒（軟門檻 >= 25% 即可主動關心）
   const hasHiddenNeg = top === "平靜自然" && (p["放棄委屈"] >= 24 || p["冷淡嘲諷"] >= 24 || p["激動生氣"] >= 24);
-  const subTag = blended.mismatch
-    ? `⚡ 察覺正話反說：表面「${blended.lexTopEmo}」× 聲音「${top}」(${p[top]}%)`
-    : hasHiddenNeg
-      ? `🌿 捕捉細微情緒：看似平靜，聲音裡透出 ${secondPct}%「${second}」`
-      : secondPct >= 20
-        ? `🎧 複合情緒：${top} ${p[top]}% ＋ ${second} ${secondPct}%`
-        : `🎧 主導情緒：${top} ${p[top]}%`;
-
-  let reply = "";
   const aboutBusy = /報告|作業|考|累|煩|忙|扛|弄|交/.test(txt);
 
+  let reply = "";
   if (blended.mismatch && top === "冷淡嘲諷") {
-    reply = `哈哈你剛剛這句雖然字面上說得好聽，但我聽出裡面有 ${p["冷淡嘲諷"]}% 的無奈反諷耶 😅 是不是遇到很雷的事，讓你超想翻白眼？講出來我幫你一起吐槽！`;
+    reply = `哈哈你這句雖然字面講得好聽，但我聽出聲音裡藏了 ${p["冷淡嘲諷"]}% 的無奈反諷耶 😅 是不是遇到很雷的事？講出來我陪你吐槽！`;
   } else if (blended.mismatch && top === "放棄委屈") {
-    reply = `雖然你嘴上說著沒關係、還可以，但我從聲音裡聽出大約 ${p["放棄委屈"]}% 的疲憊跟委屈喔…不用在我面前硬撐啦，是不是累壞了？`;
+    reply = `嘴上說沒關係，但我從語氣裡聽出大概 ${p["放棄委屈"]}% 的心累和委屈喔…不用硬撐啦，今天是不是累壞了？`;
   } else if (top === "激動生氣" || (negSum >= 50 && p["激動生氣"] >= 32)) {
-    reply = `哇我聽得出你現在語氣裡火氣不小（激動生氣約 ${p["激動生氣"]}%）！先深呼吸一口氣，到底是誰或哪件事把你惹火成這樣？我當你的樹洞聽你說。`;
+    reply = `哇我聽得出來你語氣裡的火氣（激動生氣 ${p["激動生氣"]}%）！先喘口氣，是發生了什麼讓你這麼生氣的事嗎？`;
   } else if (top === "冷淡嘲諷") {
-    reply = `你剛才講這句話的語氣帶點冷冷的酸意喔（冷淡嘲諷 ${p["冷淡嘲諷"]}%）😏 是不是對某件事超不認同、懶得正面吵乾脆講反話？`;
+    reply = `這句語氣帶了點冷冷的酸意（冷淡嘲諷 ${p["冷淡嘲諷"]}%）😏 感覺對某件事很無言，要不要跟我想說說看？`;
   } else if (top === "放棄委屈" || (top === "平靜自然" && p["放棄委屈"] >= 24)) {
     reply = aboutBusy
-      ? `感覺這陣子要忙的事真的把你壓得有點喘不過氣（聲音偵測到 ${p["放棄委屈"]}% 心累委屈）…我們不用一次做完所有事，要不要先挑最小的一塊來聊聊看怎麼拆解？`
-      : `你的聲音能量收得很輕，聽得出裡面藏著約 ${p["放棄委屈"]}% 的心累與無奈…今天發生什麼讓你覺得不想多解釋的事了嗎？`;
+      ? `聽得出來最近要忙的事把你壓得有點喘（放棄委屈 ${p["放棄委屈"]}%）…先慢慢來，我們一件一件處理就好。`
+      : `你的聲音收得很輕，好像透著 ${p["放棄委屈"]}% 的疲憊跟無奈…怎麼了嗎？`;
   } else if (top === "真心開心") {
-    reply = `聽你的聲音就覺得超亮超有精神（真心開心 ${p["真心開心"]}%）✨ 最近是不是遇到了很順心或很有成就感的事？快跟我分享！`;
+    reply = `聽你的語調覺得超亮超有精神（真心開心 ${p["真心開心"]}%）✨ 最近是不是遇到了什麼開心的好事？`;
   } else {
     reply = hasHiddenNeg
-      ? `表面上聽起來滿平穩的，不過你的聲音裡還混著一點「${second} (${secondPct}%)」的味道喔～如果想聊點真實心情，隨時說！`
-      : `聽起來目前節奏滿平靜自在的（平靜自然 ${p["平靜自然"]}%）☕ 你今天過得怎麼樣？有什麼想跟我討論或測試不同語氣的嗎？`;
+      ? `聽起來還算平穩，不過聲音裡隱約多了一點「${second}（${secondPct}%）」喔～想聊聊嗎？`
+      : `語氣聽起來滿平穩自在的（平靜自然 ${p["平靜自然"]}%）☕ 今天過得怎麼樣？`;
   }
 
-  return { reply, subTag, aware: blended.mismatch || negSum >= 40 || hasHiddenNeg };
+  return { reply, aware: blended.mismatch || negSum >= 40 || hasHiddenNeg };
 }
 
 async function generateLlmReplyIfReady(wavB64, transcript, blended, relInfo) {
   const p = aiCfg.provider;
   const specStr = EMOS.map(e => `${e} ${blended.probs[e]}%`).join("、");
   const sys = [
-    "你是一個名為「小聆」的校園語音情緒感知對話機器人，個性溫暖、懂讀空氣、像真實同學或諮商小夥伴般自然對話（繁體中文、口語親切、2～3 句以內）。",
-    `你剛接收到全班共創語音基準庫分析出的說話者情感成分組成：【${specStr}】；主導情緒為「${blended.topEmo}」，字面/語調反差：${blended.mismatch ? "有言不由衷反差" : "無"}。`,
-    "請參考這份情感成分百分比，在回覆中自然回應對方的文字內容與語氣裡隱藏的疲累、反諷、生氣或喜悅，不要像報告一樣唸統計公式，也不要輸出 JSON，直接回自然對話文字即可。"
+    "你是一個名為「小聆」的 LINE 校園聊天夥伴，語氣自然溫暖、像真實同學般簡短回覆（繁體中文、2 句以內）。",
+    `你剛收到說話者這句話的語音情感成分分析：【${specStr}】；主導情緒「${blended.topEmo}」，言不由衷反差：${blended.mismatch ? "有" : "無"}。`,
+    "請自然接話並同理對方的情緒，不要像機器報表一樣唸數據或輸出 JSON。"
   ].join("\n");
-  const usrText = `使用者剛說的話（逐字參考）：「${transcript}」\n相對個人基準聲學（dF0=${relInfo.dF0St}st, dDb=${relInfo.dDb}dB, 停頓=${relInfo.pauses}次）`;
+  const usrText = `對方剛說：「${transcript || "（語音訊息）"}」${relInfo ? `（相對音高 ${relInfo.dF0St}st, 音量 ${relInfo.dDb}dB）` : ""}`;
 
   if (p === "gemini" && aiCfg.gemKey.length > 10) {
+    const input = [{ type: "text", text: usrText }];
+    if (wavB64) input.push({ type: "audio", data: wavB64, mime_type: "audio/wav" });
     const resp = await fetch("https://generativelanguage.googleapis.com/v1/interactions", {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": aiCfg.gemKey },
-      body: JSON.stringify({
-        model: aiCfg.gemModel,
-        store: false,
-        system_instruction: sys,
-        input: [
-          { type: "text", text: usrText },
-          { type: "audio", data: wavB64, mime_type: "audio/wav" }
-        ]
-      })
+      body: JSON.stringify({ model: aiCfg.gemModel, store: false, system_instruction: sys, input })
     });
     if (resp.ok) {
       const data = await resp.json();
@@ -859,7 +835,7 @@ async function generateLlmReplyIfReady(wavB64, transcript, blended, relInfo) {
       }
       if (out.trim()) return out.trim();
     }
-  } else if (p === "openai" && aiCfg.oaiKey.length > 10) {
+  } else if (p === "openai" && aiCfg.oaiKey.length > 10 && wavB64) {
     const resp = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Authorization": "Bearer " + aiCfg.oaiKey },
@@ -882,7 +858,7 @@ async function generateLlmReplyIfReady(wavB64, transcript, blended, relInfo) {
   return null;
 }
 
-// ===== 4. 對話舞台渲染與實測流程 =====
+// ===== 4. LINE 對話渲染與成分卡輸出 =====
 function appendChatHtml(html) {
   const d = document.createElement("div");
   d.innerHTML = html.trim();
@@ -895,26 +871,26 @@ function appendChatHtml(html) {
 function resetBotChat() {
   if (mediaRecorder && mediaRecorder.state === "recording") abortActiveRecording();
   botTurns = [];
-  chatHistory = [];
-  $("chatFeed").innerHTML = "";
-  const k = modelState.cleanCount || 0;
+  $("chatFeed").innerHTML = `<div class="line-date-chip">今天</div>`;
   appendChatHtml(`
     <div class="msg-row bot">
       <div class="mini-av">聆</div>
       <div class="msg-col">
-        <div class="bubble">
-          嗨！我是<b>小聆</b> 👋 這裡不用先挑心情——你直接按下方藍色按鈕對我講任何一句話，我會立刻比對<b>${k > 0 ? `全班 ${k} 筆相對基準庫` : "內建 20 筆相對基準庫"}</b>，列出你話裡的<b>說話情感成分組成（%）</b>再接你的話！
-          <div style="font-size:12.5px;color:#475569;margin-top:4px">💡 小提示：試著用疲倦或反諷語氣講「沒事啦、你真是幫大忙」，看我能不能聽出你聲音裡藏的情緒成分！</div>
+        <div class="bubble-line-wrap">
+          <div class="bubble">
+            嗨！我是<b>小聆</b> 👋 不用先挑題目或心情，直接按下「按一下開始說話」，用任何語氣對我聊聊都行，我會在旁邊列出你聲音裡<b>可能的語音情感成分</b>！
+          </div>
+          <div class="msg-meta"><span>${timeNow()}</span></div>
         </div>
       </div>
     </div>`);
 }
 
-function renderCompCardAndReply(turn, weightPct) {
+function renderTurnEmoAndReply(turn) {
   const { cardEl, replyEl, rec, analysis } = turn;
-  const w = Math.max(0, Math.min(100, Math.round(Number(weightPct) || 0)));
+  const w = Math.max(0, Math.min(100, Math.round(Number(botDefaultWeight) || 65)));
   const lexFb = VoiceCore.analyzeChineseLexical(rec.transcript || "", "emo5");
-  const b = VoiceCore.blendDualTrack({
+  const blended = VoiceCore.blendDualTrack({
     keys: EMOS,
     lexicalProbs: lexFb.probs,
     vocalProbs: analysis.vocalProbs,
@@ -922,92 +898,55 @@ function renderCompCardAndReply(turn, weightPct) {
     mode: "emo5",
     hasLexical: lexFb.hasLexical
   });
-  turn.weightPct = w;
-  turn.blended = b;
+  turn.blended = blended;
 
-  const sorted = EMOS.slice().sort((a, c) => b.probs[c] - b.probs[a]);
-  const top1 = sorted[0], top2 = sorted[1];
-  const badgesHtml = `
-    <b style="font-size:13px">說話情感成分組成</b>
-    <span class="tag ${top1}" style="font-size:12px;padding:1px 7px">${top1} ${b.probs[top1]}%</span>
-    ${b.probs[top2] >= 12 ? `<span class="tag ${top2}" style="font-size:11px;padding:1px 6px;opacity:.92">${top2} ${b.probs[top2]}%</span>` : ""}
-    ${b.mismatch ? `<span style="font-size:11.5px;font-weight:700;color:#b45309">⚡ 言不由衷</span>` : ""}`;
-  cardEl.querySelector("[data-comp-badges]").innerHTML = badgesHtml;
-
-  cardEl.querySelectorAll("[data-w-pill]").forEach(btn => {
-    btn.classList.toggle("active", Number(btn.dataset.wPill) === w);
-  });
-
-  // 堆疊情感光譜條
-  const segsHtml = sorted.filter(e => b.probs[e] >= 3).map(e =>
-    `<div class="comp-seg" style="width:${b.probs[e]}%;background:${EMO_META[e].color}" title="${e} ${b.probs[e]}%"></div>`
+  const sorted = EMOS.slice().sort((a, b) => blended.probs[b] - blended.probs[a]);
+  const segsHtml = sorted.filter(e => blended.probs[e] >= 3).map(e =>
+    `<div class="comp-seg" style="width:${blended.probs[e]}%;background:${EMO_META[e].color}" title="${e} ${blended.probs[e]}%"></div>`
   ).join("");
-  cardEl.querySelector("[data-comp-bar]").innerHTML = segsHtml;
-
-  const legHtml = sorted.filter(e => b.probs[e] >= 4).map(e =>
-    `<span><i class="comp-dot" style="background:${EMO_META[e].color}"></i>${e} <b>${b.probs[e]}%</b></span>`
+  const legHtml = sorted.filter(e => blended.probs[e] >= 5).map(e =>
+    `<span><i class="comp-dot" style="background:${EMO_META[e].color}"></i>${e} <b>${blended.probs[e]}%</b></span>`
   ).join("");
-  cardEl.querySelector("[data-comp-legend]").innerHTML = legHtml;
 
-  cardEl.querySelector("[data-lex-lbl]").textContent = `文字 ${100 - w}%`;
-  cardEl.querySelector("[data-voc-lbl]").textContent = `語調 ${w}%`;
-  const rng = cardEl.querySelector("[data-bot-range]");
-  if (Number(rng.value) !== w) rng.value = w;
-  rng.style.background = VoiceCore.rangeTrackStyle(w);
+  cardEl.innerHTML = `
+    <div class="emo-card-head">
+      <span class="emo-card-title">可能的語音情感成分</span>
+      ${blended.mismatch ? `<span class="emo-conflict-pill">⚡ 語氣與字面反差</span>` : ""}
+    </div>
+    <div class="comp-stack-bar">${segsHtml}</div>
+    <div class="comp-legend">${legHtml}</div>`;
 
-  const noteEl = cardEl.querySelector("[data-bench-note]");
-  const srcName = modelState.cleanCount > 0 ? `全班 ${modelState.cleanCount} 筆基準` : "先驗基準";
-  const relStr = `Δ音高 ${analysis.rel.dF0St >= 0 ? "+" : ""}${analysis.rel.dF0St}st · Δ音量 ${analysis.rel.dDb >= 0 ? "+" : ""}${analysis.rel.dDb}dB · 停頓 ${analysis.rel.pauses} 次`;
-  if (!lexFb.hasLexical) {
-    noteEl.className = "bench-note";
-    noteEl.textContent = `📊 對照${srcName}（${relStr}）：尚未取得逐字內容，純聲學離「${analysis.nearestProto}」最近（相似度 ${analysis.nearestSim}%）。`;
-  } else if (b.mismatch && b.topEmo !== b.lexTopEmo) {
-    noteEl.className = "bench-note is-conflict";
-    noteEl.textContent = `📊 對照${srcName}（${relStr}）：字面像「${b.lexTopEmo}」，但聲音離群「${analysis.nearestProto}」（相似度 ${analysis.nearestSim}%），揭露反差「${b.topEmo}」。`;
-  } else {
-    noteEl.className = "bench-note";
-    noteEl.textContent = `📊 對照${srcName}（${relStr}）：最接近「${analysis.nearestProto}」群聚（相似度 ${analysis.nearestSim}%），文字與語調相互印證。`;
-  }
-
-  // 10 項細膩情緒與物理數據明細
-  const e10 = analysis.dsp.emo10 || {};
-  const s10 = EMO10_IDS.slice().sort((a, c) => (e10[c] || 0) - (e10[a] || 0)).filter(id => (e10[id] || 0) >= 5);
-  cardEl.querySelector("[data-emo10-bars]").innerHTML = s10.map(id => `
-    <div class="mini-bar-row">
-      <span>${id}</span>
-      <div class="mini-bar-track"><div class="mini-bar-fill" style="width:${e10[id]}%;background:${EMO10_COLOR[id]}"></div></div>
-      <b style="text-align:right">${e10[id]}%</b>
-    </div>`).join("");
-
-  // 更新小聆對話回覆
-  const localRep = generateLocalChatbotReply(b, rec.transcript);
+  const localRep = generateLocalChatbotReply(blended, rec.transcript);
   replyEl.className = `msg-row ${localRep.aware ? "aware" : "bot"}`;
   replyEl.querySelector("[data-reply-av]").className = `mini-av ${localRep.aware ? "aware" : ""}`;
-  replyEl.querySelector("[data-reply-tag]").textContent = localRep.subTag;
-  if (!turn.llmReply || w !== turn.llmWeight) {
+  if (!turn.llmReply) {
     replyEl.querySelector("[data-reply-text]").textContent = localRep.reply;
-  } else {
-    replyEl.querySelector("[data-reply-text]").textContent = turn.llmReply;
   }
 }
 
-async function handleBotAudio(blob, sourceLabel, opts = {}) {
+async function handleBotAudio(blob, opts = {}) {
   if (busy) return;
   busy = true;
   $("dockErr").style.display = "none";
   const audioUrl = URL.createObjectURL(blob);
   const manualHint = ($("manualTextInp")?.value || "").trim();
+  const stamp = timeNow();
 
   const userRow = appendChatHtml(`
     <div class="msg-row me">
-      <div class="mini-av me">我</div>
       <div class="msg-col">
-        <div class="bubble voice-msg">
-          <audio controls src="${audioUrl}"></audio>
-          <div class="stt-line" data-stt>正在比對全班基準並解析情感成分…</div>
+        <div class="bubble-line-wrap">
+          <div class="bubble voice-msg">
+            <audio controls src="${audioUrl}"></audio>
+            <div class="stt-line" data-stt hidden></div>
+          </div>
+          <div class="msg-meta">
+            <span>已讀</span>
+            <span>${stamp}</span>
+          </div>
         </div>
-        <div class="emo-comp-card" data-comp-card>
-          <div class="note">正在計算 5 情緒成分組成光譜…</div>
+        <div class="line-emo-card" data-comp-card>
+          <span class="emo-card-title">正在感受這段聲音的情感成分…</span>
         </div>
       </div>
     </div>`);
@@ -1028,106 +967,61 @@ async function handleBotAudio(blob, sourceLabel, opts = {}) {
     const audioBuf = await actx.decodeAudioData(await blob.arrayBuffer());
     const prep = VoiceCore.prepareAudioForAI(audioBuf, 24000);
     const ac = VoiceCore.extractProsodyFeatures(prep.trimmedSamples, prep.sr, prep.rawMetrics).metrics;
-    const baseline = opts.isPreset ? null : VoiceCore.getVoiceBaseline(whoNow());
+    const baseline = VoiceCore.getVoiceBaseline(whoNow());
 
-    let transcript = opts.presetLine || manualHint || "";
+    let transcript = manualHint || "";
     if (!transcript) {
       if (VoiceCore.hasLocalStt() || await VoiceCore.probeLocalStt()) {
-        $("dockStatus").textContent = "本機 Whisper 轉字 ＋ 全班基準分析中…";
         const w16 = VoiceCore.encodeWavBase64FromFloat(prep.trimmedSamples, prep.sr, 16000);
         transcript = await VoiceCore.transcribeLocalWav(w16);
-        if (VoiceCore.hasLocalStt()) renderProviderUI();
       } else if (opts.browserSttText) {
         transcript = opts.browserSttText;
       }
     }
-    if (!transcript) transcript = "（純語音未附逐字稿；可於下方補字測試正話反說）";
-    if ($("manualTextInp") && manualHint && !opts.isPreset) $("manualTextInp").value = "";
+    if (manualHint && $("manualTextInp")) $("manualTextInp").value = "";
 
-    userRow.querySelector("[data-stt]").textContent = `「${transcript}」`;
+    const sttEl = userRow.querySelector("[data-stt]");
+    if (transcript) {
+      sttEl.hidden = false;
+      sttEl.textContent = `「${transcript}」`;
+    }
 
     const analysis = ClassCalibrationEngine.analyzeWithClassModel(ac, {
-      isPreset: Boolean(opts.isPreset),
+      isPreset: false,
       baseline,
       who: whoNow()
     }, modelState);
-
-    const cardEl = userRow.querySelector("[data-comp-card]");
-    const initW = botDefaultWeight;
-    cardEl.innerHTML = `
-      <div class="comp-head">
-        <div class="comp-badges" data-comp-badges></div>
-        <div class="dm-presets" data-bot-pills>
-          <button type="button" class="dm-pill" data-w-pill="0">純字 0%</button>
-          <button type="button" class="dm-pill" data-w-pill="${initW}">推薦 ${initW}%</button>
-          <button type="button" class="dm-pill" data-w-pill="100">純音 100%</button>
-        </div>
-      </div>
-      <div class="comp-stack-bar" data-comp-bar></div>
-      <div class="comp-legend" data-comp-legend></div>
-      <div class="compact-mixer" style="margin:6px 0 4px">
-        <div class="dm-slider-row">
-          <span class="dm-side lex" data-lex-lbl></span>
-          <input type="range" class="dm-range" data-bot-range min="0" max="100" step="1" value="${initW}" aria-label="文字與語調權重滑桿">
-          <span class="dm-side voc" data-voc-lbl></span>
-        </div>
-        <div class="bench-note" data-bench-note></div>
-      </div>
-      <details class="more-fold">
-        <summary>展開 10 項細膩情緒成分 ＆ 聲波物理數值</summary>
-        <div class="fold-body">
-          <div style="font-size:12px;color:var(--mute)">實測：平均基頻 ${ac.meanF0}Hz（跨度 ${ac.semitones} 半音・句尾 ${ac.tailLabel}）・原始音量 ${ac.rawMeanDb}dB・停頓 ${ac.pauses} 次</div>
-          <div class="mini-bars" data-emo10-bars></div>
-        </div>
-      </details>`;
 
     botTyping.remove();
     const replyEl = appendChatHtml(`
       <div class="msg-row bot">
         <div class="mini-av" data-reply-av>聆</div>
         <div class="msg-col">
-          <div class="bubble">
-            <div style="font-size:12px;font-weight:700;color:#b45309;margin-bottom:3px" data-reply-tag></div>
-            <div data-reply-text></div>
+          <div class="bubble-line-wrap">
+            <div class="bubble" data-reply-text></div>
+            <div class="msg-meta"><span>${timeNow()}</span></div>
           </div>
         </div>
       </div>`);
 
-    const rec = { transcript, ac, baseline, isPreset: Boolean(opts.isPreset) };
-    const turn = { cardEl, replyEl, rec, analysis, weightPct: initW, llmReply: null, llmWeight: initW };
+    const cardEl = userRow.querySelector("[data-comp-card]");
+    const turn = { cardEl, replyEl, rec: { transcript, ac, baseline, isPreset: false }, analysis, llmReply: null };
     botTurns.push(turn);
-    renderCompCardAndReply(turn, initW);
+    renderTurnEmoAndReply(turn);
 
-    // 若已配置 Gemini 或 OpenAI 金鑰，以全班基準的情感成分％提示詞生成進階 LLM 回覆
     if ((aiCfg.provider === "gemini" && aiCfg.gemKey.length > 10) || (aiCfg.provider === "openai" && aiCfg.oaiKey.length > 10)) {
       generateLlmReplyIfReady(prep.wavB64, transcript, turn.blended, analysis.rel).then(llmTxt => {
         if (llmTxt) {
           turn.llmReply = llmTxt;
-          turn.llmWeight = turn.weightPct;
           replyEl.querySelector("[data-reply-text]").textContent = llmTxt;
         }
       }).catch(() => {});
     }
 
-    const rng = cardEl.querySelector("[data-bot-range]");
-    rng.oninput = e => {
-      botDefaultWeight = Number(e.target.value);
-      VoiceCore.saveDualWeight(botDefaultWeight);
-      renderCompCardAndReply(turn, botDefaultWeight);
-    };
-    cardEl.querySelector("[data-bot-pills]").onclick = e => {
-      const b = e.target.closest("button[data-w-pill]");
-      if (!b) return;
-      botDefaultWeight = Number(b.dataset.wPill);
-      VoiceCore.saveDualWeight(botDefaultWeight);
-      renderCompCardAndReply(turn, botDefaultWeight);
-    };
-
-    $("dockStatus").textContent = "已列出情感成分組成！繼續對我說話，或試試點上面「純字 0% / 純音 100%」比較差異。";
     $("chatFeed").scrollTop = $("chatFeed").scrollHeight;
   } catch (err) {
     botTyping.remove();
-    userRow.querySelector("[data-comp-card]").innerHTML = `<div style="color:var(--bad);font-weight:600">解析失敗：${esc(err.message)}</div>`;
+    userRow.querySelector("[data-comp-card]").innerHTML = `<span class="emo-card-title" style="color:#b91c1c">解析失敗：${esc(err.message)}</span>`;
     $("dockErr").textContent = "音訊解析失敗：" + err.message;
     $("dockErr").style.display = "block";
   } finally {
@@ -1136,11 +1030,65 @@ async function handleBotAudio(blob, sourceLabel, opts = {}) {
   }
 }
 
-// ===== 5. 麥克風錄音、3 秒校準與全班基準匯入 =====
+async function handleTextOnlySend(text) {
+  const clean = String(text || "").trim();
+  if (!clean || busy) return;
+  busy = true;
+  $("manualTextInp").value = "";
+  const stamp = timeNow();
+  const lex = VoiceCore.analyzeChineseLexical(clean, "emo5");
+  const probs = VoiceCore.normalizeProbMap(lex.probs, EMOS, "平靜自然");
+  const sorted = EMOS.slice().sort((a, b) => probs[b] - probs[a]);
+  const blended = { probs, topEmo: sorted[0], mismatch: false };
+
+  const segsHtml = sorted.filter(e => probs[e] >= 3).map(e =>
+    `<div class="comp-seg" style="width:${probs[e]}%;background:${EMO_META[e].color}"></div>`
+  ).join("");
+  const legHtml = sorted.filter(e => probs[e] >= 5).map(e =>
+    `<span><i class="comp-dot" style="background:${EMO_META[e].color}"></i>${e} <b>${probs[e]}%</b></span>`
+  ).join("");
+
+  appendChatHtml(`
+    <div class="msg-row me">
+      <div class="msg-col">
+        <div class="bubble-line-wrap">
+          <div class="bubble">${esc(clean)}</div>
+          <div class="msg-meta"><span>已讀</span><span>${stamp}</span></div>
+        </div>
+        <div class="line-emo-card">
+          <div class="emo-card-head"><span class="emo-card-title">可能的字面情感成分（純文字）</span></div>
+          <div class="comp-stack-bar">${segsHtml}</div>
+          <div class="comp-legend">${legHtml}</div>
+        </div>
+      </div>
+    </div>`);
+
+  const rep = generateLocalChatbotReply(blended, clean);
+  const replyEl = appendChatHtml(`
+    <div class="msg-row ${rep.aware ? "aware" : "bot"}">
+      <div class="mini-av ${rep.aware ? "aware" : ""}">聆</div>
+      <div class="msg-col">
+        <div class="bubble-line-wrap">
+          <div class="bubble" data-reply-text>${esc(rep.reply)}</div>
+          <div class="msg-meta"><span>${timeNow()}</span></div>
+        </div>
+      </div>
+    </div>`);
+
+  if (aiCfg.provider === "gemini" && aiCfg.gemKey.length > 10) {
+    generateLlmReplyIfReady(null, clean, blended, null).then(llmTxt => {
+      if (llmTxt) replyEl.querySelector("[data-reply-text]").textContent = llmTxt;
+    }).catch(() => {});
+  }
+  busy = false;
+  $("chatFeed").scrollTop = $("chatFeed").scrollHeight;
+}
+
+// ===== 5. 麥克風錄音控制與全班試算表同步 =====
 function syncWaveCanvas(c) {
   const dpr = window.devicePixelRatio || 1;
-  const w = Math.max(110, Math.round(c.clientWidth || 160));
-  const h = Math.max(32, Math.round(c.clientHeight || 36));
+  const w = Math.max(90, Math.round(c.clientWidth || 110));
+  const h = Math.max(30, Math.round(c.clientHeight || 34));
   if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
     c.width = Math.round(w * dpr);
     c.height = Math.round(h * dpr);
@@ -1153,8 +1101,9 @@ function drawIdleWave() { const c = $("liveWave"); if (c) c.hidden = true; }
 function updateMicReadyUI() { const d = $("micReadyDot"); if (d) d.hidden = !VoiceCore.hasLiveWarmStream(); }
 function resetMicButtonUI() {
   const btn = $("micBtn");
-  btn.disabled = false; btn.classList.remove("rec");
-  btn.innerHTML = `<span class="mic-ready-dot" id="micReadyDot" ${VoiceCore.hasLiveWarmStream() ? "" : "hidden"}></span>${icon("mic")} 直接說話聊天`;
+  btn.disabled = false;
+  btn.classList.remove("rec");
+  btn.innerHTML = `<span class="mic-ready-dot" id="micReadyDot" ${VoiceCore.hasLiveWarmStream() ? "" : "hidden"}></span>${icon("mic")} 按一下開始說話`;
   $("cancelRecBtn").hidden = true;
 }
 function stopWave() {
@@ -1169,7 +1118,7 @@ function abortActiveRecording(msg) {
   if (mediaRecorder && mediaRecorder.state !== "inactive") { try { mediaRecorder.stop(); } catch (e) {} }
   mediaRecorder = null; VoiceCore.pauseWarmMic(); recStream = null; micPending = false;
   resetMicButtonUI();
-  $("dockStatus").textContent = msg || "已取消錄音，隨時可再開口跟我聊！";
+  if (msg) { $("dockErr").textContent = msg; $("dockErr").style.display = "block"; }
 }
 function startWave(stream) {
   stopWave();
@@ -1185,7 +1134,7 @@ function startWave(stream) {
     liveRaf = requestAnimationFrame(loop);
     an.getByteTimeDomainData(data);
     const { ctx, w, h } = syncWaveCanvas(c);
-    ctx.clearRect(0, 0, w, h); ctx.lineWidth = 2.2; ctx.strokeStyle = "#b91c1c"; ctx.beginPath();
+    ctx.clearRect(0, 0, w, h); ctx.lineWidth = 2; ctx.strokeStyle = "#dc2626"; ctx.beginPath();
     const step = w / data.length;
     for (let i = 0; i < data.length; i++) { const y = (data[i] / 128) * (h / 2); if (i === 0) ctx.moveTo(0, y); else ctx.lineTo(i * step, y); }
     ctx.stroke();
@@ -1216,226 +1165,78 @@ async function toggleMic() {
       if (wasCancelled) { speechSess.abort(); return; }
       const browserSttText = await speechSess.finish();
       const blob = new Blob(chunks, { type: mime });
-      if (durSec < 0.35 || blob.size < 400) { $("dockStatus").textContent = "錄音太短未送出，講久一點再放開喔！"; return; }
-      await handleBotAudio(blob, "自由語音對話", { isPreset: false, browserSttText });
+      if (durSec < 0.35 || blob.size < 400) {
+        $("dockErr").textContent = "錄音太短未送出，再多講一句試試看！";
+        $("dockErr").style.display = "block";
+        return;
+      }
+      await handleBotAudio(blob, { browserSttText });
     };
     recStart = performance.now(); speechSess.start(); mr.start(); micPending = false;
     $("micBtn").disabled = false; $("micBtn").classList.add("rec"); $("micBtn").textContent = "■ 講完了，送出（0.0s）";
     $("cancelRecBtn").hidden = false; startWave(recStream);
   } catch (e) {
     micPending = false; stopWave(); VoiceCore.pauseWarmMic(); resetMicButtonUI();
-    $("dockErr").textContent = e.message || "無法開啟麥克風權限，請改用上傳音檔。";
+    $("dockErr").textContent = e.message || "無法開啟麥克風權限，可按左側 + 上傳音檔測試。";
     $("dockErr").style.display = "block";
   }
 }
 
-async function runQuickCalibration() {
-  if (busy || calBusy || micPending) return;
-  calBusy = true;
-  const btn = $("calRecBtn"), txt = $("calTxt"), bar = $("calBar"), hint = $("calScriptHint");
-  const calLine = VoiceCore.CAL_SCRIPT_LINE || "今天下午三點，我們在教室門口集合。";
-  btn.disabled = true; btn.classList.add("rec"); bar.classList.add("rec-active");
-  txt.textContent = "準備麥克風…";
-  hint.innerHTML = `準備平靜照唸：<b>「${esc(calLine)}」</b>`;
-  try {
-    const stream = await VoiceCore.getWarmMicStream();
-    updateMicReadyUI();
-    const chunks = []; const mr = new MediaRecorder(stream);
-    mr.ondataavailable = e => { if (e.data?.size > 0) chunks.push(e.data); };
-    const stopped = new Promise(res => { mr.onstop = res; });
-    mr.start();
-    for (let left = 3; left >= 1; left--) {
-      txt.textContent = `🔴 校準收音中… 剩 ${left}s`;
-      hint.innerHTML = `請現在平靜唸：<b>「${esc(calLine)}」</b>`;
-      await new Promise(r => setTimeout(r, 950));
-    }
-    mr.stop(); await stopped; VoiceCore.pauseWarmMic();
-    const blob = new Blob(chunks, { type: mr.mimeType || "audio/webm" });
-    const actx = new (window.AudioContext || window.webkitAudioContext)();
-    try {
-      const audioBuf = await actx.decodeAudioData(await blob.arrayBuffer());
-      const prep = VoiceCore.prepareAudioForAI(audioBuf, 24000);
-      const ac = VoiceCore.extractProsodyFeatures(prep.trimmedSamples, prep.sr, prep.rawMetrics).metrics;
-      const ref16k = VoiceCore.encodeWavBase64FromFloat(prep.trimmedSamples, prep.sr, 16000);
-      VoiceCore.saveVoiceBaseline(whoNow(), ac, ref16k);
-    } finally { actx.close().catch(() => {}); }
-  } catch (e) {
-    $("dockErr").textContent = "音準校準失敗：" + e.message; $("dockErr").style.display = "block";
-  } finally {
-    btn.disabled = false; btn.classList.remove("rec"); bar.classList.remove("rec-active");
-    calBusy = false; renderCalUI();
-  }
-}
-
-async function playPresetFile(relPath, fallbackLine) {
-  if (busy) return;
-  const b64 = window.PRESET_AUDIO_B64?.[relPath];
-  let blob;
-  if (b64) {
-    const bin = atob(b64), bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    blob = new Blob([bytes], { type: "audio/mp4" });
-  } else {
-    const r = await fetch(encodeURI(relPath));
-    if (!r.ok) throw new Error("無法讀取音檔 " + relPath);
-    blob = await r.blob();
-  }
-  const meta = window.PRESET_AUDIO_META?.[relPath];
-  await handleBotAudio(blob, "示範語音", { isPreset: true, autoPlay: true, presetLine: meta?.line || fallbackLine || "" });
-}
-
-function rebuildClassModelFromPool() {
-  const cleanNoise = $("cleanNoiseChk").checked;
-  let localRecs = [];
-  try { localRecs = JSON.parse(localStorage.getItem(BASE_LOCAL_VOICE_KEY) || "[]"); } catch (e) {}
-  const mergedMap = new Map();
-  for (const r of [...localRecs, ...rawSheetVoiceRecords]) {
-    if (r && r.uid) mergedMap.set(r.uid, r);
-  }
-  const pool = [...mergedMap.values()];
-  if (!pool.length && modelState.sourceType === "shared") {
-    modelState.cleanNoise = cleanNoise;
-  } else {
-    modelState = ClassCalibrationEngine.buildCalibratedModel(pool, { cleanNoise, room: ClassroomCloud.getClassCode() });
-    botDefaultWeight = modelState.recWeight;
-  }
-  try { localStorage.setItem(MODEL_STORE_KEY, JSON.stringify(modelState)); } catch (e) {}
-  renderModelSidebar();
-
-  // 即時重算畫面上已存在的每輪情感成分卡
-  for (const turn of botTurns) {
-    turn.analysis = ClassCalibrationEngine.analyzeWithClassModel(turn.rec.ac, {
-      isPreset: turn.rec.isPreset,
-      baseline: turn.rec.baseline,
-      who: whoNow()
-    }, modelState);
-    renderCompCardAndReply(turn, turn.weightPct);
-  }
-}
-
-// ===== 6. 事件綁定與初始化 =====
-$("who").value = ClassroomCloud.getSharedWho();
-const syncBotRoundLbl = () => { $("botNextRound").textContent = ClassroomCloud.nextRoundLabel(whoNow()); };
-syncBotRoundLbl();
-$("who").addEventListener("input", () => { ClassroomCloud.setSharedWho(whoNow()); syncBotRoundLbl(); renderCalUI(); });
-$("botNextRound").onclick = () => { $("who").value = ClassroomCloud.bumpWhoRound(whoNow()); syncBotRoundLbl(); };
-$("botNextWho").onclick = () => { $("who").value = ClassroomCloud.assignNewPersonWho(whoNow()); syncBotRoundLbl(); renderCalUI(); };
-
-$("calRecBtn").onclick = runQuickCalibration;
-$("calResetBtn").onclick = () => { VoiceCore.clearVoiceBaseline(whoNow()); renderCalUI(); };
-
-$("engineBtn").onclick = () => {
-  const open = $("apiPanel").hidden;
-  $("apiPanel").hidden = !open;
-  $("engineBtn").setAttribute("aria-expanded", String(open));
-};
-$("closeApiBtn").onclick = () => { $("apiPanel").hidden = true; $("engineBtn").setAttribute("aria-expanded", "false"); };
-$("provTabs").onclick = e => { const b = e.target.closest(".prov-tab"); if (b) { aiCfg.provider = b.dataset.prov; saveCfg(); } };
-$("gemKey").value = aiCfg.gemKey; $("gemModel").value = aiCfg.gemModel;
-$("oaiKey").value = aiCfg.oaiKey; $("oaiModel").value = aiCfg.oaiModel;
-$("rememberKey").checked = aiCfg.remember;
-$("gemKey").addEventListener("input", () => { aiCfg.provider = "gemini"; saveCfg(); });
-$("oaiKey").addEventListener("input", () => { aiCfg.provider = "openai"; saveCfg(); });
-$("gemModel").onchange = saveCfg; $("oaiModel").onchange = saveCfg; $("rememberKey").onchange = saveCfg;
-$("clearKeyBtn").onclick = () => { if (aiCfg.provider === "gemini") $("gemKey").value = ""; if (aiCfg.provider === "openai") $("oaiKey").value = ""; saveCfg(); $("apiMsg").textContent = "已清除金鑰。"; };
-$("testApiBtn").onclick = async () => {
-  saveCfg(); const msg = $("apiMsg");
-  if (!aiCfg.gemKey) { msg.className = "api-msg bad"; msg.textContent = "請先貼上 Gemini Key。"; return; }
-  msg.className = "api-msg"; msg.textContent = "驗證中…";
-  try {
-    const r = await fetch("https://generativelanguage.googleapis.com/v1/interactions", {
-      method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": aiCfg.gemKey },
-      body: JSON.stringify({ model: aiCfg.gemModel, store: false, input: "OK" })
-    });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    msg.className = "api-msg ok"; msg.textContent = `✓ Gemini (${aiCfg.gemModel}) 已就緒！`;
-  } catch (e) { msg.className = "api-msg bad"; msg.textContent = `連線失敗：${e.message}`; }
-};
-$("testOaiBtn").onclick = async () => {
-  saveCfg(); const msg = $("apiMsg");
-  if (!aiCfg.oaiKey) { msg.className = "api-msg bad"; msg.textContent = "請先貼上 OpenAI Key。"; return; }
-  msg.className = "api-msg"; msg.textContent = "驗證中…";
-  try {
-    const r = await fetch("https://api.openai.com/v1/models", { headers: { "Authorization": "Bearer " + aiCfg.oaiKey } });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    msg.className = "api-msg ok"; msg.textContent = `✓ OpenAI (${aiCfg.oaiModel}) 已就緒！`;
-  } catch (e) { msg.className = "api-msg bad"; msg.textContent = `連線失敗：${e.message}`; }
-};
-
 $("syncSheetModelBtn").onclick = async () => {
-  const msg = $("syncCalMsg");
-  msg.style.color = "var(--accent)";
-  msg.textContent = "正在從試算表拉取全班錄音數據並標準化訓練…";
+  const btn = $("syncSheetModelBtn");
+  btn.disabled = true;
+  updateHeaderSub("正在從試算表更新全班相對聲學基準…");
   try {
     const list = await ClassroomCloud.pullClassRecords("voice", "");
-    rawSheetVoiceRecords = Array.isArray(list) ? list : [];
-    rebuildClassModelFromPool();
-    msg.style.color = "var(--ok)";
-    msg.textContent = modelState.cleanCount > 0
-      ? `✓ 訓練完成！從 ${rawSheetVoiceRecords.length} 筆試算表紀錄採納 ${modelState.cleanCount} 筆乾淨相對特徵。`
-      : `目前試算表尚無真人錄音（收到 ${rawSheetVoiceRecords.length} 筆），維持內建 20 筆先驗基準隨時可開聊！`;
+    const sheetRecs = Array.isArray(list) ? list : [];
+    let localRecs = [];
+    try { localRecs = JSON.parse(localStorage.getItem(BASE_LOCAL_VOICE_KEY) || "[]"); } catch (e) {}
+    const mergedMap = new Map();
+    for (const r of [...localRecs, ...sheetRecs]) { if (r && r.uid) mergedMap.set(r.uid, r); }
+    modelState = ClassCalibrationEngine.buildCalibratedModel([...mergedMap.values()], { cleanNoise: true, room: ClassroomCloud.getClassCode() });
+    botDefaultWeight = modelState.recWeight;
+    try { localStorage.setItem(MODEL_STORE_KEY, JSON.stringify(modelState)); } catch (e) {}
+    for (const turn of botTurns) {
+      turn.analysis = ClassCalibrationEngine.analyzeWithClassModel(turn.rec.ac, {
+        isPreset: false,
+        baseline: turn.rec.baseline,
+        who: whoNow()
+      }, modelState);
+      renderTurnEmoAndReply(turn);
+    }
+    updateHeaderSub(
+      modelState.cleanCount > 0
+        ? `✓ 已同步全班 ${modelState.cleanCount} 筆語音基準（濾除 ${modelState.filteredNoiseCount} 筆雜訊）`
+        : "目前試算表尚無同學實測資料，繼續使用內建 20 筆先驗基準"
+    );
   } catch (e) {
-    msg.style.color = "var(--bad)";
-    msg.textContent = `匯入失敗：${e.message}`;
+    updateHeaderSub(`同步未完成：${e.message}`);
+  } finally {
+    btn.disabled = false;
   }
 };
-
-$("cleanNoiseChk").onchange = rebuildClassModelFromPool;
-
-$("copyCalUrlBtn").onclick = async () => {
-  const encoded = ClassCalibrationEngine.encodeShareCal(modelState);
-  const base = location.origin + location.pathname;
-  const params = new URLSearchParams();
-  const room = ClassroomCloud.getClassCode();
-  if (room && room !== "課堂實測") params.set("room", room);
-  params.set("cal", encoded);
-  const url = `${base}?${params.toString()}`;
-  const msg = $("syncCalMsg");
-  try {
-    await navigator.clipboard.writeText(url);
-    msg.style.color = "var(--ok)";
-    msg.textContent = `✓ 已複製「全班共創基準」學生短連結！（僅含平均統計座標，不含任何學生姓名或錄音）`;
-  } catch (e) {
-    prompt("請複製以下基準分享連結發給全班：", url);
-  }
-};
-
-$("demoQuickGrid").innerHTML = PRESET_DEMOS.map((d, i) =>
-  `<button type="button" class="demo-qbtn" data-demo-idx="${i}">${esc(d.label)}</button>`
-).join("");
-$("demoQuickGrid").onclick = e => {
-  const b = e.target.closest("[data-demo-idx]");
-  if (!b) return;
-  const d = PRESET_DEMOS[Number(b.dataset.demoIdx)];
-  if (d) playPresetFile(d.file, "");
-};
-$("quickDemoBtn").onclick = () => playPresetFile("音檔/學生S1-嘲諷.m4a", "");
-
-document.querySelectorAll(".topic-chip[data-say]").forEach(btn => {
-  btn.onclick = () => {
-    const say = btn.dataset.say;
-    $("manualTextInp").value = say;
-    $("dockStatus").textContent = `💡 可直接對麥克風講這句「${say}」（改用不同語氣試試情感成分變化！）`;
-  };
-});
 
 $("micBtn").onclick = toggleMic;
 $("cancelRecBtn").onclick = () => abortActiveRecording();
 $("uploadBtn").onclick = () => $("uploadInput").click();
 $("uploadInput").onchange = async e => {
   const f = e.target.files?.[0];
-  if (f) await handleBotAudio(f, `上傳音檔 (${f.name})`, { autoPlay: true });
+  if (f) await handleBotAudio(f, { autoPlay: true });
   e.target.value = "";
 };
+$("manualTextInp").addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.isComposing && $("manualTextInp").value.trim()) {
+    e.preventDefault();
+    handleTextOnlySend($("manualTextInp").value);
+  }
+});
 $("resetBotChatBtn").onclick = resetBotChat;
 
 ClassroomCloud.mountHeaderCloudUI();
-renderCalUI();
-renderModelSidebar();
-renderProviderUI();
+updateHeaderSub();
 resetBotChat();
 VoiceCore.autoUpgradeFileOrigin();
-VoiceCore.probeLocalStt().then(() => renderProviderUI());
+VoiceCore.probeLocalStt();
 VoiceCore.initMicPermissionWatcher(() => { updateMicReadyUI(); resetMicButtonUI(); });
 </script>
 </body>
