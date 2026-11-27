@@ -144,11 +144,12 @@
 <body>
 <header class="top">
   <h1>純語調解析室</h1>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.3</span>
-  <nav class="tabs" aria-label="實驗三支線切換">
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.4</span>
+  <nav class="tabs" aria-label="實驗四支線切換">
     <a href="index.html"><i data-ic="mic"></i> 語音對話測試</a>
     <a href="打字語氣測試.html"><i data-ic="kbd"></i> 打字節奏測試</a>
     <a href="語調情緒解析室.html" aria-current="page"><i data-ic="wave"></i> 純語調解析室</a>
+    <a href="情緒對話機器人.html"><i data-ic="bot"></i> 情緒對話機器人</a>
   </nav>
   <span class="branch-pill">支線三 · 純剖析無回應</span>
 </header>
@@ -417,7 +418,7 @@ function syncProsodyServer() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.3 · ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.4 · ${j.count} 筆`;
     }).catch(() => {});
   }
 }
@@ -678,7 +679,7 @@ function runLocalAcousticDissect(ac, baseline, presetText, isPreset = false, rec
     recordSample
   });
   const lexRes = VoiceCore.analyzeChineseLexical(presetText || "", "emo10");
-  const engLabel = engineNameOverride || (lexRes.hasLexical && !isPreset ? "本機 Whisper＋聲學（v4.3）" : "純物理聲學（DSP v4.3）");
+  const engLabel = engineNameOverride || (lexRes.hasLexical && !isPreset ? "本機 Whisper＋聲學（v4.4）" : "純物理聲學（DSP v4.4）");
 
   return normalizeDissection({
     transcript: presetText || "（本機未偵測到清晰語音文字；可直接在軌道 A 補填你說的話）",
@@ -744,12 +745,12 @@ async function processAudioBlob(blob, sourceName, opts = {}) {
         const sttText = await VoiceCore.transcribeLocalWav(wav16k);
         if (sttText) {
           lexText = sttText;
-          localEngOverride = "本機 Whisper＋聲學（v4.3）";
+          localEngOverride = "本機 Whisper＋聲學（v4.4）";
           if (VoiceCore.hasLocalStt()) renderProviderUI();
         }
       } else if (opts.browserSttText) {
         lexText = opts.browserSttText;
-        localEngOverride = "瀏覽器語音＋聲學（v4.3）";
+        localEngOverride = "瀏覽器語音＋聲學（v4.4）";
       }
     }
 
@@ -763,7 +764,7 @@ async function processAudioBlob(blob, sourceName, opts = {}) {
         const w16 = wav16k || VoiceCore.encodeWavBase64FromFloat(prep.trimmedSamples, prep.sr, 16000);
         lexText = (await VoiceCore.transcribeLocalWav(w16)) || opts.browserSttText || "";
       }
-      mainRun = runLocalAcousticDissect(metrics, baseline, lexText, Boolean(opts.isPreset), true, lexText ? "本機雙軌（v4.3）" : "");
+      mainRun = runLocalAcousticDissect(metrics, baseline, lexText, Boolean(opts.isPreset), true, lexText ? "本機雙軌（v4.4）" : "");
     }
 
     const uid = uidGen();
@@ -826,7 +827,7 @@ async function runAdditionalModelOnRecord(uid, engineSpec) {
       const sttText = await VoiceCore.transcribeLocalWav(wav16k);
       if (sttText) {
         textHint = sttText;
-        localEngOverride = "本機 Whisper＋聲學（v4.3）";
+        localEngOverride = "本機 Whisper＋聲學（v4.4）";
       }
     }
     const newRun = await executeEngine(engineSpec, prep.wavB64, rec.acoustics, baseline, useDual, textHint, Boolean(rec.isPreset), localEngOverride);
