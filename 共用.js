@@ -88,6 +88,7 @@ document.addEventListener("DOMContentLoaded", () =>
       if (mode === "emo10") {
         return {
           hasLexical: false,
+          matchedKeyword: false,
           cleanText: "",
           lexSummary: "尚未取得逐字文字（可貼金鑰自動轉寫，或直接補填剛說的句子）",
           probs: {
@@ -98,6 +99,7 @@ document.addEventListener("DOMContentLoaded", () =>
       }
       return {
         hasLexical: false,
+        matchedKeyword: false,
         cleanText: "",
         lexSummary: "尚未取得明確字面語意（預設採中性基準）",
         probs: { "真心開心": 15, "平靜自然": 70, "冷淡嘲諷": 5, "激動生氣": 5, "放棄委屈": 5 }
@@ -293,7 +295,8 @@ document.addEventListener("DOMContentLoaded", () =>
       probs = normalizeProbMap(p, Object.keys(p), "平靜自然");
     }
 
-    return { hasLexical: true, cleanText: clean, lexSummary, probs };
+    const matchedKeyword = (cPos + cGreet + cCalm + cAng + cSad + cAnx + cIrony + cNegatedPos) > 0;
+    return { hasLexical: true, matchedKeyword, cleanText: clean, lexSummary, probs };
   }
 
   function blendDualTrack(opts) {
