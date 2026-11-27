@@ -144,7 +144,7 @@
 <body>
 <header class="top">
   <h1>純語調解析室</h1>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.2</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.3</span>
   <nav class="tabs" aria-label="實驗三支線切換">
     <a href="index.html"><i data-ic="mic"></i> 語音對話測試</a>
     <a href="打字語氣測試.html"><i data-ic="kbd"></i> 打字節奏測試</a>
@@ -267,19 +267,6 @@
           <button type="button" class="btn btn-sm" id="clearKeyBtn" style="min-height:24px;padding:1px 7px;font-size:12px">清金鑰</button>
         </div>
         <div class="api-msg" id="apiMsg"></div>
-      </div>
-
-      <div class="side-weight-box" id="sideWeightBox">
-        <div class="sw-top">
-          <span>內容 × 語調預設比例</span>
-          <span class="sw-ratio" id="sideWeightLbl">文字 35% : 語調 65%</span>
-        </div>
-        <input type="range" class="dm-range" id="sideWeightRange" min="0" max="100" step="1" value="65" aria-label="預設聲音語調權重百分比">
-        <div class="sw-pills" id="sideWeightPills">
-          <button type="button" class="dm-pill" data-w="0">純字 0%</button>
-          <button type="button" class="dm-pill active" data-w="65">推薦 65%</button>
-          <button type="button" class="dm-pill" data-w="100">純音 100%</button>
-        </div>
       </div>
     </section>
 
@@ -430,7 +417,7 @@ function syncProsodyServer() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.2 · ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.3 · ${j.count} 筆`;
     }).catch(() => {});
   }
 }
@@ -691,7 +678,7 @@ function runLocalAcousticDissect(ac, baseline, presetText, isPreset = false, rec
     recordSample
   });
   const lexRes = VoiceCore.analyzeChineseLexical(presetText || "", "emo10");
-  const engLabel = engineNameOverride || (lexRes.hasLexical && !isPreset ? "本機 Whisper＋聲學（v4.2）" : "純物理聲學（DSP v4.2）");
+  const engLabel = engineNameOverride || (lexRes.hasLexical && !isPreset ? "本機 Whisper＋聲學（v4.3）" : "純物理聲學（DSP v4.3）");
 
   return normalizeDissection({
     transcript: presetText || "（本機未偵測到清晰語音文字；可直接在軌道 A 補填你說的話）",
@@ -757,11 +744,12 @@ async function processAudioBlob(blob, sourceName, opts = {}) {
         const sttText = await VoiceCore.transcribeLocalWav(wav16k);
         if (sttText) {
           lexText = sttText;
-          localEngOverride = "本機 Whisper＋聲學（v4.2）";
+          localEngOverride = "本機 Whisper＋聲學（v4.3）";
+          if (VoiceCore.hasLocalStt()) renderProviderUI();
         }
       } else if (opts.browserSttText) {
         lexText = opts.browserSttText;
-        localEngOverride = "瀏覽器語音＋聲學（v4.2）";
+        localEngOverride = "瀏覽器語音＋聲學（v4.3）";
       }
     }
 
@@ -775,7 +763,7 @@ async function processAudioBlob(blob, sourceName, opts = {}) {
         const w16 = wav16k || VoiceCore.encodeWavBase64FromFloat(prep.trimmedSamples, prep.sr, 16000);
         lexText = (await VoiceCore.transcribeLocalWav(w16)) || opts.browserSttText || "";
       }
-      mainRun = runLocalAcousticDissect(metrics, baseline, lexText, Boolean(opts.isPreset), true, lexText ? "本機雙軌（v4.2）" : "");
+      mainRun = runLocalAcousticDissect(metrics, baseline, lexText, Boolean(opts.isPreset), true, lexText ? "本機雙軌（v4.3）" : "");
     }
 
     const uid = uidGen();
@@ -838,7 +826,7 @@ async function runAdditionalModelOnRecord(uid, engineSpec) {
       const sttText = await VoiceCore.transcribeLocalWav(wav16k);
       if (sttText) {
         textHint = sttText;
-        localEngOverride = "本機 Whisper＋聲學（v4.2）";
+        localEngOverride = "本機 Whisper＋聲學（v4.3）";
       }
     }
     const newRun = await executeEngine(engineSpec, prep.wavB64, rec.acoustics, baseline, useDual, textHint, Boolean(rec.isPreset), localEngOverride);
@@ -1443,18 +1431,20 @@ function renderHistList() {
 }
 
 function renderCalUI() {
-  const bar = $("calBar"), txt = $("calTxt"), rst = $("calResetBtn"), hint = $("calScriptHint");
+  const bar = $("calBar"), txt = $("calTxt"), btn = $("calRecBtn"), rst = $("calResetBtn"), hint = $("calScriptHint");
   const calLine = VoiceCore.CAL_SCRIPT_LINE || "今天下午三點，我們在教室門口集合。";
   bar.classList.remove("rec-active");
   const base = VoiceCore.getVoiceBaseline($("who")?.value || "default");
   if (base && base.meanF0) {
     bar.className = "cal-bar ok";
-    txt.textContent = `✓ 已校準 (${base.meanF0}Hz · ${base.rawMeanDb}dB)`;
+    txt.textContent = `✓ 已校準 (${base.meanF0}Hz / ${Math.round(base.rawMeanDb)}dB)`;
+    if (btn) btn.textContent = "重測";
     if (hint) hint.innerHTML = `校準台詞：<b>「${esc(calLine)}」</b>（同一位同學第 2 輪自動沿用）`;
     rst.hidden = false;
   } else {
     bar.className = "cal-bar";
     txt.textContent = "音準：未校準（建議先校準）";
+    if (btn) btn.textContent = "3秒校準";
     if (hint) hint.innerHTML = `平靜照唸：<b>「${esc(calLine)}」</b>`;
     rst.hidden = true;
   }
@@ -1860,12 +1850,6 @@ $("gemModel").value = aiCfg.gemModel;
 $("oaiKey").value = aiCfg.oaiKey;
 $("oaiModel").value = aiCfg.oaiModel;
 $("rememberKey").checked = aiCfg.remember;
-$("sideWeightRange").oninput = e => setGlobalVocalWeight(e.target.value, false);
-$("sideWeightRange").onchange = e => setGlobalVocalWeight(e.target.value, true);
-$("sideWeightPills").onclick = e => {
-  const b = e.target.closest("button[data-w]");
-  if (b) setGlobalVocalWeight(b.dataset.w, true);
-};
 
 $("who").value = ClassroomCloud.getSharedWho();
 const syncLabRoundBtn = () => {

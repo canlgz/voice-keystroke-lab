@@ -1137,7 +1137,7 @@ document.addEventListener("DOMContentLoaded", () =>
       : ["http://127.0.0.1:8770/api/capabilities"];
     for (const u of urls) {
       const ctrl = new AbortController();
-      const tid = setTimeout(() => ctrl.abort(), 900);
+      const tid = setTimeout(() => ctrl.abort(), 2500);
       try {
         const r = await fetch(u, { cache: "no-store", signal: ctrl.signal });
         clearTimeout(tid);
@@ -1272,12 +1272,14 @@ document.addEventListener("DOMContentLoaded", () =>
   const audioCache = new Map();
   let statusMode = "idle"; // idle | ok | syncing | warn
   let statusText = "";
+  let cloudForcedOff = false;
   const uploadDebounceTimers = new Map();
   const uploadedAudioUids = new Set();
 
-  // 解析網址參數 ?gas=...&room=... 自動綁定全班同學瀏覽器
+  // 解析網址參數 ?gas=...&room=...&cloud=off 自動綁定全班同學瀏覽器
   try {
     const sp = new URLSearchParams(location.search);
+    if (sp.get("cloud") === "off") cloudForcedOff = true;
     const qGas = (sp.get("gas") || "").trim();
     const qRoom = (sp.get("room") || "").trim();
     if (qGas && /^https:\/\/script\.google\.com\//i.test(qGas)) {
@@ -1382,7 +1384,7 @@ document.addEventListener("DOMContentLoaded", () =>
   }
 
   function isCloudEnabled() {
-    return Boolean(getGasUrl());
+    return !cloudForcedOff && Boolean(getGasUrl());
   }
 
   function syncStatusPill() {

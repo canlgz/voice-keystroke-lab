@@ -154,6 +154,13 @@ details.side-fold > .side-fold-body { padding:0 14px 12px; }
 .sw-pills .dm-pill { flex:1; text-align:center; padding:1px 4px; font-size:11px; }
 .inline-lex-inp { width:100%; font-size:12.5px; padding:4px 8px; border:1px dashed #93c5fd; border-radius:6px; background:#fff; color:var(--ink); margin-top:4px; }
 
+/* 精簡版單筆語音判讀卡（單滑桿 + 一行流程 + 關鍵結論） */
+.compact-mixer { background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:7px 10px; margin:6px 0; display:flex; flex-direction:column; gap:5px; }
+.cf-strip { display:flex; align-items:center; gap:5px; flex-wrap:wrap; font-size:12px; color:#334155; padding-top:5px; border-top:1px dashed #cbd5e1; }
+.cf-arr { color:#94a3b8; font-weight:800; font-size:12px; }
+.cf-key { font-size:12.5px; color:#1e293b; line-height:1.4; font-weight:600; }
+.cf-key.is-conflict { color:#9a3412; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:3px 7px; }
+
 /* 課堂雲端收集狀態膠囊、設定彈窗與聲音檔必須標示 */
 .cloud-pill { display:inline-flex; align-items:center; gap:5px; padding:4px 11px; border-radius:99px; font-size:12.5px; font-weight:700;
               border:1px solid var(--line); background:var(--surface-2); color:var(--ink); cursor:pointer; white-space:nowrap; }
