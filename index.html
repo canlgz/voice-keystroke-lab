@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>聽得出真心話嗎？ · 校園語音情緒實測</title>
 <link rel="stylesheet" href="共用.css">
+<script src="雲端設定.js"></script>
 <script src="共用.js"></script>
 <script src="音檔/預設音檔庫.js"></script>
 <style>
@@ -213,7 +214,7 @@
 <body>
 <header class="top">
   <h1>聽得出真心話嗎？</h1>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v3.9</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.0</span>
   <nav class="tabs" aria-label="實驗三支線切換">
     <a href="index.html" aria-current="page"><i data-ic="mic"></i> 語音對話測試</a>
     <a href="打字語氣測試.html"><i data-ic="kbd"></i> 打字節奏測試</a>
@@ -239,6 +240,10 @@
       <div class="who-row">
         <input type="text" id="who" value="同學甲" maxlength="16" aria-label="受測者代稱">
         <button type="button" class="btn btn-sm" id="nextWho">換人</button>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11.5px;color:var(--mute);margin-bottom:6px">
+        <span>課堂：<b data-cloud-room-label style="color:var(--ink)">課堂實測</b></span>
+        <span style="color:#1e40af;font-weight:700">🎙️ 收集聲音檔＋數據</span>
       </div>
 
       <button type="button" class="engine-btn warn" id="engineBtn" aria-expanded="false">設定 AI 聽音金鑰</button>
@@ -362,7 +367,7 @@
           <button type="button" class="btn btn-sm" id="uploadBtn"><i data-ic="upload"></i> 上傳</button>
           <input type="file" id="uploadInput" accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg" hidden>
         </div>
-        <div class="note" id="dockStatus" style="font-size:12px">選好心情後直接按藍色「直接說話錄音」（首次允許後免再重複授權），或按綠色播現成音檔測試！</div>
+        <div class="note" id="dockStatus" style="font-size:12px">🎙️ 課堂實測需收集聲音檔：請優先按藍色「直接說話錄音」或「上傳」錄下本人聲音（自動同步雲端），或按綠色播範例測試！</div>
         <div class="dock-err" id="dockErr"></div>
       </div>
     </section>
@@ -373,6 +378,13 @@
 <main id="view-admin" class="ana-cols" hidden>
   <section class="card" aria-labelledby="hAdminL">
     <h2 id="hAdminL">管理者後台 · 自認心情 vs. AI 聽辨與讀空氣表現</h2>
+
+    <div class="cloud-sync-bar">
+      <span>☁️ 全班雲端資料：</span>
+      <input type="text" id="cloudPullRoom" placeholder="課堂代碼（空白=全部）" aria-label="篩選課堂代碼">
+      <button type="button" class="btn btn-primary btn-sm" id="cloudPullBtn">同步全班語音與錄音</button>
+      <span id="cloudPullMsg" class="note" style="font-size:12px"></span>
+    </div>
 
     <div class="tiles kpi-row" id="kpiRow"></div>
 
@@ -574,7 +586,7 @@ const syncLocalFile = () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v3.9 · ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.0 · ${j.count} 筆`;
     }).catch(() => {});
   }
 };
@@ -1204,6 +1216,7 @@ async function toggleMic() {
     }
     recStream = stream;
     recChunks = [];
+    const speechSess = VoiceCore.createBrowserSpeechSession();
     const mr = new MediaRecorder(recStream);
     mediaRecorder = mr;
     mr.ondataavailable = e => { if (e.data?.size > 0) recChunks.push(e.data); };
@@ -1218,19 +1231,22 @@ async function toggleMic() {
       stopStreamTracks();
       resetMicButtonUI();
       if (wasCancelled) {
+        speechSess.abort();
         renderChatStepBar(1);
         $("dockStatus").textContent = "已取消剛才的錄音，尚未送出。";
         return;
       }
+      const browserSttText = await speechSess.finish();
       const blob = new Blob(chunks, { type: mime });
       if (durSec < 0.35 || blob.size < 400) {
         renderChatStepBar(1);
         $("dockStatus").textContent = "剛才錄音太短，已略過未送出；準備好再按藍色按鈕說話！";
         return;
       }
-      await handleUserAudio(blob, "麥克風語音", { isPreset: false });
+      await handleUserAudio(blob, "麥克風語音", { isPreset: false, browserSttText });
     };
     recStart = performance.now();
+    speechSess.start();
     mr.start();
     micPending = false;
     renderChatStepBar(2);
@@ -1348,13 +1364,19 @@ async function handleUserAudio(blob, sourceLabel, opts = {}) {
       res = await callOpenAIAudio(prep.wavB64, sc, ac, baseline, useDual);
     } else {
       let sttText = "";
-      if (!opts.presetLine && (VoiceCore.hasLocalStt() || await VoiceCore.probeLocalStt())) {
-        $("dockStatus").textContent = "本機 Whisper 正在辨識你說的字句並分析語調…";
-        const wav16k = VoiceCore.encodeWavBase64FromFloat(prep.trimmedSamples, prep.sr, 16000);
-        sttText = await VoiceCore.transcribeLocalWav(wav16k);
+      if (!opts.presetLine) {
+        if (VoiceCore.hasLocalStt() || await VoiceCore.probeLocalStt()) {
+          $("dockStatus").textContent = "本機 Whisper 正在辨識你說的字句並分析語調…";
+          const wav16kStt = VoiceCore.encodeWavBase64FromFloat(prep.trimmedSamples, prep.sr, 16000);
+          sttText = await VoiceCore.transcribeLocalWav(wav16kStt);
+        } else if (opts.browserSttText) {
+          sttText = opts.browserSttText;
+        }
       }
       res = localFallbackAnalyze(ac, sc, baseline, opts.presetLine, Boolean(opts.isPreset), sttText);
     }
+
+    const wav16kUpload = !opts.isPreset ? VoiceCore.encodeWavBase64FromFloat(prep.trimmedSamples, prep.sr, 16000) : "";
 
     userRow.querySelector("[data-stt]").textContent = `「${res.transcript}」`;
     const uid = uidGen();
@@ -1362,6 +1384,7 @@ async function handleUserAudio(blob, sourceLabel, opts = {}) {
     const rec = {
       uid,
       timestamp: new Date().toISOString(),
+      classCode: ClassroomCloud.getClassCode(),
       who: whoNow(),
       sceneId: sc.id,
       sceneName: sc.shortTitle,
@@ -1371,6 +1394,8 @@ async function handleUserAudio(blob, sourceLabel, opts = {}) {
       topEmo: res.topEmo,
       probs: res.probs,
       vocalWeight: vocalWeightPct,
+      sliderMoves: 0,
+      acoustics: ac,
       lexicalProbs: res.lexicalProbs,
       vocalProbs: res.vocalProbs,
       hasLexical: res.hasLexical,
@@ -1541,12 +1566,28 @@ async function handleUserAudio(blob, sourceLabel, opts = {}) {
     latestTurnUid = uid;
     applyTurnWeight(vocalWeightPct, false, true);
 
+    // 首次自動將本則紀錄（含真人錄音 .wav 檔）送往課堂雲端試算表與資料夾
+    ClassroomCloud.uploadRecord("voice", rec, {
+      wav16kB64: wav16kUpload,
+      fileTag: `${sc.id}_${intendedEmo}`
+    });
+
     const rng = ecard.querySelector("[data-turn-range]");
-    rng.oninput = e => applyTurnWeight(e.target.value, true, false);
-    rng.onchange = e => applyTurnWeight(e.target.value, true, true);
+    rng.oninput = e => {
+      rec.sliderMoves = (rec.sliderMoves || 0) + 1;
+      applyTurnWeight(e.target.value, true, false);
+    };
+    rng.onchange = e => {
+      applyTurnWeight(e.target.value, true, true);
+      ClassroomCloud.uploadRecord("voice", rec, { debounceMs: 500 });
+    };
     ecard.querySelector("[data-turn-pills]").onclick = e => {
       const btn = e.target.closest("button[data-w]");
-      if (btn) applyTurnWeight(btn.dataset.w, true, true);
+      if (btn) {
+        rec.sliderMoves = (rec.sliderMoves || 0) + 1;
+        applyTurnWeight(btn.dataset.w, true, true);
+        ClassroomCloud.uploadRecord("voice", rec, { debounceMs: 500 });
+      }
     };
     const turnLexInp = ecard.querySelector("[data-turn-lex-inp]");
     if (turnLexInp) {
@@ -1559,7 +1600,10 @@ async function handleUserAudio(blob, sourceLabel, opts = {}) {
         userRow.querySelector("[data-stt]").textContent = txt.trim() ? `「${txt.trim()}」` : `「${res.transcript}」`;
         applyTurnWeight(rec.vocalWeight ?? vocalWeightPct, false, false);
       };
-      turnLexInp.onchange = () => saveRecords();
+      turnLexInp.onchange = () => {
+        saveRecords();
+        ClassroomCloud.uploadRecord("voice", rec, { debounceMs: 500 });
+      };
     }
 
     replyRow.querySelector("[data-fit]").onclick = e => {
@@ -1567,6 +1611,7 @@ async function handleUserAudio(blob, sourceLabel, opts = {}) {
       if (!btn) return;
       rec.fitRating = btn.dataset.v;
       saveRecords();
+      ClassroomCloud.uploadRecord("voice", rec);
       replyRow.querySelectorAll(".fit-btn").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === rec.fitRating)));
     };
 
@@ -1665,6 +1710,10 @@ async function testGemini() {
 
 // ===== 7. 管理者後台 =====
 function setView(v) {
+  if (v === "admin" && ClassroomCloud.isCloudEnabled()) {
+    const pin = ClassroomCloud.ensureAdminPin(false);
+    if (!pin) return;
+  }
   if (v !== "chat" && ((mediaRecorder && mediaRecorder.state === "recording") || micPending)) {
     abortActiveRecording();
   }
@@ -1679,6 +1728,7 @@ function setView(v) {
     ? "← 返回校園語音對話"
     : `管理者後台 <span class="badge" id="navCount">${records.length}</span>`;
   if (isAdmin) {
+    if ($("cloudPullRoom") && !$("cloudPullRoom").value) $("cloudPullRoom").value = ClassroomCloud.getClassCode();
     renderAdmin();
     const cur = records.find(r => r.uid === inspectedUid) || records[records.length - 1];
     if (cur) inspectRecord(cur);
@@ -1740,7 +1790,7 @@ function inspectRecord(r) {
   $("inspector").innerHTML = `
     <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
       <b>${esc(r.who)}</b>
-      <span class="note">${esc(r.sceneName || "")} · ${esc(r.sourceLabel || "")}</span>
+      <span class="note">${r.classCode ? `[${esc(r.classCode)}] ` : ""}${esc(r.sceneName || "")} · ${esc(r.sourceLabel || "")}</span>
       <span class="tag demo-pill">${esc(r.engineLabel || "")}</span>
     </div>
     <div style="background:var(--surface-2);border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:10px;line-height:1.5">
@@ -1748,8 +1798,13 @@ function inspectRecord(r) {
       <div style="margin-top:4px"><b>受測者語音逐字稿：</b>「${esc(r.transcript || "")}」</div>
       <div style="margin-top:4px;color:#1e3a8a"><b>AI 同學回應：</b><span id="admSimReply">「${esc(r.reply || "")}」</span></div>
     </div>
-    ${url ? `<audio controls src="${url}" style="width:100%;height:38px;margin-bottom:10px"></audio>`
-      : `<p class="note" style="margin:0 0 8px">（重新整理頁面後原始音訊不留存於記憶體，但當時的情緒成分與對話完整保存。）</p>`}
+    <div id="admAudioSlot" style="margin-bottom:10px">
+      ${url
+        ? `<audio controls src="${url}" style="width:100%;height:38px"></audio>`
+        : r.driveFileId
+          ? `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="note" style="font-size:12.5px">正在從老師 Google Drive 載入原始錄音…</span>${r.driveViewUrl ? `<a class="btn btn-sm" href="${esc(r.driveViewUrl)}" target="_blank" rel="noopener">開啟 Drive 原檔 ↗</a>` : ""}</div>`
+          : `<p class="note" style="margin:0">（重新整理頁面後本機暫存不保留原音，但當時的情緒成分與對話完整保存。）</p>`}
+    </div>
     <div class="dual-mixer" style="margin-bottom:10px">
       <div class="dm-head">
         <span class="dm-title">${icon("sliders")} 模擬權重回放</span>
@@ -1789,6 +1844,17 @@ function inspectRecord(r) {
   };
   updateAdminSim(simW);
   if ($("admSimRange")) $("admSimRange").oninput = e => updateAdminSim(e.target.value);
+  if (!url && r.driveFileId && ClassroomCloud.isCloudEnabled()) {
+    ClassroomCloud.fetchDriveAudioUrl(r.driveFileId).then(blobUrl => {
+      if (inspectedUid !== r.uid || !$("admAudioSlot")) return;
+      if (blobUrl) {
+        audioUrlMap.set(r.uid, blobUrl);
+        $("admAudioSlot").innerHTML = `
+          <audio controls src="${blobUrl}" style="width:100%;height:38px"></audio>
+          ${r.driveViewUrl ? `<div style="margin-top:4px"><a class="btn btn-sm" href="${esc(r.driveViewUrl)}" target="_blank" rel="noopener">在 Google Drive 開啟音檔 ↗</a></div>` : ""}`;
+      }
+    }).catch(() => {});
+  }
 }
 
 // ===== 8. 匯出／匯入與事件綁定 =====
@@ -1868,11 +1934,41 @@ $("sceneGrid").onclick = e => {
 $("resetChatBtn").onclick = () => startScene(curSceneId);
 
 const ALIAS_SEQ = ["同學甲","同學乙","同學丙","同學丁","同學戊","同學己","同學庚","同學辛"];
-$("who").addEventListener("input", () => { renderSceneGrid(); renderCalUI(); });
+$("who").value = ClassroomCloud.getSharedWho("同學甲");
+$("who").addEventListener("input", () => { ClassroomCloud.setSharedWho(whoNow()); renderSceneGrid(); renderCalUI(); });
 $("nextWho").onclick = () => {
   const idx = ALIAS_SEQ.indexOf(whoNow());
   $("who").value = idx >= 0 && idx < ALIAS_SEQ.length - 1 ? ALIAS_SEQ[idx + 1] : `同學${records.length + 1}`;
+  ClassroomCloud.setSharedWho(whoNow());
   startScene(curSceneId);
+};
+
+$("cloudPullBtn").onclick = async () => {
+  const msgEl = $("cloudPullMsg");
+  msgEl.textContent = "正在從試算表拉取全班紀錄…";
+  try {
+    const room = ($("cloudPullRoom")?.value || "").trim();
+    const list = await ClassroomCloud.pullClassRecords("voice", room);
+    const exist = new Set(records.map(r => r.uid));
+    let added = 0, updated = 0;
+    for (const item of list) {
+      if (!item || !item.uid) continue;
+      if (exist.has(item.uid)) {
+        const idx = records.findIndex(x => x.uid === item.uid);
+        if (idx >= 0) { records[idx] = { ...records[idx], ...item }; updated++; }
+      } else {
+        exist.add(item.uid);
+        records.push(item);
+        added++;
+      }
+    }
+    saveRecords();
+    renderAdmin();
+    if (records.length) inspectRecord(records[records.length - 1]);
+    msgEl.textContent = `✓ 已同步全班資料（新增 ${added} 筆、更新 ${updated} 筆，共 ${records.length} 筆）`;
+  } catch (e) {
+    msgEl.textContent = `同步失敗：${e.message}`;
+  }
 };
 $("calRecBtn").onclick = runQuickCalibration;
 $("calResetBtn").onclick = () => { VoiceCore.clearVoiceBaseline(whoNow()); renderCalUI(); };
@@ -2003,6 +2099,7 @@ $("rememberKey").checked = aiCfg.remember;
 $("navCount").textContent = records.length;
 renderSideWeightUI(vocalWeightPct);
 renderProviderUI();
+ClassroomCloud.mountHeaderCloudUI();
 drawIdleWave();
 startScene("S1");
 VoiceCore.autoUpgradeFileOrigin();

@@ -1126,6 +1126,56 @@ document.addEventListener("DOMContentLoaded", () =>
     }
   }
 
+  // ===== 雲端環境免金鑰備援：瀏覽器即時語音辨識（不阻斷、不重啟麥克風） =====
+  function createBrowserSpeechSession() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR || localSttAvailable) {
+      return { start() {}, async finish() { return ""; }, abort() {} };
+    }
+    let rec = null;
+    let finalBuf = "";
+    let interimBuf = "";
+    let started = false;
+    let resolveStop = null;
+    const stopWait = new Promise(r => { resolveStop = r; });
+    try {
+      rec = new SR();
+      rec.lang = "zh-TW";
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.onresult = ev => {
+        let fin = "", intr = "";
+        for (let i = 0; i < ev.results.length; i++) {
+          const seg = ev.results[i][0]?.transcript || "";
+          if (ev.results[i].isFinal) fin += seg;
+          else intr += seg;
+        }
+        if (fin) finalBuf = fin;
+        interimBuf = intr;
+      };
+      rec.onerror = () => { if (resolveStop) resolveStop(); };
+      rec.onend = () => { if (resolveStop) resolveStop(); };
+    } catch (e) {
+      rec = null;
+    }
+    return {
+      start() {
+        if (!rec) return;
+        try { rec.start(); started = true; } catch (e) {}
+      },
+      async finish() {
+        if (!rec || !started) return (finalBuf || interimBuf).trim();
+        try { rec.stop(); } catch (e) {}
+        await Promise.race([stopWait, new Promise(r => setTimeout(r, 950))]);
+        return (finalBuf || interimBuf).trim();
+      },
+      abort() {
+        if (!rec) return;
+        try { rec.abort(); } catch (e) {}
+      }
+    };
+  }
+
   window.VoiceCore = {
     autoUpgradeFileOrigin,
     getWarmMicStream,
@@ -1151,6 +1201,371 @@ document.addEventListener("DOMContentLoaded", () =>
     probeLocalStt,
     hasLocalStt: () => localSttAvailable,
     getLocalSttModel: () => localSttModel,
-    transcribeLocalWav
+    transcribeLocalWav,
+    createBrowserSpeechSession
+  };
+})();
+
+// ===== 課堂雲端收集器（Google 試算表 ＋ Google 雲端硬碟資料夾 + 老師後台通行碼） =====
+(function () {
+  const GAS_URL_KEY = "classroom-gas-url-v1";
+  const CLASS_CODE_KEY = "classroom-code-v1";
+  const WHO_KEY = "classroom-who-v1";
+  const ADMIN_UNLOCK_KEY = "classroom-admin-unlocked-v1";
+
+  const cfgDefaults = () => window.CLASSROOM_CLOUD_CFG || {};
+  const audioCache = new Map();
+  let statusMode = "idle"; // idle | ok | syncing | warn
+  let statusText = "";
+  const uploadDebounceTimers = new Map();
+  const uploadedAudioUids = new Set();
+
+  // 解析網址參數 ?gas=...&room=... 自動綁定全班同學瀏覽器
+  try {
+    const sp = new URLSearchParams(location.search);
+    const qGas = (sp.get("gas") || "").trim();
+    const qRoom = (sp.get("room") || "").trim();
+    if (qGas && /^https:\/\/script\.google\.com\//i.test(qGas)) {
+      localStorage.setItem(GAS_URL_KEY, qGas);
+    }
+    if (qRoom) {
+      localStorage.setItem(CLASS_CODE_KEY, qRoom.slice(0, 24));
+    }
+  } catch (e) {}
+
+  function getGasUrl() {
+    try {
+      const saved = (localStorage.getItem(GAS_URL_KEY) || "").trim();
+      if (saved) return saved;
+    } catch (e) {}
+    return (cfgDefaults().DEFAULT_GAS_URL || "").trim();
+  }
+
+  function setGasUrl(u) {
+    const clean = String(u || "").trim();
+    try {
+      if (clean) localStorage.setItem(GAS_URL_KEY, clean);
+      else localStorage.removeItem(GAS_URL_KEY);
+    } catch (e) {}
+    syncStatusPill();
+  }
+
+  function getClassCode() {
+    try {
+      const v = (localStorage.getItem(CLASS_CODE_KEY) || "").trim();
+      if (v) return v;
+    } catch (e) {}
+    return cfgDefaults().DEFAULT_CLASS_CODE || "課堂實測";
+  }
+
+  function setClassCode(code) {
+    const clean = String(code || "").trim() || "課堂實測";
+    try { localStorage.setItem(CLASS_CODE_KEY, clean); } catch (e) {}
+    document.querySelectorAll("[data-cloud-room-label]").forEach(el => { el.textContent = clean; });
+    syncStatusPill();
+    return clean;
+  }
+
+  function getSharedWho(fallback = "同學甲") {
+    try {
+      const v = (localStorage.getItem(WHO_KEY) || "").trim();
+      if (v) return v;
+    } catch (e) {}
+    return fallback;
+  }
+
+  function setSharedWho(w) {
+    const clean = String(w || "").trim();
+    if (!clean) return;
+    try { localStorage.setItem(WHO_KEY, clean); } catch (e) {}
+  }
+
+  function isCloudEnabled() {
+    return Boolean(getGasUrl());
+  }
+
+  function syncStatusPill() {
+    const pill = document.getElementById("cloudPill");
+    if (!pill) return;
+    const enabled = isCloudEnabled();
+    const room = getClassCode();
+    if (!enabled) {
+      pill.className = "cloud-pill";
+      pill.innerHTML = `<span class="cloud-dot"></span>☁️ 本機模式（設定雲端收集）`;
+      return;
+    }
+    if (statusMode === "syncing") {
+      pill.className = "cloud-pill syncing";
+      pill.innerHTML = `<span class="cloud-dot"></span>${esc(statusText || `正在上傳至「${room}」…`)}`;
+    } else if (statusMode === "warn") {
+      pill.className = "cloud-pill warn";
+      pill.innerHTML = `<span class="cloud-dot"></span>${esc(statusText || `雲端暫存失敗（點此檢視）`)}`;
+    } else {
+      pill.className = "cloud-pill ok";
+      pill.innerHTML = `<span class="cloud-dot"></span>✓ 雲端收集：${esc(room)}`;
+    }
+  }
+
+  async function sendPostToGas(payload) {
+    const url = getGasUrl();
+    if (!url) return { skipped: true };
+    const r = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(payload)
+    });
+    const txt = await r.text();
+    let j = null;
+    try { j = JSON.parse(txt); } catch (e) {}
+    if (!r.ok || !j || !j.ok) {
+      throw new Error((j && j.error) || `HTTP ${r.status}`);
+    }
+    return j;
+  }
+
+  async function uploadRecord(branch, rec, opts = {}) {
+    if (!isCloudEnabled() || !rec || !rec.uid) return { skipped: true };
+    const actionMap = { voice: "submit_voice", typing: "submit_typing", prosody: "submit_prosody" };
+    const action = actionMap[branch];
+    if (!action) return { skipped: true };
+
+    const doSend = async () => {
+      const hasNewAudio = Boolean(opts.wav16kB64 && !uploadedAudioUids.has(rec.uid));
+      statusMode = "syncing";
+      statusText = hasNewAudio ? `上傳聲音檔與數據 (${getClassCode()})…` : `同步數據 (${getClassCode()})…`;
+      syncStatusPill();
+      try {
+        const res = await sendPostToGas({
+          action,
+          classCode: getClassCode(),
+          fileTag: opts.fileTag || "",
+          record: { ...rec, classCode: rec.classCode || getClassCode() },
+          wav16kB64: hasNewAudio ? opts.wav16kB64 : ""
+        });
+        if (hasNewAudio) uploadedAudioUids.add(rec.uid);
+        if (res.driveFileId) rec.driveFileId = res.driveFileId;
+        if (res.driveViewUrl) rec.driveViewUrl = res.driveViewUrl;
+        statusMode = "ok";
+        statusText = "";
+        syncStatusPill();
+        if (typeof opts.onUploaded === "function") opts.onUploaded(res, rec);
+        return res;
+      } catch (err) {
+        statusMode = "warn";
+        statusText = `雲端同步失敗`;
+        syncStatusPill();
+        return { ok: false, error: err.message };
+      }
+    };
+
+    if (opts.debounceMs > 0) {
+      const prev = uploadDebounceTimers.get(rec.uid);
+      if (prev) clearTimeout(prev);
+      uploadDebounceTimers.set(rec.uid, setTimeout(() => {
+        uploadDebounceTimers.delete(rec.uid);
+        doSend();
+      }, opts.debounceMs));
+      return { queued: true };
+    }
+    return await doSend();
+  }
+
+  function getSavedPin() {
+    try { return sessionStorage.getItem(ADMIN_UNLOCK_KEY) || ""; } catch (e) { return ""; }
+  }
+
+  function savePin(pin) {
+    try { sessionStorage.setItem(ADMIN_UNLOCK_KEY, String(pin || "")); } catch (e) {}
+  }
+
+  function ensureAdminPin(forcePrompt = false) {
+    const isLocal = /^(localhost|127\.0\.0\.1)$/i.test(location.hostname) || location.protocol === "file:";
+    if (!forcePrompt && isLocal && !isCloudEnabled()) return "8888";
+    let pin = getSavedPin();
+    if (!pin || forcePrompt) {
+      const hint = cfgDefaults().ADMIN_PIN_HINT || "預設 8888";
+      const entered = prompt(`請輸入管理者後台通行碼（${hint}）：`, pin || "");
+      if (entered === null) return null;
+      pin = entered.trim();
+      if (!pin) return null;
+      savePin(pin);
+    }
+    return pin;
+  }
+
+  async function pullClassRecords(branch, classCode = "", pin = "") {
+    const url = getGasUrl();
+    if (!url) throw new Error("尚未設定課堂雲端收集網址（Apps Script URL）。");
+    const usePin = pin || ensureAdminPin(false);
+    if (!usePin) throw new Error("已取消輸入通行碼。");
+    const sep = url.includes("?") ? "&" : "?";
+    const reqUrl = `${url}${sep}action=pull&branch=${encodeURIComponent(branch)}&classCode=${encodeURIComponent(classCode || "")}&pin=${encodeURIComponent(usePin)}`;
+    const r = await fetch(reqUrl, { cache: "no-store" });
+    const j = await r.json();
+    if (!j || !j.ok) {
+      if (String(j?.error || "").includes("通行碼")) savePin("");
+      throw new Error(j?.error || "讀取雲端資料失敗");
+    }
+    return j.records || [];
+  }
+
+  async function fetchDriveAudioUrl(fileId, pin = "") {
+    if (!fileId) return null;
+    if (audioCache.has(fileId)) return audioCache.get(fileId);
+    const url = getGasUrl();
+    if (!url) return null;
+    const usePin = pin || ensureAdminPin(false);
+    if (!usePin) return null;
+    const sep = url.includes("?") ? "&" : "?";
+    const reqUrl = `${url}${sep}action=audio&fileId=${encodeURIComponent(fileId)}&pin=${encodeURIComponent(usePin)}`;
+    const r = await fetch(reqUrl, { cache: "no-store" });
+    const j = await r.json();
+    if (!j || !j.ok || !j.b64) return null;
+    const bin = atob(j.b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const blobUrl = URL.createObjectURL(new Blob([bytes], { type: j.mime || "audio/wav" }));
+    audioCache.set(fileId, blobUrl);
+    return blobUrl;
+  }
+
+  function buildStudentShareUrl() {
+    const base = location.origin + location.pathname;
+    const params = new URLSearchParams();
+    const gas = getGasUrl();
+    if (gas) params.set("gas", gas);
+    params.set("room", getClassCode());
+    return `${base}?${params.toString()}`;
+  }
+
+  function mountHeaderCloudUI(opts = {}) {
+    const header = document.querySelector("header.top");
+    if (!header || document.getElementById("cloudPill")) return;
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = "cloudPill";
+    btn.className = "cloud-pill";
+    btn.title = "設定課堂代碼、Google 試算表／雲端硬碟收集與複製學生連結";
+
+    const roleBar = header.querySelector(".role-bar");
+    const branchPill = header.querySelector(".branch-pill");
+    if (roleBar) header.insertBefore(btn, roleBar);
+    else if (branchPill) header.insertBefore(btn, branchPill);
+    else header.appendChild(btn);
+
+    const sheetUrl = cfgDefaults().SPREADSHEET_URL || "";
+    const backdrop = document.createElement("div");
+    backdrop.id = "cloudModalBackdrop";
+    backdrop.className = "cloud-modal-backdrop";
+    backdrop.hidden = true;
+    backdrop.innerHTML = `
+      <div class="cloud-modal" role="dialog" aria-modal="true" aria-labelledby="cloudModalTitle">
+        <h3>
+          <span>☁️ 課堂雲端收集（試算表 ＋ 雲端硬碟）</span>
+          <button type="button" class="btn btn-sm" id="closeCloudModalBtn">關閉</button>
+        </h3>
+        <div class="voice-req-banner">
+          🎙️ 課堂實測需要收集每位同學的聲音檔（.wav）、打字毫秒節奏與拉桿調整數據；送出後會自動存入老師專屬 Google 雲端硬碟資料夾與試算表。
+        </div>
+        <div class="cloud-field">
+          <label for="cloudRoomInp">課堂代碼（同班同學填相同代碼，方便區分班級／場次）</label>
+          <input type="text" id="cloudRoomInp" maxlength="24" value="${esc(getClassCode())}" placeholder="例如：1127-A班">
+        </div>
+        <div class="cloud-field">
+          <label for="cloudGasInp">老師 Apps Script 收集網址（部署一次後貼上，可產生全班自動連線網址）</label>
+          <input type="url" id="cloudGasInp" value="${esc(getGasUrl())}" placeholder="https://script.google.com/macros/s/.../exec">
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="btn btn-primary btn-sm" id="saveTestCloudBtn">儲存並測試連線</button>
+          <button type="button" class="btn btn-sm" id="copyStudentLinkBtn">📋 複製學生專屬連結</button>
+          ${sheetUrl ? `<a class="btn btn-sm" href="${esc(sheetUrl)}" target="_blank" rel="noopener">打開課堂試算表 ↗</a>` : ""}
+        </div>
+        <div id="cloudModalMsg" class="note" style="font-size:12.5px"></div>
+        <details class="more-fold">
+          <summary>老師尚未部署 Apps Script？點看 3 步快速設定</summary>
+          <div class="fold-body" style="font-size:12.5px;line-height:1.55">
+            1. 打開專案試算表 → 上方選單點「擴充功能」→「Apps Script」。<br>
+            2. 清空原有程式，貼入資料夾內的 <code>雲端收集器_AppsScript.gs</code> 全文並儲存。<br>
+            3. 點右上「部署」→「新增部署作業」→ 選「網頁應用程式」（執行身分：<b>我</b>、存取權：<b>所有人</b>），複製 <code>.../exec</code> 網址貼回上方即可！
+          </div>
+        </details>
+      </div>`;
+    document.body.appendChild(backdrop);
+
+    const openModal = () => {
+      document.getElementById("cloudRoomInp").value = getClassCode();
+      document.getElementById("cloudGasInp").value = getGasUrl();
+      document.getElementById("cloudModalMsg").textContent = "";
+      backdrop.hidden = false;
+    };
+    const closeModal = () => { backdrop.hidden = true; };
+
+    btn.onclick = openModal;
+    document.getElementById("closeCloudModalBtn").onclick = closeModal;
+    backdrop.onclick = e => { if (e.target === backdrop) closeModal(); };
+
+    document.getElementById("saveTestCloudBtn").onclick = async () => {
+      const room = setClassCode(document.getElementById("cloudRoomInp").value);
+      const gas = document.getElementById("cloudGasInp").value.trim();
+      setGasUrl(gas);
+      if (typeof opts.onConfigChanged === "function") opts.onConfigChanged({ room, gas });
+      const msgEl = document.getElementById("cloudModalMsg");
+      if (!gas) {
+        statusMode = "idle";
+        syncStatusPill();
+        msgEl.style.color = "var(--mute)";
+        msgEl.textContent = "已切換為本機模式（不傳送至雲端）。";
+        return;
+      }
+      msgEl.style.color = "var(--accent)";
+      msgEl.textContent = "正在測試與 Google Apps Script 連線…";
+      try {
+        const res = await sendPostToGas({ action: "ping" });
+        statusMode = "ok";
+        syncStatusPill();
+        msgEl.style.color = "var(--ok)";
+        msgEl.textContent = `✓ 連線成功！（課堂「${room}」，試算表已就緒）現在可複製學生專屬連結發給全班！`;
+      } catch (err) {
+        statusMode = "warn";
+        syncStatusPill();
+        msgEl.style.color = "var(--bad)";
+        msgEl.textContent = `連線失敗：${err.message}（請確認 Apps Script 已部署為「誰可以存取：所有人」）`;
+      }
+    };
+
+    document.getElementById("copyStudentLinkBtn").onclick = async () => {
+      setClassCode(document.getElementById("cloudRoomInp").value);
+      const g = document.getElementById("cloudGasInp").value.trim();
+      if (g) setGasUrl(g);
+      const link = buildStudentShareUrl();
+      const msgEl = document.getElementById("cloudModalMsg");
+      try {
+        await navigator.clipboard.writeText(link);
+        msgEl.style.color = "var(--ok)";
+        msgEl.textContent = `✓ 已複製學生專屬連結！全班點開即自動連到「${getClassCode()}」`;
+      } catch (e) {
+        prompt("請複製以下課堂連結發給同學：", link);
+      }
+    };
+
+    syncStatusPill();
+  }
+
+  window.ClassroomCloud = {
+    getGasUrl,
+    setGasUrl,
+    getClassCode,
+    setClassCode,
+    getSharedWho,
+    setSharedWho,
+    isCloudEnabled,
+    uploadRecord,
+    ensureAdminPin,
+    pullClassRecords,
+    fetchDriveAudioUrl,
+    buildStudentShareUrl,
+    mountHeaderCloudUI,
+    syncStatusPill
   };
 })();

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>打字藏著心情嗎？ · 校園擊鍵動態實測</title>
 <link rel="stylesheet" href="共用.css">
+<script src="雲端設定.js"></script>
 <script src="共用.js"></script>
 <style>
   [hidden] { display:none !important; }
@@ -242,7 +243,7 @@
 <body>
 <header class="top">
   <h1>打字藏著心情嗎？</h1>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v3.9</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.0</span>
   <nav class="tabs" aria-label="實驗三支線切換">
     <a href="index.html"><i data-ic="mic"></i> 語音對話測試</a>
     <a href="打字語氣測試.html" aria-current="page"><i data-ic="kbd"></i> 打字節奏測試</a>
@@ -267,7 +268,7 @@
       </h2>
       <div class="side-form">
         <div>
-          <label for="who">受測者代稱（不要寫真名）</label>
+          <label for="who">受測者代稱（課堂：<b data-cloud-room-label style="color:var(--ink)">課堂實測</b>）</label>
           <input type="text" id="who" value="同學甲" maxlength="16">
         </div>
         <div class="f-row">
@@ -383,6 +384,13 @@
 <main id="view-analytics" class="ana-cols" hidden>
   <section class="card" aria-labelledby="hAnaLeft">
     <h2 id="hAnaLeft">管理者後台 · 情緒分布與數據分析</h2>
+
+    <div class="cloud-sync-bar">
+      <span>☁️ 全班雲端資料：</span>
+      <input type="text" id="cloudPullRoom" placeholder="課堂代碼（空白=全部）" aria-label="篩選課堂代碼">
+      <button type="button" class="btn btn-primary btn-sm" id="cloudPullBtn">同步全班打字紀錄</button>
+      <span id="cloudPullMsg" class="note" style="font-size:12px"></span>
+    </div>
 
     <div class="ds-banner">
       <div id="dsSummary">目前 <b>0</b> 筆資料</div>
@@ -864,6 +872,10 @@ function updateNavBadge() {
 }
 
 function setMode(mode) {
+  if (mode === "analytics" && ClassroomCloud.isCloudEnabled()) {
+    const pin = ClassroomCloud.ensureAdminPin(false);
+    if (!pin) return;
+  }
   currentMode = mode;
   const isAdmin = mode === "analytics";
   $("view-sim").hidden = isAdmin;
@@ -878,6 +890,7 @@ function setMode(mode) {
     : `管理者後台 <span class="badge" id="navCount">${allRows().length}</span>`;
 
   if (isAdmin) {
+    if ($("cloudPullRoom") && !$("cloudPullRoom").value) $("cloudPullRoom").value = ClassroomCloud.getClassCode();
     // 若還沒有實測資料，進入管理者後台時自動載入示範資料方便檢視
     if (realRows.length === 0 && !demoLoaded) {
       demoRows = buildDemoDataset();
@@ -1162,15 +1175,18 @@ function submitReply() {
   const m = extractMetrics(keys, snaps, turn.target, typed, commits, compSpans);
   const record = {
     uid: uidGen(), isDemo: false, timestamp: new Date().toISOString(),
-    who: whoNow(), ime: $("imeType").value, style: $("styleType").value,
-    id: turn.id, g: turn.g, emo: turn.emo, target: turn.target, typed,
-    immersion: 2, distracted: turn.g === "N", ...m, keys, snaps
+    classCode: ClassroomCloud.getClassCode(),
+    who: whoNow(), ime: $("imeType").value, style: $("styleType").value, hand: $("styleType").value,
+    id: turn.id, trialId: turn.id, scriptName: sc.name, g: turn.g, emo: turn.emo,
+    target: turn.target, typed, typedText: typed,
+    immersion: 2, selfRating: 2, distracted: turn.g === "N", ...m, longPauses: m.pauseCount, keys, snaps
   };
 
   realRows.push(record);
   simSessionRecords.push(record);
   saveReal();
   updateNavBadge();
+  ClassroomCloud.uploadRecord("typing", record);
   activeTrial = null;
 
   // 在對話窗顯示自己剛送出的訊息泡泡
@@ -1204,8 +1220,10 @@ function submitReply() {
   const chooseRate = val => {
     window.removeEventListener("keydown", onRateKey);
     record.immersion = Number(val);
+    record.selfRating = Number(val);
     record.distracted = Boolean($("quickDist")?.checked);
     saveReal();
+    ClassroomCloud.uploadRecord("typing", record);
     simIndex++;
     runCurrentTurn();
   };
@@ -2060,10 +2078,39 @@ const cycleTypingAlias = () => {
   const seq = ["同學甲","同學乙","同學丙","同學丁","同學戊","同學己","同學庚","同學辛","同學壬","同學癸"];
   const idx = seq.indexOf(whoNow());
   $("who").value = idx >= 0 && idx < seq.length - 1 ? seq[idx + 1] : `同學${realRows.length + 1}`;
+  ClassroomCloud.setSharedWho(whoNow());
   renderSideSimState();
 };
 $("sideNextWho").onclick = cycleTypingAlias;
-$("who").addEventListener("input", renderSideSimState);
+$("who").value = ClassroomCloud.getSharedWho("同學甲");
+$("who").addEventListener("input", () => { ClassroomCloud.setSharedWho(whoNow()); renderSideSimState(); });
+
+$("cloudPullBtn").onclick = async () => {
+  const msgEl = $("cloudPullMsg");
+  msgEl.textContent = "正在從試算表拉取全班打字紀錄…";
+  try {
+    const room = ($("cloudPullRoom")?.value || "").trim();
+    const list = await ClassroomCloud.pullClassRecords("typing", room);
+    const exist = new Set(realRows.map(r => r.uid));
+    let added = 0, updated = 0;
+    for (const item of list) {
+      if (!item || !item.uid) continue;
+      if (exist.has(item.uid)) {
+        const idx = realRows.findIndex(x => x.uid === item.uid);
+        if (idx >= 0) { realRows[idx] = { ...realRows[idx], ...item }; updated++; }
+      } else {
+        exist.add(item.uid);
+        realRows.push(item);
+        added++;
+      }
+    }
+    saveReal();
+    renderAnalytics();
+    msgEl.textContent = `✓ 已同步（新增 ${added} 筆、更新 ${updated} 筆，共 ${realRows.length} 筆）`;
+  } catch (e) {
+    msgEl.textContent = `同步失敗：${e.message}`;
+  }
+};
 $("scriptPickSel").onchange = () => {
   const txt = $("scriptPickSel").selectedOptions[0]?.textContent || "完整 4 段對話";
   $("startSimBtn").textContent = `開始對話模擬（${txt.split("｜")[1] || "10 回合"}）→`;
@@ -2136,6 +2183,7 @@ $("log").onclick = e => {
 
 initFeatureSelects();
 updateNavBadge();
+ClassroomCloud.mountHeaderCloudUI();
 renderSideSimState();
 if (realRows.length) syncTypingFile();
 </script>

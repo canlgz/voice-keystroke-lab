@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>純語調解析室 · 聲音情緒與模型聽辨剖析</title>
 <link rel="stylesheet" href="共用.css">
+<script src="雲端設定.js"></script>
 <script src="共用.js"></script>
 <script src="音檔/預設音檔庫.js"></script>
 <style>
@@ -143,7 +144,7 @@
 <body>
 <header class="top">
   <h1>純語調解析室</h1>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v3.9</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.0</span>
   <nav class="tabs" aria-label="實驗三支線切換">
     <a href="index.html"><i data-ic="mic"></i> 語音對話測試</a>
     <a href="打字語氣測試.html"><i data-ic="kbd"></i> 打字節奏測試</a>
@@ -157,6 +158,12 @@
   <aside class="side-rail" aria-label="語音輸入與模型設定">
     <section class="side-card">
       <h2><span>1. 輸入聲音</span><span id="busyBadge" style="font-size:12px;color:var(--accent)">待命</span></h2>
+
+      <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px">
+        <input type="text" id="who" value="同學甲" maxlength="16" aria-label="受測者代稱" style="flex:1;min-width:0;font-size:13px;padding:3px 7px">
+        <span class="mini-stat" data-cloud-room-label style="font-size:11px;background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:2px 6px;white-space:nowrap">課堂實測</span>
+      </div>
+      <div style="font-size:11.5px;color:#1e40af;font-weight:700;margin-bottom:6px">🎙️ 需收集聲音檔：錄音或上傳自動存入課堂雲端</div>
 
       <div class="rec-acts">
         <button type="button" class="btn-mic" id="micBtn"><span class="mic-ready-dot" id="micReadyDot" hidden></span><i data-ic="mic"></i> 直接錄音剖析</button>
@@ -275,6 +282,7 @@
       <h2>
         <span>已剖析紀錄（<span id="histCount">0</span>）</span>
         <span style="display:inline-flex;gap:4px">
+          <button type="button" class="btn btn-sm" id="pullProsodyBtn" style="min-height:22px;padding:0 6px;font-size:11px" title="從試算表拉取全班紀錄">☁️ 全班</button>
           <button type="button" class="btn btn-sm" id="exportCsvBtn" style="min-height:22px;padding:0 6px;font-size:11px">CSV</button>
           <button type="button" class="btn btn-sm" id="clearHistBtn" style="min-height:22px;padding:0 6px;font-size:11px">清空</button>
         </span>
@@ -417,7 +425,7 @@ function syncProsodyServer() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v3.9 · ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.0 · ${j.count} 筆`;
     }).catch(() => {});
   }
 }
@@ -737,13 +745,18 @@ async function processAudioBlob(blob, sourceName, opts = {}) {
     const spec = getDefaultEngineSpec();
     let lexText = opts.presetText || "";
     let localEngOverride = "";
+    const wav16k = !opts.isPreset ? VoiceCore.encodeWavBase64FromFloat(prep.trimmedSamples, prep.sr, 16000) : "";
     if (spec.type === "local" && !lexText) {
-      $("reportStage").innerHTML = `<div class="r-card loading-overlay">正在由本機 Whisper 辨識你說出的句子並同步分析聲波語調…</div>`;
-      const wav16k = VoiceCore.encodeWavBase64FromFloat(prep.trimmedSamples, prep.sr, 16000);
-      const sttText = await VoiceCore.transcribeLocalWav(wav16k);
-      if (sttText) {
-        lexText = sttText;
-        localEngOverride = "本機 Whisper＋聲學（v3.9）";
+      if (VoiceCore.hasLocalStt() || await VoiceCore.probeLocalStt()) {
+        $("reportStage").innerHTML = `<div class="r-card loading-overlay">正在由本機 Whisper 辨識你說出的句子並同步分析聲波語調…</div>`;
+        const sttText = await VoiceCore.transcribeLocalWav(wav16k);
+        if (sttText) {
+          lexText = sttText;
+          localEngOverride = "本機 Whisper＋聲學（v4.0）";
+        }
+      } else if (opts.browserSttText) {
+        lexText = opts.browserSttText;
+        localEngOverride = "瀏覽器語音＋聲學（v4.0）";
       }
     }
 
@@ -754,10 +767,10 @@ async function processAudioBlob(blob, sourceName, opts = {}) {
       $("errMsg").textContent = `雲端呼叫失敗（${apiErr.message}），已改用本機雙軌剖析結果。`;
       $("errMsg").style.display = "block";
       if (!lexText) {
-        const wav16k = VoiceCore.encodeWavBase64FromFloat(prep.trimmedSamples, prep.sr, 16000);
-        lexText = await VoiceCore.transcribeLocalWav(wav16k);
+        const w16 = wav16k || VoiceCore.encodeWavBase64FromFloat(prep.trimmedSamples, prep.sr, 16000);
+        lexText = (await VoiceCore.transcribeLocalWav(w16)) || opts.browserSttText || "";
       }
-      mainRun = runLocalAcousticDissect(metrics, baseline, lexText, Boolean(opts.isPreset), true, lexText ? "本機 Whisper＋聲學（v3.9）" : "");
+      mainRun = runLocalAcousticDissect(metrics, baseline, lexText, Boolean(opts.isPreset), true, lexText ? "本機雙軌（v4.0）" : "");
     }
 
     const uid = uidGen();
@@ -765,9 +778,13 @@ async function processAudioBlob(blob, sourceName, opts = {}) {
     const rec = {
       uid,
       timestamp: new Date().toISOString(),
+      classCode: ClassroomCloud.getClassCode(),
+      who: ($("who")?.value || "").trim() || ClassroomCloud.getSharedWho("同學甲"),
       sourceName,
       selfIntent,
       isPreset: Boolean(opts.isPreset),
+      sliderMoves: 0,
+      slowPlayCount: 0,
       acoustics: metrics,
       runs: [mainRun]
     };
@@ -777,6 +794,10 @@ async function processAudioBlob(blob, sourceName, opts = {}) {
     activeUid = uid;
     saveRecords();
     renderReport(rec);
+    ClassroomCloud.uploadRecord("prosody", rec, {
+      wav16kB64: wav16k,
+      fileTag: selfIntent || mainRun.topEmo
+    });
   } catch (e) {
     $("errMsg").textContent = `解析失敗：${e.message}`;
     $("errMsg").style.display = "block";
@@ -1160,7 +1181,7 @@ function renderReport(rec) {
         <div class="dm-explain is-${b.explainTone}" id="dualExplain">${esc(b.explain)}</div>
       </div>
 
-      <div class="audio-bar">
+      <div class="audio-bar" id="repAudioBar">
         ${audioUrl
           ? `<audio id="repAudio" controls src="${audioUrl}"></audio>
              <div class="spd-seg" id="spdSeg">
@@ -1168,7 +1189,9 @@ function renderReport(rec) {
                <button type="button" data-rate="0.75" aria-pressed="false">0.75× 聽尾音</button>
                <button type="button" data-rate="0.5" aria-pressed="false">0.5× 極慢</button>
              </div>`
-          : `<span class="note" style="font-size:12.5px">（重整後不留存原音檔，仍可拖曳上方拉桿模擬不同文字/語調權重。）</span>`}
+          : rec.driveFileId
+            ? `<span class="note" style="font-size:12.5px">正在從 Google Drive 載入同學原始錄音…</span>`
+            : `<span class="note" style="font-size:12.5px">（重整後不留存原音檔，仍可拖曳上方拉桿模擬不同文字/語調權重。）</span>`}
       </div>
     </section>
 
@@ -1283,14 +1306,24 @@ function renderReport(rec) {
 
   const stRange = $("stageWeightRange");
   if (stRange) {
-    stRange.oninput = e => setGlobalVocalWeight(e.target.value, false);
-    stRange.onchange = e => setGlobalVocalWeight(e.target.value, true);
+    stRange.oninput = e => {
+      rec.sliderMoves = (rec.sliderMoves || 0) + 1;
+      setGlobalVocalWeight(e.target.value, false);
+    };
+    stRange.onchange = e => {
+      setGlobalVocalWeight(e.target.value, true);
+      ClassroomCloud.uploadRecord("prosody", rec, { debounceMs: 500 });
+    };
   }
   const stPills = $("stageWeightPills");
   if (stPills) {
     stPills.onclick = e => {
       const btn = e.target.closest("button[data-w]");
-      if (btn) setGlobalVocalWeight(btn.dataset.w, true);
+      if (btn) {
+        rec.sliderMoves = (rec.sliderMoves || 0) + 1;
+        setGlobalVocalWeight(btn.dataset.w, true);
+        ClassroomCloud.uploadRecord("prosody", rec, { debounceMs: 500 });
+      }
     };
   }
   const lexInp = $("inlineLexInput");
@@ -1304,34 +1337,60 @@ function renderReport(rec) {
       if ($("lexNodeLine")) $("lexNodeLine").textContent = txt.trim() ? `「${txt.trim()}」` : `「${run.transcript}」`;
       refreshReportForWeight(rec);
     };
-    lexInp.onchange = () => saveRecords();
+    lexInp.onchange = () => {
+      saveRecords();
+      ClassroomCloud.uploadRecord("prosody", rec, { debounceMs: 500 });
+    };
   }
 
-  const aud = $("repAudio");
-  if (aud) {
-    $("spdSeg").onclick = e => {
-      const b = e.target.closest("button[data-rate]");
-      if (!b) return;
-      aud.playbackRate = Number(b.dataset.rate);
-      $("spdSeg").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
-      aud.play().catch(() => {});
-    };
+  const wireAudioEl = audEl => {
+    if (!audEl) return;
+    const spd = $("spdSeg");
+    if (spd) {
+      spd.onclick = e => {
+        const b = e.target.closest("button[data-rate]");
+        if (!b) return;
+        const rate = Number(b.dataset.rate);
+        if (rate < 1) {
+          rec.slowPlayCount = (rec.slowPlayCount || 0) + 1;
+          ClassroomCloud.uploadRecord("prosody", rec, { debounceMs: 600 });
+        }
+        audEl.playbackRate = rate;
+        spd.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+        audEl.play().catch(() => {});
+      };
+    }
     const tick = () => {
-      if (!aud.paused && aud.duration > 0) {
-        drawSpectrogramPanel(rec, aud.currentTime / aud.duration);
+      if (!audEl.paused && audEl.duration > 0) {
+        drawSpectrogramPanel(rec, audEl.currentTime / audEl.duration);
         specPlayRaf = requestAnimationFrame(tick);
       }
     };
-    aud.addEventListener("play", () => { if (specPlayRaf) cancelAnimationFrame(specPlayRaf); specPlayRaf = requestAnimationFrame(tick); });
-    aud.addEventListener("pause", () => { if (specPlayRaf) cancelAnimationFrame(specPlayRaf); drawSpectrogramPanel(rec, aud.duration ? aud.currentTime / aud.duration : -1); });
-    aud.addEventListener("ended", () => { if (specPlayRaf) cancelAnimationFrame(specPlayRaf); drawSpectrogramPanel(rec, -1); });
-
+    audEl.addEventListener("play", () => { if (specPlayRaf) cancelAnimationFrame(specPlayRaf); specPlayRaf = requestAnimationFrame(tick); });
+    audEl.addEventListener("pause", () => { if (specPlayRaf) cancelAnimationFrame(specPlayRaf); drawSpectrogramPanel(rec, audEl.duration ? audEl.currentTime / audEl.duration : -1); });
+    audEl.addEventListener("ended", () => { if (specPlayRaf) cancelAnimationFrame(specPlayRaf); drawSpectrogramPanel(rec, -1); });
     $("specCanvas").onclick = ev => {
       const rect = $("specCanvas").getBoundingClientRect();
       const padL = 40, padR = 10;
       const ratio = Math.max(0, Math.min(1, (ev.clientX - rect.left - padL) / Math.max(1, rect.width - padL - padR)));
-      if (aud.duration > 0) { aud.currentTime = ratio * aud.duration; aud.play().catch(() => {}); }
+      if (audEl.duration > 0) { audEl.currentTime = ratio * audEl.duration; audEl.play().catch(() => {}); }
     };
+  };
+
+  wireAudioEl($("repAudio"));
+  if (!audioUrl && rec.driveFileId && ClassroomCloud.isCloudEnabled()) {
+    ClassroomCloud.fetchDriveAudioUrl(rec.driveFileId).then(dUrl => {
+      if (activeUid !== rec.uid || !$("repAudioBar") || !dUrl) return;
+      $("repAudioBar").innerHTML = `
+        <audio id="repAudio" controls src="${dUrl}"></audio>
+        <div class="spd-seg" id="spdSeg">
+          <button type="button" data-rate="1" aria-pressed="true">1.0× 原速</button>
+          <button type="button" data-rate="0.75" aria-pressed="false">0.75× 聽尾音</button>
+          <button type="button" data-rate="0.5" aria-pressed="false">0.5× 極慢</button>
+        </div>
+        ${rec.driveViewUrl ? `<a class="btn btn-sm" href="${esc(rec.driveViewUrl)}" target="_blank" rel="noopener">Drive ↗</a>` : ""}`;
+      wireAudioEl($("repAudio"));
+    }).catch(() => {});
   }
 
   const pkBar = $("pkBar");
@@ -1550,6 +1609,7 @@ async function toggleMic() {
     }
     recStream = stream;
     recChunks = [];
+    const speechSess = VoiceCore.createBrowserSpeechSession();
     const mr = new MediaRecorder(recStream);
     mediaRecorder = mr;
     mr.ondataavailable = e => { if (e.data?.size > 0) recChunks.push(e.data); };
@@ -1563,11 +1623,16 @@ async function toggleMic() {
       stopWave();
       stopStreamTracks();
       resetMicBtn();
-      if (cancelled || durSec < 0.35 || !chunks.length) return;
+      if (cancelled || durSec < 0.35 || !chunks.length) {
+        speechSess.abort();
+        return;
+      }
+      const browserSttText = await speechSess.finish();
       const blob = new Blob(chunks, { type: mime });
-      await processAudioBlob(blob, `麥克風實錄 (${durSec.toFixed(1)}s)`, { isPreset: false });
+      await processAudioBlob(blob, `麥克風實錄 (${durSec.toFixed(1)}s)`, { isPreset: false, browserSttText });
     };
     recStart = performance.now();
+    speechSess.start();
     mr.start();
     micPending = false;
     $("micBtn").disabled = false;
@@ -1788,7 +1853,35 @@ $("sideWeightPills").onclick = e => {
   if (b) setGlobalVocalWeight(b.dataset.w, true);
 };
 
+$("who").value = ClassroomCloud.getSharedWho("同學甲");
+$("who").addEventListener("input", () => ClassroomCloud.setSharedWho($("who").value));
+$("pullProsodyBtn").onclick = async () => {
+  $("errMsg").style.display = "none";
+  $("busyBadge").textContent = "同步雲端…";
+  try {
+    const list = await ClassroomCloud.pullClassRecords("prosody", "");
+    const exist = new Set(records.map(r => r.uid));
+    let added = 0;
+    for (const item of list.reverse()) {
+      if (!item || !item.uid) continue;
+      if (!exist.has(item.uid)) { exist.add(item.uid); records.unshift(item); added++; }
+    }
+    saveRecords();
+    if (records.length) {
+      activeUid = records[0].uid;
+      renderReport(records[0]);
+    }
+    alert(`已從試算表拉取全班語調剖析紀錄（新增 ${added} 筆，共 ${records.length} 筆）`);
+  } catch (e) {
+    $("errMsg").textContent = `拉取雲端失敗：${e.message}`;
+    $("errMsg").style.display = "block";
+  } finally {
+    $("busyBadge").textContent = "待命";
+  }
+};
+
 renderProviderUI();
+ClassroomCloud.mountHeaderCloudUI();
 renderSideWeightUI(vocalWeightPct);
 renderCalUI();
 drawIdleMiniWave();
