@@ -7,6 +7,7 @@
 #simChat .chat-top { flex-shrink:0; }
 #simChat .chat-feed { min-height:80px; }
 #simChat .reply-dock { min-height:0; overflow-y:auto; flex-shrink:1; }
+#simChat .reply-dock > .btn { margin-top:10px; } /* 留位置給聚焦外框，不蓋到上一行字 */
 #simChat .voice-correction { padding:0; margin:0; border:0; background:transparent; }
 #simChat .correction-emotions { grid-template-columns:repeat(4,minmax(0,1fr)); }
 #simChat .typing-calibration-hint { margin:0 0 8px; font-size:16px; }
