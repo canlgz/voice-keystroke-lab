@@ -145,7 +145,7 @@
 <body>
 <header class="top">
   <h1>純語調解析室</h1>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.8</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.9</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="index.html"><i data-ic="mic"></i> 語音對話測試</a>
     <a href="打字語氣測試.html"><i data-ic="kbd"></i> 打字節奏測試</a>
@@ -430,7 +430,7 @@ function syncProsodyServer() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.8 · ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.9 · ${j.count} 筆`;
     }).catch(() => {});
   }
 }
@@ -694,7 +694,7 @@ function runLocalAcousticDissect(ac, baseline, presetText, isPreset = false, rec
     recordSample
   });
   const lexRes = VoiceCore.analyzeChineseLexical(presetText || "", "emo10");
-  const engLabel = engineNameOverride || (lexRes.hasLexical && !isPreset ? "本機 Whisper＋聲學（v4.8）" : "聲學線索估計（DSP v4.8）");
+  const engLabel = engineNameOverride || (lexRes.hasLexical && !isPreset ? "本機 Whisper＋聲學（v4.9）" : "聲學線索估計（DSP v4.9）");
 
   return normalizeDissection({
     vocal_evidence: scored.evidence,
@@ -748,6 +748,16 @@ async function processAudioBlob(blob, sourceName, opts = {}) {
     const audioBuf = await actx.decodeAudioData(await blob.arrayBuffer());
     const prep = VoiceCore.prepareAudioForAI(audioBuf, 24000);
     const { metrics, contour } = analyzePhysicalAcoustics(prep.trimmedSamples, prep.sr, prep.rawMetrics);
+    if (opts.inputMode === "microphone" && !opts.isPreset) {
+      const advice = VoiceCore.getMicRerecordAdvice(VoiceCore.scoreContinuousProsody(metrics).evidence);
+      if (advice.shouldRerecord) {
+        $("errMsg").textContent = advice.message;
+        $("errMsg").style.display = "block";
+        if (records.length) renderReport(records.find(rec => rec.uid === activeUid) || records[0]);
+        else { $("reportStage").innerHTML = ""; $("reportStageWrap").hidden = true; $("emptyState").hidden = false; }
+        return;
+      }
+    }
     const baseline = opts.isPreset ? null : VoiceCore.getVoiceBaseline($("who")?.value || "default");
     const useDual = Boolean(baseline && baseline.refWav16kB64 && !opts.isPreset);
 
@@ -761,12 +771,12 @@ async function processAudioBlob(blob, sourceName, opts = {}) {
         const sttText = await VoiceCore.transcribeLocalWav(wav16k);
         if (sttText) {
           lexText = sttText;
-          localEngOverride = "本機 Whisper＋聲學（v4.8）";
+          localEngOverride = "本機 Whisper＋聲學（v4.9）";
           if (VoiceCore.hasLocalStt()) renderProviderUI();
         }
       } else if (opts.browserSttText) {
         lexText = opts.browserSttText;
-        localEngOverride = "瀏覽器語音＋聲學（v4.8）";
+        localEngOverride = "瀏覽器語音＋聲學（v4.9）";
       }
     }
 
@@ -780,7 +790,7 @@ async function processAudioBlob(blob, sourceName, opts = {}) {
         const w16 = wav16k || VoiceCore.encodeWavBase64FromFloat(prep.trimmedSamples, prep.sr, 16000);
         lexText = (await VoiceCore.transcribeLocalWav(w16)) || opts.browserSttText || "";
       }
-      mainRun = runLocalAcousticDissect(metrics, baseline, lexText, Boolean(opts.isPreset), true, lexText ? "本機雙軌（v4.8）" : "");
+      mainRun = runLocalAcousticDissect(metrics, baseline, lexText, Boolean(opts.isPreset), true, lexText ? "本機雙軌（v4.9）" : "");
     }
 
     const uid = uidGen();
@@ -845,7 +855,7 @@ async function runAdditionalModelOnRecord(uid, engineSpec) {
       const sttText = await VoiceCore.transcribeLocalWav(wav16k);
       if (sttText) {
         textHint = sttText;
-        localEngOverride = "本機 Whisper＋聲學（v4.8）";
+        localEngOverride = "本機 Whisper＋聲學（v4.9）";
       }
     }
     const newRun = await executeEngine(engineSpec, prep.wavB64, rec.acoustics, baseline, useDual, textHint, Boolean(rec.isPreset), localEngOverride);
@@ -1654,8 +1664,14 @@ async function toggleMic() {
       stopWave();
       stopStreamTracks();
       resetMicBtn();
-      if (cancelled || durSec < 0.35 || !chunks.length) {
+      if (cancelled) {
         speechSess.abort();
+        return;
+      }
+      if (durSec < 0.35 || !chunks.length) {
+        speechSess.abort();
+        $("errMsg").textContent = "同學，這段錄音太短或未收到足夠的聲音資料，請重新錄製一句完整的話。這次不會新增紀錄或上傳。";
+        $("errMsg").style.display = "block";
         return;
       }
       const browserSttText = await speechSess.finish();

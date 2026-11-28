@@ -214,7 +214,7 @@
 <body>
 <header class="top">
   <h1>聽得出真心話嗎？</h1>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.8</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.9</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="index.html" aria-current="page"><i data-ic="mic"></i> 語音對話測試</a>
     <a href="打字語氣測試.html"><i data-ic="kbd"></i> 打字節奏測試</a>
@@ -586,7 +586,7 @@ const syncLocalFile = () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.8 · ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.9 · ${j.count} 筆`;
     }).catch(() => {});
   }
 };
@@ -892,7 +892,7 @@ function localFallbackAnalyze(ac, scene, baseline, presetLine, isPreset = false,
   const literalReply = (neg >= 45 && (lexTop === "真心開心" || lexTop === "平靜自然"))
     ? scene.obliviousPositive
     : replyMap[lexTop];
-  const engLabel = (cleanStt && !isPreset) ? "本機 Whisper＋聲學（v4.8）" : "內建聲學＋音高（DSP v4.8）";
+  const engLabel = (cleanStt && !isPreset) ? "本機 Whisper＋聲學（v4.9）" : "內建聲學＋音高（DSP v4.9）";
   const hasConflict = lexRes.hasLexical && !["真心開心", "平靜自然"].includes(top) && neg >= 48 && (lexTop === "真心開心" || lexTop === "平靜自然");
   const awareTop = ["真心開心", "平靜自然"].includes(top) ? negTop : top;
 
@@ -1264,10 +1264,10 @@ async function toggleMic() {
       const blob = new Blob(chunks, { type: mime });
       if (durSec < 0.35 || blob.size < 400) {
         renderChatStepBar(1);
-        $("dockStatus").textContent = "剛才錄音太短，已略過未送出；準備好再按藍色按鈕說話！";
+        $("dockStatus").textContent = "同學，這段錄音太短或未收到足夠的聲音資料，請重新錄製一句完整的話。這次不會新增紀錄或上傳。";
         return;
       }
-      await handleUserAudio(blob, "麥克風語音", { isPreset: false, browserSttText });
+      await handleUserAudio(blob, "麥克風語音", { isPreset: false, inputMode: "microphone", browserSttText });
     };
     recStart = performance.now();
     speechSess.start();
@@ -1389,6 +1389,19 @@ async function handleUserAudio(blob, sourceLabel, opts = {}) {
     const audioBuf = await actx.decodeAudioData(await blob.arrayBuffer());
     const prep = VoiceCore.prepareAudioForAI(audioBuf, 24000);
     const ac = measureAudioAcoustics(prep.trimmedSamples, prep.sr, prep.rawMetrics);
+    if (opts.inputMode === "microphone" && !opts.isPreset) {
+      const advice = VoiceCore.getMicRerecordAdvice(VoiceCore.scoreContinuousProsody(ac).evidence);
+      if (advice.shouldRerecord) {
+        botTyping.remove();
+        userRow.remove();
+        URL.revokeObjectURL(audioUrl);
+        $("dockErr").textContent = advice.message;
+        $("dockErr").style.display = "block";
+        $("dockStatus").textContent = advice.message;
+        renderChatStepBar(1);
+        return;
+      }
+    }
     const baseline = opts.isPreset ? null : VoiceCore.getVoiceBaseline(whoNow());
     const useDual = Boolean(baseline && baseline.refWav16kB64 && !opts.isPreset);
 

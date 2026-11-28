@@ -398,7 +398,7 @@
 
 <header class="top">
   <h1>音感情緒對話機器人</h1>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.8</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.9</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="index.html"><i data-ic="mic"></i> 語音對話測試</a>
     <a href="打字語氣測試.html"><i data-ic="kbd"></i> 打字節奏測試</a>
@@ -1469,6 +1469,17 @@ async function handleBotAudio(blob, opts = {}) {
     const audioBuf = await actx.decodeAudioData(await blob.arrayBuffer());
     const prep = VoiceCore.prepareAudioForAI(audioBuf, 24000);
     const ac = VoiceCore.extractProsodyFeatures(prep.trimmedSamples, prep.sr, prep.rawMetrics).metrics;
+    if (opts.inputMode === "microphone" && !opts.isPreset) {
+      const advice = VoiceCore.getMicRerecordAdvice(VoiceCore.scoreContinuousProsody(ac).evidence);
+      if (advice.shouldRerecord) {
+        botTyping.remove();
+        userRow.remove();
+        URL.revokeObjectURL(audioUrl);
+        $("dockErr").textContent = advice.message;
+        $("dockErr").style.display = "block";
+        return;
+      }
+    }
     const baseline = VoiceCore.getVoiceBaseline(whoNow());
 
     let transcript = manualHint || "";
@@ -1834,7 +1845,7 @@ async function toggleMic() {
       const browserSttText = await speechSess.finish();
       const blob = new Blob(chunks, { type: mime });
       if (durSec < 0.35 || blob.size < 400) {
-        $("dockErr").textContent = "錄音太短未送出，再多講一句試試看！";
+        $("dockErr").textContent = "同學，這段錄音太短或未收到足夠的聲音資料，請重新錄製一句完整的話。這次不會新增紀錄或上傳。";
         $("dockErr").style.display = "block";
         return;
       }

@@ -902,7 +902,7 @@ document.addEventListener("DOMContentLoaded", () =>
     } catch (e) { return []; }
   }
 
-  // v4.8：所有聲音來源使用相同規則。這是可檢視的線索估計，不是已校準的情緒機率。
+  // v4.9：所有聲音來源使用相同規則。這是可檢視的線索估計，不是已校準的情緒機率。
   function scoreContinuousProsody(ac, opts = {}) {
     const clamp = (x, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, Number.isFinite(x) ? x : lo));
     const baseline = opts.baseline?.meanF0 > 50 ? opts.baseline : null;
@@ -917,36 +917,47 @@ document.addEventListener("DOMContentLoaded", () =>
     // 收音距離與增益會改變絕對 dB；不把它當作憤怒／委屈的證據。
     // 停頓按時間正規化，句長及句尾下降本身不作為反諷證據。
     const pauseDensity = (ac.pauseCount ?? ac.pauses ?? 0) / Math.max(1, duration);
-    const movement = clamp((span - 3) / 9);
-    const energyVariation = clamp(((ac.envCv ?? 0.5) - 0.25) / 0.9);
-    const pace = clamp((rate - 2) / 5);
-    const lift = baseline ? clamp(pitchDelta / 5) : 0;
-    const drop = baseline ? clamp(-pitchDelta / 5) : 0;
-    const activation = clamp(0.42 * movement + 0.28 * pace + 0.30 * energyVariation);
-    const subdued = clamp((1 - activation) * 0.5 + drop * 0.3 + (baseline ? clamp(1 - rateRatio) * 0.2 : 0));
-    const tense = clamp(energyVariation * 0.55 + pace * 0.3 + lift * 0.15);
-    const raw10 = {
-      "喜悅興奮": 0.7 + activation * 1.2 + lift * 0.8,
-      "真誠溫暖": 0.8 + (1 - tense) * 0.6,
-      "平靜中性": 1.1 + (1 - activation) * 1.3,
-      "冷淡敷衍": 0.4 + (1 - movement) * 0.4,
-      "反諷嘲弄": 0.2, // 僅靠聲學不足以確認反諷；保留低權重，交由文字與語境另行評估。
-      "憤怒激動": 0.5 + activation * 0.7 + tense * 0.7,
-      "壓抑不滿": 0.4 + tense * 0.5,
-      "委屈難過": 0.5 + subdued * 0.8,
-      "疲倦無奈": 0.5 + subdued * 1.0,
-      "焦慮猶豫": 0.4 + clamp(pauseDensity / 1.2) * 0.5
-    };
-    const emo10 = valid ? normalizeProbMap(Object.fromEntries(Object.entries(raw10).map(([k,v]) => [k, v * 100])), Object.keys(raw10), "平靜中性")
-      : Object.fromEntries(Object.keys(raw10).map(k => [k, 10]));
+    // 音高差 1 半音、語速差 5% 內視為近似基準；超過後連續增加線索。
+    // 高昂需音高上升且加快／起伏增加；低落需音高下降且放慢。
+    // 起伏只和同一人的基準比較，沒有基準時不以絕對音高、語速或 dB 猜情緒。
+    const lift = clamp((pitchDelta - 1) / 3);
+    const drop = clamp((-pitchDelta - 1) / 3);
+    const faster = clamp((rateRatio - 1.05) / 0.2);
+    const slower = clamp((0.95 - rateRatio) / 0.2);
+    const moreMovement = baseline && Number.isFinite(baseline.semitones)
+      ? clamp((span - baseline.semitones - 1) / 3) : 0;
+    const raised = lift * Math.max(faster, moreMovement);
+    const lowered = drop * slower;
+    const activation = clamp(0.5 + 0.5 * (raised - lowered));
+    const tense = raised;
+    // 先分配五組的線索預算，再拆成十類，避免子類多的一組天生占優。
+    // 中性優先是缺乏方向證據的保守預設，不代表已確認此人平靜。
+    // 高昂／低落各組內等量增加；聲音無法獨自區分開心或生氣、委屈或冷淡。
     const raw5 = {
-      "真心開心": emo10["喜悅興奮"] + emo10["真誠溫暖"],
-      "平靜自然": emo10["平靜中性"],
-      "冷淡嘲諷": emo10["冷淡敷衍"] + emo10["反諷嘲弄"],
-      "激動生氣": emo10["憤怒激動"] + emo10["壓抑不滿"],
-      "放棄委屈": emo10["委屈難過"] + emo10["疲倦無奈"] + emo10["焦慮猶豫"]
+      "真心開心": 1 + 4 * raised,
+      "平靜自然": 1.5, // 只略高於其他組：沒有方向證據不等於聽到平靜，融合時不應蓋過文字線索。
+      "冷淡嘲諷": 1 + 4 * lowered,
+      "激動生氣": 1 + 4 * raised,
+      "放棄委屈": 1 + 4 * lowered
     };
-    const emo5 = valid ? normalizeProbMap(raw5, Object.keys(raw5), "平靜自然")
+    const raw10 = {
+      "喜悅興奮": raw5["真心開心"] * 0.5,
+      "真誠溫暖": raw5["真心開心"] * 0.5,
+      "平靜中性": raw5["平靜自然"],
+      "冷淡敷衍": raw5["冷淡嘲諷"] * 0.9,
+      "反諷嘲弄": raw5["冷淡嘲諷"] * 0.1, // 保留低權重；反諷仍需文字與語境確認。
+      "憤怒激動": raw5["激動生氣"] * 0.5,
+      "壓抑不滿": raw5["激動生氣"] * 0.5,
+      "委屈難過": raw5["放棄委屈"] * 0.4,
+      "疲倦無奈": raw5["放棄委屈"] * 0.4,
+      "焦慮猶豫": raw5["放棄委屈"] * 0.2
+    };
+    // normalizeProbMap 先取整，放大原始權重以保留相對量的小數精度。
+    const normalizeWeights = (raw, fallback) => normalizeProbMap(
+      Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, v * 1000])), Object.keys(raw), fallback);
+    const emo10 = valid ? normalizeWeights(raw10, "平靜中性")
+      : Object.fromEntries(Object.keys(raw10).map(k => [k, 10]));
+    const emo5 = valid ? normalizeWeights(raw5, "平靜自然")
       : Object.fromEntries(Object.keys(raw5).map(k => [k, 20]));
     const top10 = Object.keys(emo10).sort((a,b) => emo10[b] - emo10[a])[0];
     const reasons = [];
@@ -975,6 +986,18 @@ document.addEventListener("DOMContentLoaded", () =>
       reasoning: `${evidence.summary}。比例是規則產生的相對線索，不是情緒真值或正確率。`,
       tip: valid ? "可補充實際說出的文字及前後情境；平靜基準請使用同一人、同一裝置錄製。" : "請靠近麥克風重新錄製一段完整句子。",
       deltaSummary: formatBaselineDelta(ac, baseline)?.summary || "尚無個人平靜基準"
+    };
+  }
+
+  // 純函式：呼叫端僅在直接麥克風來源套用，不攔截上傳檔或示範音檔。
+  function getMicRerecordAdvice(evidence) {
+    const shouldRerecord = evidence?.valid === false;
+    const reasons = shouldRerecord
+      ? (evidence.reasons || []).filter(reason => reason !== "尚無個人平靜基準") : [];
+    const reason = shouldRerecord ? (reasons.join("、") || "聲音資料不足") : "";
+    return {
+      shouldRerecord, reason,
+      message: shouldRerecord ? `同學，這段錄音無法分析（${reason}）。請靠近麥克風，以平常音量重新錄製一句完整的話。這次不會新增紀錄或上傳。` : ""
     };
   }
 
@@ -1159,6 +1182,7 @@ document.addEventListener("DOMContentLoaded", () =>
     blendDualTrack,
     extractProsodyFeatures,
     scoreContinuousProsody,
+    getMicRerecordAdvice,
     probeLocalStt,
     hasLocalStt: () => localSttAvailable,
     getLocalSttModel: () => localSttModel,
