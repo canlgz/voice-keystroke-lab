@@ -206,3 +206,10 @@ test('v4.18 四頁版本、筆數模板與靜態資源快取版本一致',()=>{
     if(['index.html','語調情緒解析室.html'].includes(file))assert.match(html,/`v4\.18 · \$\{j.count\} 筆`/);
   }
 });
+
+// 後台畫面會把頁籤換成「← 返回」，筆數標記暫時不存在；寫入前一定要先確認元素在。
+test('index.html: 後台同步不會因為筆數標記不在而出錯', () => {
+  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'index.html'), 'utf8');
+  const unguarded = html.split('\n').filter(l => /^\s*\$\("navCount"\)\.textContent\s*=/.test(l));
+  require('node:assert').deepStrictEqual(unguarded, []);
+});

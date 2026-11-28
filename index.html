@@ -661,7 +661,7 @@ const syncLocalFile = () => {
 };
 const saveRecords = () => {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(records)); } catch (e) {}
-  $("navCount").textContent = records.length;
+  if ($("navCount")) $("navCount").textContent = records.length;
   renderSceneGrid();
   syncLocalFile();
 };
@@ -1167,7 +1167,7 @@ function renderSideWeightUI(w = vocalWeightPct) {
 
 function scheduleSaveRecords(immediate = false) {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(records)); } catch (e) {}
-  $("navCount").textContent = records.length;
+  if ($("navCount")) $("navCount").textContent = records.length;
   renderSceneGrid();
   if (saveSyncTimer) clearTimeout(saveSyncTimer);
   if (immediate) syncLocalFile();
@@ -2234,7 +2234,7 @@ $("gemModel").value = aiCfg.gemModel;
 $("oaiKey").value = aiCfg.oaiKey;
 $("oaiModel").value = aiCfg.oaiModel;
 $("rememberKey").checked = aiCfg.remember;
-$("navCount").textContent = records.length;
+if ($("navCount")) $("navCount").textContent = records.length;
 renderProviderUI();
 ClassroomCloud.mountHeaderCloudUI({address:"self"});
 drawIdleWave();
