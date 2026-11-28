@@ -139,8 +139,13 @@ const TypingCalibrationEngine = (() => {
     };
   }
 
+  function speakerBaseline(who, typingModelState) {
+    const baseWho = String(who || "同學").trim().replace(/#R\d+$/i, "").trim() || "同學";
+    const base = typingModelState?.speakerBaselines?.[baseWho];
+    return base?.refSpd > 0 ? base : null;
+  }
+
   function analyzeTypingWithClassModel(metrics, opts, typingModelState) {
-    const baseWho = String(opts.who || "同學").trim().replace(/#R\d+$/i, "").trim() || "同學";
     const text = String(opts.text || "");
     const hasCjk = /[\u4e00-\u9fff]/.test(text);
     const defaultSpd = hasCjk ? 320 : 190;
@@ -148,8 +153,8 @@ const TypingCalibrationEngine = (() => {
 
     let refSpd = defaultSpd;
     let refDw = defaultDw;
-    const spkBase = typingModelState?.speakerBaselines?.[baseWho];
-    if (spkBase && spkBase.refSpd > 0) {
+    const spkBase = speakerBaseline(opts.who, typingModelState);
+    if (spkBase) {
       refSpd = spkBase.refSpd;
       refDw = spkBase.refDw || defaultDw;
     } else if (Array.isArray(opts.sessionRefs) && opts.sessionRefs.length >= 1) {
@@ -213,6 +218,7 @@ const TypingCalibrationEngine = (() => {
     EMO_MAP,
     TYPING_SEED_BANK,
     buildTypingModel,
+    speakerBaseline,
     analyzeTypingWithClassModel
   };
 })();

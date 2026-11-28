@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>全班教出來的小聆</title>
-<link rel="stylesheet" href="共用.css?v=4.20">
-<script src="雲端設定.js?v=4.20"></script>
-<script src="打字共同模型.js?v=4.20"></script>
-<script src="共用.js?v=4.20"></script>
-<script src="打字判讀.js?v=4.20"></script>
-<script src="共同模型.js?v=4.20"></script>
+<link rel="stylesheet" href="共用.css?v=4.21">
+<script src="雲端設定.js?v=4.21"></script>
+<script src="打字共同模型.js?v=4.21"></script>
+<script src="共用.js?v=4.21"></script>
+<script src="打字判讀.js?v=4.21"></script>
+<script src="共同模型.js?v=4.21"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -204,6 +204,8 @@
     width:min(410px, 100%);
     box-shadow:0 2px 8px rgba(15, 23, 42, .10);
   }
+  .typing-note { margin:3px 0 6px; font-size:13px; }
+  .typing-reference .layout-score-track i, .comp-stack-bar.typing-reference .comp-seg { opacity:.45; }
   .emo-card-head {
     display:flex;
     align-items:center;
@@ -394,13 +396,13 @@
     .msg-row { max-width:94%; }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.20">
+<link rel="stylesheet" href="編排.css?v=4.21">
 </head>
 <body class="line-page">
 
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">④</span><div class="page-heading-copy"><h1>全班教出來的小聆</h1><span class="page-subtitle">大家的資料，教會了它什麼？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.20</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.21</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html"><i data-ic="wave"></i> ① 聲音校準室</a>
     <a href="index.html"><i data-ic="mic"></i> ② 話中有話實驗</a>
@@ -895,6 +897,17 @@ function pickReply(pool) {
 function generateLocalChatbotReply(blended, transcript, opts = {}) {
   const isVoice = opts.isVoice !== false;
   const tInfo = opts.typingInfo || null;
+  if (!isVoice && blended.uncertain) {
+    const neutralReplies = [
+      "收到～這句我還看不太出你的心情，多跟我說一點？",
+      "你打這句時，最想讓我知道什麼？我想聽你說。",
+      "這句我還拿不準。願意說說剛剛發生了什麼嗎？"
+    ];
+    const previous = recentBotReplies.findLast(reply => neutralReplies.includes(reply));
+    const reply = neutralReplies[(neutralReplies.indexOf(previous) + 1) % neutralReplies.length];
+    recentBotReplies.push(reply);
+    return { aware: false, reply };
+  }
   if (opts.isVoice && (blended.available === false || (!transcript?.trim() && blended.uncertain))) return { reply: "我還無法從這段聲音確定你的意思。可以再說一句，或打字補充你想告訴我的事嗎？", aware: false };
   if (opts.isVoice && blended.evidence && blended.evidence.reliability < 0.6 && transcript?.trim()) opts = {...opts, isVoice: false};
   const p = blended.probs;
@@ -908,12 +921,17 @@ function generateLocalChatbotReply(blended, transcript, opts = {}) {
   const hasNegWord = /不順|不太順|卡關|卡住|倒楣|搞砸|完蛋|慘|不太好|不好|低落|沮喪|鬱卒|心煩|挫折|失望|累|煩|氣|火大|無言|傻眼|委屈|難過/.test(txt);
   const isGreeting = /^(?:嗨|哈囉|你好|您好|早安|午安|晚安|安安|哈嘍|hi\b|hello\b)/i.test(txt) && !hasNegWord && txt.length <= 14;
   const isSetback = /不順|不太順|卡關|卡住|倒楣|搞砸|完蛋|慘|不太好|心情不好|狀況不好|低落|沮喪|鬱卒|心煩|挫折|失望/.test(txt);
-  const aboutBusy = /報告|作業|考|簡報|海報|熬夜|好累|心累|累死|壓力|做不完|背不完|忙|扛/.test(txt);
+  const busyText = txt.replace(/幫了?[我你他她]?(?:一?個)?(?:超大的|大)?忙/g, "");
+  const aboutBusy = /報告|作業|考|簡報|海報|熬夜|好累|心累|累死|壓力|做不完|背不完|忙|扛/.test(busyText);
   const isThanks = /謝謝|感謝|謝啦/.test(txt) && !blended.mismatch;
   const isQuestion = /[?？]|嗎$|呢$|怎麼|什麼|哪/.test(txt);
 
   let reply = "";
-  if (!isVoice && tInfo && !tInfo.isPasted && tInfo.keyCount >= 6 && blended.mismatch) {
+  if (isThanks && !isSetback && !/(?:好|很|超|真|有點)[累煩氣]/.test(txt) &&
+      !(opts.lexical || VoiceCore.analyzeChineseLexical(txt)).hasNegativeKeyword) {
+    reply = pickReply(["不客氣呀！還有什麼想一起聊的嗎？", "不用謝～很高興能幫上忙！"]);
+  } else if (!isVoice && tInfo && !tInfo.isPasted && tInfo.keyCount >= 6 && blended.mismatch &&
+             ["激動生氣", "冷淡嘲諷", "放棄委屈"].includes(top)) {
     if (top === "激動生氣") {
       reply = pickReply([
         "字面上說得滿平和的，但從你敲鍵盤的力道跟節奏感覺得出有點火氣喔…發生什麼惹到你的事嗎？",
@@ -942,7 +960,7 @@ function generateLocalChatbotReply(blended, transcript, opts = {}) {
           "哈囉你好 😊 今天心情或課堂狀況還順嗎？打字聊天或語音說話都隨時歡迎！",
           "你好呀 👋 有什麼想聊的嗎？試著多打一點感受給我看，或是用說的也很準喔～"
         ]);
-  } else if (isSetback) {
+  } else if (isSetback && (isVoice || top === "放棄委屈")) {
     reply = isVoice
       ? pickReply([
           "聽你這樣說感覺真的不太順心耶…是課業進度卡住了，還是遇到什麼讓你心累的事？想講都可以慢慢說。",
@@ -965,6 +983,8 @@ function generateLocalChatbotReply(blended, transcript, opts = {}) {
         "感覺得出來這件事真的把你逼急也惹火了！先喘口氣，是份量太扯還是有人臨時掉鏈子？",
         "哇，光是看到／聽到這段就覺得火氣很大！要不要先把最雷的那部分講出來消消氣？"
       ]);
+    } else if (!isVoice && top !== "放棄委屈") {
+      reply = pickReply(["你提到最近忙的事情，想先聊哪一件？", "關於你手上的事，哪個部分最想跟我說？"]);
     } else {
       reply = isVoice
         ? pickReply([
@@ -988,7 +1008,7 @@ function generateLocalChatbotReply(blended, transcript, opts = {}) {
       "話講得好像雲淡風輕，可是尾音收得很輕耶…其實心裡還是覺得有點受傷或太累了吧？",
       "不用一直說沒事啦，你的聲音已經把心累透出來了…想訴苦的話隨時講給我聽。"
     ]);
-  } else if (top === "激動生氣" || (negSum >= 50 && p["激動生氣"] >= 32)) {
+  } else if (top === "激動生氣" || (isVoice && negSum >= 50 && p["激動生氣"] >= 32)) {
     reply = isVoice
       ? pickReply([
           "哇我聽得出你語氣裡的火氣不小！先深呼吸一口，到底是哪件事把你惹火成這樣？",
@@ -1036,7 +1056,7 @@ function generateLocalChatbotReply(blended, transcript, opts = {}) {
               ]
         );
   } else if (top === "真心開心") {
-    if (isThanks) {
+    if (isVoice && isThanks) {
       reply = pickReply([
         "不客氣呀！能幫上忙我也很開心 😊 還有什麼想聊或想測試的嗎？",
         "不用謝～這本來就是我該做的！你今天的心情看／聽起來很不錯耶 ✨"
@@ -1093,6 +1113,7 @@ async function generateLlmReplyIfReady(wavB64, transcript, blended, relInfo) {
   const sys = [
     "你是一個名為「小聆」的 LINE 校園聊天夥伴，語氣自然溫暖、像真實同學般簡短回覆（繁體中文、2 句以內）。",
     `你剛收到說話者這句話的${wavB64 ? "語音" : "字面"}情感成分分析：【${specStr}】；候選情緒「${blended.topEmo}」（${blended.label || "僅為估計"}；不得把比例當準確率，也不得斷言對方在反諷），線索反差：${blended.mismatch ? "有" : "無"}。`,
+    ...(blended.strength ? ["先回應對方說的事。可以好奇地提問，避免斷言對方的心情。"] : []),
     "請自然接話並針對對方說的內容與情緒回覆，不要像機器報表一樣唸百分比或輸出 JSON。"
   ].join("\n");
   const usrText = `對方剛${wavB64 ? "說" : "輸入"}：「${transcript || "（語音訊息）"}」${relInfo ? `（相對音高 ${relInfo.dF0St}st, 音量 ${relInfo.dDb}dB）` : ""}`;
@@ -1226,6 +1247,7 @@ function setChatLayout(wide) {
 function resetBotChat() {
   if (mediaRecorder && mediaRecorder.state === "recording") abortActiveRecording();
   botTurns = [];
+  sessionTypingSamples = [];
   $("analysisCards").replaceChildren();
   selectTurn(null);
   recentBotReplies = [];
@@ -1336,7 +1358,7 @@ function renderTurnEmoAndReply(turn) {
     rec.confirmedEmotion = confirmed;
     saveBotSample(turn);
   });
-  const localRep = generateLocalChatbotReply(blended, rec.transcript, { isVoice: true });
+  const localRep = generateLocalChatbotReply(blended, rec.transcript, { isVoice: true, lexical: lexFb });
   replyEl.className = `msg-row ${localRep.aware ? "aware" : "bot"}`;
   replyEl.querySelector("[data-reply-av]").className = `mini-av ${localRep.aware ? "aware" : ""}`;
   if (!turn.llmReply) {
@@ -1354,6 +1376,10 @@ function saveBotSample(turn, wav16kB64 = "") {
     sceneId:"bot", sceneName:"自由對話", isPreset:Boolean(r.isPreset), inputMode:voice?r.inputMode:"typing", modality:voice?"voice":"typing",
     transcript:voice?r.transcript:r.text, typedText:voice?undefined:r.text, acoustics:voice?r.ac:undefined, ...(voice?{}:r.metrics),
     modelVersion:voice?(turn.analysis.modelVersion || "voice-evidence-v2"):(turn.analysis.modelVersion || "typing-v4.7"), vocalWeight:turn.blended?.vocalWeight, effectiveVocalWeight:turn.blended?.vocalWeight,
+    ...(voice ? {} : {
+      typingEvidenceStrength:turn.blended?.strength, uncertain:turn.blended?.uncertain,
+      handwrittenProbs:turn.analysis.handwrittenProbs, rhythmProbs:turn.analysis.rhythmProbs
+    }),
     topEmo:turn.blended?.topEmo, probs:turn.blended?.probs, vocalProbs:voice?turn.analysis.vocalProbs:undefined,
     vocalEvidence:voice?turn.analysis.dsp.evidence:undefined, confirmedEmotion:r.confirmedEmotion||"", emotionFeedback:r.emotionFeedback||""};
   try {
@@ -1561,6 +1587,14 @@ function extractLiveTypingMetrics(cap, typedText) {
   };
 }
 
+function analyzeChatTyping(metrics, text, who, priorSampleCount) {
+  const analysis = TypingCalibrationEngine.analyzeTypingWithClassModel(metrics, {
+    who, text, sessionRefs: sessionTypingSamples.slice(0, priorSampleCount)
+  }, typingModelState);
+  analysis.hasSyncedBaseline = Boolean(TypingCalibrationEngine.speakerBaseline(who, typingModelState));
+  return analysis;
+}
+
 function renderTypedTurnEmoAndReply(turn) {
   const { cardEl, replyEl, rec, analysis } = turn;
   const m = rec.metrics;
@@ -1572,30 +1606,12 @@ function renderTypedTurnEmoAndReply(turn) {
   const isPasted = Boolean(m.pasted || m.keyCount < 2);
   const isShort = !isPasted && (m.keyCount < 8 || m.charCount <= 3);
 
-  let blended;
-  if (isPasted) {
-    const baseProbs = lex.matchedKeyword
-      ? VoiceCore.normalizeProbMap(lex.probs, EMOS, "平靜自然")
-      : { "真心開心": 15, "平靜自然": 60, "冷淡嘲諷": 10, "激動生氣": 5, "放棄委屈": 10 };
-    const topEmo = EMOS.slice().sort((a, b) => baseProbs[b] - baseProbs[a])[0];
-    blended = { probs: baseProbs, topEmo, mismatch: false };
-  } else {
-    const rhythmWeight = isShort ? (lex.matchedKeyword ? 50 : 100) : (lex.matchedKeyword ? 78 : 100);
-    blended = VoiceCore.blendDualTrack({
-      channel: "typing",
-      keys: EMOS,
-      lexicalProbs: lex.probs,
-      vocalProbs: analysis.rhythmProbs,
-      vocalWeightPct: rhythmWeight,
-      mode: "emo5",
-      hasLexical: lex.matchedKeyword
-    });
-    const lexTop = EMOS.slice().sort((a, b) => lex.probs[b] - lex.probs[a])[0];
-    const rTop = EMOS.slice().sort((a, b) => analysis.rhythmProbs[b] - analysis.rhythmProbs[a])[0];
-    if (m.keyCount >= 6 && lex.matchedKeyword && (lexTop === "真心開心" || lexTop === "平靜自然") &&
-        (rTop === "放棄委屈" || rTop === "冷淡嘲諷" || rTop === "激動生氣") && analysis.rhythmProbs[rTop] >= 38) {
-      blended.mismatch = true;
-    }
+  const blended = VoiceCore.blendChatTyping(m, lex, analysis.rhythmProbs, {
+    hasSyncedBaseline: analysis.hasSyncedBaseline, priorSampleCount: turn.priorSampleCount,
+    usedCommunityModel: Boolean(shared.right)
+  });
+  if (blended.uncertain || turn.blended?.topEmo !== blended.topEmo || turn.blended?.mismatch !== blended.mismatch) {
+    turn.llmReply = null;
   }
   turn.blended = blended;
 
@@ -1615,24 +1631,34 @@ function renderTypedTurnEmoAndReply(turn) {
     metaParts.push(`刪 ${Math.round(m.delRatio)}%`);
   }
   const rightHeadHtml = blended.mismatch
-    ? `<span class="emo-conflict-pill">⚡ 節奏與字面反差</span>`
+    ? `<span class="emo-conflict-pill">節奏與字面反差</span>`
     : (!isPasted ? `<span class="emo-rhythm-meta">${metaParts.join(" · ")}</span>` : "");
   const hintHtml = isPasted
     ? `<div class="emo-short-hint">偵測為貼上或極少按鍵，無打字節奏線索（建議親手打字或按麥克風說話）</div>`
     : (isShort ? `<div class="emo-short-hint">字數較短（${m.keyCount} 次擊鍵），多打幾個字或直接說話會更準</div>` : "");
 
+  const strengthText = {
+    weak: "弱，還沒有你平常的打字節奏可以比。",
+    medium: analysis.hasSyncedBaseline ? "中，跟你同步過的個人打字基準比。" : "中，跟你這次對話前幾句比。",
+    strong: "強，用了全班準則和你的個人基準。"
+  };
   cardEl.innerHTML = `
-    ${compactComposition(blended.probs)}
+    ${blended.uncertain ? `<div><strong>說不準</strong><p class="typing-note">${blended.reason}</p></div>` : ""}
+    ${isPasted ? hintHtml : `<p class="typing-note">線索強度：${strengthText[blended.strength]}</p>`}
+    <div${blended.uncertain ? ' class="typing-reference"' : ""}>
+      ${blended.uncertain ? "<small>成分僅供參考</small>" : ""}
+      ${compactComposition(blended.probs)}
+    </div>
     ${blended.mismatch ? rightHeadHtml : ""}
     <details class="layout-turn">
       <summary>${icon("kbd")} 查看打字線索</summary>
     <div class="emo-card-head">
-      <span class="emo-card-title">${shared.right ? "全班準則" : "手寫規則"}的打字節奏線索</span>
+      <span class="emo-card-title">${blended.uncertain ? "成分僅供參考" : "這句的情緒成分"}</span>
       ${blended.mismatch ? "" : rightHeadHtml}
     </div>
-    <div class="comp-stack-bar">${segsHtml}</div>
+    <div class="comp-stack-bar${blended.uncertain ? " typing-reference" : ""}">${segsHtml}</div>
     <div class="comp-legend">${legHtml}</div>
-    </details>${hintHtml}
+    </details>${isShort ? hintHtml : ""}
     <details class="layout-turn community-comparison">
       <summary>手寫規則 vs. 全班資料</summary>
       <div data-community-comparison>${renderCommunityComparison(turn)}</div>
@@ -1654,7 +1680,10 @@ function renderTypedTurnEmoAndReply(turn) {
     isPasted, isShort, keyCount: m.keyCount, pauseCount: m.pauseCount,
     delPct: m.delRatio, relSpd: analysis.rel.relSpd, relDw: analysis.rel.relDw
   };
-  const rep = generateLocalChatbotReply(blended, rec.text, { isVoice: false, typingInfo });
+  const rep = blended.uncertain && turn.uncertainReply
+    ? turn.uncertainReply
+    : generateLocalChatbotReply(blended, rec.text, { isVoice: false, typingInfo, lexical: lex });
+  if (blended.uncertain) turn.uncertainReply = rep;
   replyEl.className = `msg-row ${rep.aware ? "aware" : "bot"}`;
   replyEl.querySelector("[data-reply-av]").className = `mini-av ${rep.aware ? "aware" : ""}`;
   if (!turn.llmReply) {
@@ -1681,11 +1710,9 @@ async function handleTextOnlySend(text) {
       </div>
     </div>`);
 
-  const analysis = TypingCalibrationEngine.analyzeTypingWithClassModel(metrics, {
-    who: whoNow(),
-    text: clean,
-    sessionRefs: sessionTypingSamples
-  }, typingModelState);
+  const who = whoNow();
+  const priorSampleCount = sessionTypingSamples.length;
+  const analysis = analyzeChatTyping(metrics, clean, who, priorSampleCount);
 
   if (!metrics.pasted && metrics.keyCount >= 4 && metrics.msPerChar > 40) {
     sessionTypingSamples.push({ msPerChar: metrics.msPerChar, meanDwell: metrics.meanDwell });
@@ -1704,14 +1731,15 @@ async function handleTextOnlySend(text) {
     </div>`);
 
   const cardEl = replyEl.querySelector("[data-comp-card]");
-  const turn = { modality: "typing", cardEl, replyEl, rec: { text: clean, metrics, identity: VoiceCore.sampleIdentity(whoNow()) }, analysis, llmReply: null };
+  const turn = { modality: "typing", cardEl, replyEl, who, priorSampleCount, rec: { text: clean, metrics, identity: VoiceCore.sampleIdentity(who) }, analysis, llmReply: null };
   registerTurn(turn);
   renderTypedTurnEmoAndReply(turn);
   saveBotSample(turn);
 
-  if ((aiCfg.provider === "gemini" && aiCfg.gemKey.length > 10) || (aiCfg.provider === "openai" && aiCfg.oaiKey.length > 10)) {
-    generateLlmReplyIfReady(null, clean, turn.blended, null).then(llmTxt => {
-      if (llmTxt) {
+  const estimate = turn.blended;
+  if (estimate && !estimate.uncertain && ((aiCfg.provider === "gemini" && aiCfg.gemKey.length > 10) || (aiCfg.provider === "openai" && aiCfg.oaiKey.length > 10))) {
+    generateLlmReplyIfReady(null, clean, estimate, null).then(llmTxt => {
+      if (llmTxt && !turn.blended.uncertain && turn.blended.topEmo === estimate.topEmo && turn.blended.mismatch === estimate.mismatch) {
         turn.llmReply = llmTxt;
         replyEl.querySelector("[data-reply-text]").textContent = llmTxt;
       }
@@ -2003,11 +2031,7 @@ $("syncSheetModelBtn").onclick = async () => {
 
     for (const turn of botTurns) {
       if (turn.modality === "typing") {
-        turn.analysis = TypingCalibrationEngine.analyzeTypingWithClassModel(turn.rec.metrics, {
-          who: whoNow(),
-          text: turn.rec.text,
-          sessionRefs: sessionTypingSamples
-        }, typingModelState);
+        turn.analysis = analyzeChatTyping(turn.rec.metrics, turn.rec.text, turn.who, turn.priorSampleCount);
         renderTypedTurnEmoAndReply(turn);
       } else {
         turn.analysis = ClassCalibrationEngine.analyzeWithClassModel(turn.rec.ac, {

@@ -132,17 +132,22 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     // 去除純語音記號，保留真正字面詞彙意義
-    const clean = txt
+    const words = txt
       .replace(/[（(][^）)]*嘆氣[^）)]*[）)]/g, "")
       .replace(/[…\.～~]+/g, "")
-      .replace(/^(喔|唉|呵)[，,\s]*/g, "")
       .trim();
+    const stripInterjection = text => text.replace(/^(喔|唉|呵)[，,\s]*/, "").trim();
+    const clean = stripInterjection(words);
+    const coldPhrases = /隨便你|隨便啦|你說了算|你高興就好|你開心就好|無所謂|沒差|好啦好啦|是喔|呵呵|喔好|都可以啦/g;
+    const remaining = words.replace(coldPhrases, "｜");
+    const hasColdPhrase = remaining !== words;
+    const wordText = stripInterjection(remaining);
 
     const negPrefixRe = /(?:一點也不|一點都不|根本不|完全不|才不|並不|不太|不是很|沒那麼|沒很|不算|不怎麼|不夠|哪有|怎麼可能|才沒|不|沒|別)(?:太|很|夠|算|怎麼)?$/;
     const hasNegBefore = word => {
-      const idx = clean.indexOf(word);
+      const idx = wordText.indexOf(word);
       if (idx <= 0) return false;
-      const prev = clean.slice(Math.max(0, idx - 6), idx).replace(/[，,\s]/g, "");
+      const prev = wordText.slice(Math.max(0, idx - 6), idx).replace(/[，,\s]/g, "");
       return negPrefixRe.test(prev);
     };
 
@@ -182,23 +187,28 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // 追蹤已經計算的區域避免重疊過度計分，同時偵測否定詞反轉
     for (const w of posWords) {
-      if (!clean.includes(w)) continue;
+      if (!wordText.includes(w)) continue;
       if (hasNegBefore(w)) cNegatedPos++;
       else cPos++;
     }
-    for (const w of greetWords) { if (clean.includes(w)) cGreet++; }
+    for (const w of greetWords) { if (wordText.includes(w)) cGreet++; }
     for (const w of negFlippable) {
-      if (clean.includes(w) && hasNegBefore(w)) {
+      if (wordText.includes(w) && hasNegBefore(w)) {
         // 如「一點都不難」「沒問題」「不用擔心」「不生氣」
         cCalm++;
         if (w === "難" || w === "問題") cPos++;
       }
     }
-    for (const w of calmWords) { if (clean.includes(w)) cCalm++; }
-    for (const w of angWords) { if (clean.includes(w) && !hasNegBefore(w)) cAng++; }
-    for (const w of sadWords) { if (clean.includes(w) && !hasNegBefore(w)) cSad++; }
-    for (const w of anxWords) { if (clean.includes(w) && !hasNegBefore(w)) cAnx++; }
-    for (const w of ironyWords) { if (clean.includes(w)) cIrony++; }
+    for (const w of calmWords) { if (wordText.includes(w)) cCalm++; }
+    for (const w of angWords) { if (wordText.includes(w) && !hasNegBefore(w)) cAng++; }
+    for (const w of sadWords) { if (wordText.includes(w) && !hasNegBefore(w)) cSad++; }
+    for (const w of anxWords) { if (wordText.includes(w) && !hasNegBefore(w)) cAnx++; }
+    for (const w of ironyWords) { if (wordText.includes(w)) cIrony++; }
+
+    // 「隨便啦」也能呼應句中另外說出的挫折；「喔好，收到」則有明確的確認語。
+    if (hasColdPhrase && cSad > 0) cSad++;
+    const coldReading = hasColdPhrase && !cSad && !cAng && !cAnx && !cCalm;
+    const hasNegativeKeyword = Boolean(hasColdPhrase || cSad || cAng || cAnx || cIrony || cNegatedPos);
 
     let probs;
     let lexSummary = "字面接近一般平靜日常陳述";
@@ -207,7 +217,11 @@ document.addEventListener("DOMContentLoaded", () => {
         "喜悅興奮": 0, "真誠溫暖": 0, "平靜中性": 0, "冷淡敷衍": 0, "反諷嘲弄": 0,
         "憤怒激動": 0, "壓抑不滿": 0, "委屈難過": 0, "疲倦無奈": 0, "焦慮猶豫": 0
       };
-      if (cNegatedPos > 0 && cPos === 0) {
+      if (coldReading) {
+        p["冷淡敷衍"] = 75;
+        p["平靜中性"] = 25;
+        lexSummary = "這句用了常見的冷淡或敷衍說法";
+      } else if (cNegatedPos > 0 && cPos === 0) {
         p["壓抑不滿"] = 48;
         p["委屈難過"] = 24;
         p["冷淡敷衍"] = 18;
@@ -265,7 +279,11 @@ document.addEventListener("DOMContentLoaded", () => {
       probs = normalizeProbMap(p, Object.keys(p), "平靜中性");
     } else {
       const p = { "真心開心": 0, "平靜自然": 0, "冷淡嘲諷": 0, "激動生氣": 0, "放棄委屈": 0 };
-      if (cNegatedPos > 0 && cPos === 0) {
+      if (coldReading) {
+        p["冷淡嘲諷"] = 75;
+        p["平靜自然"] = 25;
+        lexSummary = "這句用了常見的冷淡或敷衍說法";
+      } else if (cNegatedPos > 0 && cPos === 0) {
         p["放棄委屈"] = 46;
         p["激動生氣"] = 30;
         p["冷淡嘲諷"] = 14;
@@ -320,8 +338,54 @@ document.addEventListener("DOMContentLoaded", () => {
       probs = normalizeProbMap(p, Object.keys(p), "平靜自然");
     }
 
-    const matchedKeyword = (cPos + cGreet + cCalm + cAng + cSad + cAnx + cIrony + cNegatedPos) > 0;
-    return { hasLexical: true, matchedKeyword, cleanText: clean, lexSummary, probs };
+    const matchedKeyword = hasColdPhrase || (cPos + cGreet + cCalm + cAng + cSad + cAnx + cIrony + cNegatedPos) > 0;
+    return { hasLexical: true, matchedKeyword, hasNegativeKeyword, cleanText: clean, lexSummary, probs };
+  }
+
+  const conservativeTypingProbs = Object.freeze({
+    "真心開心": 15, "平靜自然": 60, "冷淡嘲諷": 10, "激動生氣": 5, "放棄委屈": 10
+  });
+
+  function typingEvidencePolicy({ pasted, keyCount, charCount, hasSyncedBaseline, priorSampleCount,
+                                  usedCommunityModel, matchedKeyword }) {
+    if (pasted || keyCount < 2) return { strength: "none", rhythmWeight: 0, rhythmShare: 0 };
+    const isShort = keyCount < 8 || charCount <= 3;
+    let strength = "weak", rhythmWeight = matchedKeyword ? 35 : 60, rhythmShare = 0.5;
+    if (usedCommunityModel) {
+      strength = "strong";
+      rhythmWeight = matchedKeyword ? 78 : 100;
+      rhythmShare = 1;
+    } else if (hasSyncedBaseline || priorSampleCount >= 3) {
+      strength = "medium";
+      rhythmWeight = matchedKeyword ? 55 : 80;
+      rhythmShare = 0.75;
+    }
+    if (isShort) rhythmWeight = Math.min(rhythmWeight, strength === "weak" ? 30 : 50);
+    return { strength, rhythmWeight, rhythmShare };
+  }
+
+  function blendChatTyping(metrics, lex, rawRhythm, reference) {
+    const { strength, rhythmWeight, rhythmShare } = typingEvidencePolicy({
+      ...metrics, ...reference, matchedKeyword: lex.matchedKeyword
+    });
+    const keys = Object.keys(conservativeTypingProbs);
+    const adjusted = Object.fromEntries(keys.map(k =>
+      [k, rhythmShare * (rawRhythm?.[k] || 0) + (1 - rhythmShare) * conservativeTypingProbs[k]]
+    ));
+    const detectMismatch = lex.matchedKeyword && (strength === "medium" || strength === "strong");
+    const blended = blendTypingTracks({
+      keys, lexicalProbs: lex.matchedKeyword ? lex.probs : conservativeTypingProbs,
+      vocalProbs: rawRhythm, adjustedRhythm: adjusted, vocalWeightPct: rhythmWeight, detectMismatch
+    });
+    if (detectMismatch && metrics.keyCount >= 6 &&
+        ["真心開心", "平靜自然"].includes(blended.lexTopEmo) &&
+        ["放棄委屈", "冷淡嘲諷", "激動生氣"].includes(blended.vocTopEmo) &&
+        rawRhythm[blended.vocTopEmo] >= 38) blended.mismatch = true;
+    const missingClues = strength === "weak" && !lex.matchedKeyword;
+    const uncertain = missingClues || blended.probs[blended.topEmo] < 40;
+    const reason = missingClues ? "這句沒有明顯的情緒字，也還沒有你平常的打字節奏可以比。"
+      : uncertain ? "這句的線索分散在幾種心情，還看不出哪一種比較明顯。" : "";
+    return { ...blended, strength, uncertain, reason };
   }
 
   function blendTypingTracks(opts) {
@@ -336,6 +400,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const hasLexical = opts.hasLexical !== false;
     const hintMismatch = Boolean(opts.hintMismatch);
 
+    const rhythmForMix = opts.adjustedRhythm || voc;
+    const detectMismatch = hasLexical && opts.detectMismatch !== false;
     const lexTopEmo = keys.slice().sort((a, b) => lex[b] - lex[a])[0];
     const vocTopEmo = keys.slice().sort((a, b) => voc[b] - voc[a])[0];
 
@@ -345,7 +411,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (mode === "emo5") {
       const lexPosCalm = lex["真心開心"] + lex["平靜自然"];
       const vocNeg = voc["冷淡嘲諷"] + voc["激動生氣"] + voc["放棄委屈"];
-      if (hasLexical && lexPosCalm >= 52 && ((vocTopEmo !== "真心開心" && vocTopEmo !== "平靜自然" && vocNeg >= 48) || hintMismatch)) {
+      if (detectMismatch && lexPosCalm >= 52 && ((vocTopEmo !== "真心開心" && vocTopEmo !== "平靜自然" && vocNeg >= 48) || hintMismatch)) {
         if (voc["放棄委屈"] > voc["冷淡嘲諷"] && voc["放棄委屈"] >= 28) conflictType = "polite_hurt";
         else if (voc["激動生氣"] >= 45 && lex["真心開心"] < 40) conflictType = "suppressed_anger";
         else conflictType = "sarcasm";
@@ -356,7 +422,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const vocCold = voc["反諷嘲弄"] + voc["冷淡敷衍"] + voc["壓抑不滿"];
       const vocHurt = voc["委屈難過"] + voc["疲倦無奈"] + voc["焦慮猶豫"];
       const vocNeg = vocCold + vocHurt + voc["憤怒激動"];
-      if (hasLexical && lexPosCalm >= 52 && ((vocTopEmo !== "喜悅興奮" && vocTopEmo !== "真誠溫暖" && vocTopEmo !== "平靜中性" && vocNeg >= 48) || hintMismatch)) {
+      if (detectMismatch && lexPosCalm >= 52 && ((vocTopEmo !== "喜悅興奮" && vocTopEmo !== "真誠溫暖" && vocTopEmo !== "平靜中性" && vocNeg >= 48) || hintMismatch)) {
         conflictType = vocHurt > vocCold ? "polite_hurt" : "sarcasm";
       }
     }
@@ -366,7 +432,7 @@ document.addEventListener("DOMContentLoaded", () => {
       // 未取得逐字文字前（例如免金鑰實錄／上傳），不混入「平靜中性 70%」假文字先驗，100% 呈現聲波真實情緒分布
       for (const k of keys) raw[k] = voc[k];
     } else {
-      for (const k of keys) raw[k] = beta * lex[k] + alpha * voc[k];
+      for (const k of keys) raw[k] = beta * lex[k] + alpha * rhythmForMix[k];
 
       // 只有當 0 < w < 100 且存在雙軌反差時才產生交叉加成；w=0 精確回傳 lex，w=100 精確回傳 voc
       if (w > 0 && w < 100 && conflictType !== "none") {
@@ -1294,6 +1360,8 @@ document.addEventListener("DOMContentLoaded", () => {
     rangeTrackStyle,
     normalizeProbMap,
     analyzeChineseLexical,
+    typingEvidencePolicy,
+    blendChatTyping,
     blendDualTrack,
     extractProsodyFeatures,
     scoreContinuousProsody,
