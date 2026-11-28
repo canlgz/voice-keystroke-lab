@@ -2,6 +2,10 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
+<script>
+// 網站入口：直接開根目錄（網址沒有寫 index.html）時，帶到第一站「① 聲音校準室」；頁籤連到的 index.html 仍是本頁。保留網址參數（?room= 等）。
+if (/^https?:$/.test(location.protocol) && !/index\.html$/.test(location.pathname)) location.replace("語調情緒解析室.html" + location.search + location.hash);
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>話中有話實驗</title>
 <link rel="stylesheet" href="共用.css?v=4.16">
