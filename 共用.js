@@ -1445,10 +1445,10 @@ window.TypingCommunityUI = (() => {
   const uploadedAudioUids = new Set();
   const uploadStates = new Map();
   const uploadStateText = {
-    sending: "已存在這台裝置，正在送到全班…",
-    sent: "✓ 已存檔，並送到全班",
-    pending: "已存在這台裝置，還沒送到全班；網路恢復或下次開這一頁時會自動補送",
-    local: "已存在這台裝置（目前沒有連到全班雲端）"
+    sending: "已存在這台裝置，正在送到雲端…",
+    sent: "✓ 已存檔，並送到雲端",
+    pending: "已存在這台裝置，還沒送到雲端；網路恢復或下次開這一頁時會自動補送",
+    local: "已存在這台裝置（目前沒有連到雲端）"
   };
   // 純函式：只有雲端明確回 ok 且同 uid 已不在佇列，才能宣告送達。
   function uploadState(result = {}, queued = false) {

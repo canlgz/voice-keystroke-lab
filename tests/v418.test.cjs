@@ -5,10 +5,10 @@ const {read, stationHarness, metric} = require('./typing-station-dom.cjs');
 const {VoiceCorrection, correctionDOM} = require('./correction-dom.cjs');
 const ChatFlow = require('../話中有話流程.js');
 const texts = {
-  sending:'已存在這台裝置，正在送到全班…',
-  sent:'✓ 已存檔，並送到全班',
-  pending:'已存在這台裝置，還沒送到全班；網路恢復或下次開這一頁時會自動補送',
-  local:'已存在這台裝置（目前沒有連到全班雲端）'
+  sending:'已存在這台裝置，正在送到雲端…',
+  sent:'✓ 已存檔，並送到雲端',
+  pending:'已存在這台裝置，還沒送到雲端；網路恢復或下次開這一頁時會自動補送',
+  local:'已存在這台裝置（目前沒有連到雲端）'
 };
 const copy = x => JSON.parse(JSON.stringify(x));
 const tick = () => new Promise(resolve => setImmediate(resolve));
@@ -97,7 +97,7 @@ test('v4.18 送失敗留佇列 → online 補送成功；同 uid 所有狀態行
   for(const node of [first,second]){assert.equal(node.textContent,texts.sent);assert.equal(node.hidden,false);}
   assert.equal(other.textContent,'');assert.equal(other.hidden,true);
   assert.deepEqual(record,{uid:'r',emotionFeedback:'fits',confirmedEmotion:'平靜自然'});
-  assert.match(h.correction.saveStatus(record),/data-save-status="r" role="status" >✓ 已存檔，並送到全班/);
+  assert.match(h.correction.saveStatus(record),/data-save-status="r" role="status" >✓ 已存檔，並送到雲端/);
 });
 
 test('v4.18 HTTP 成功但回應沒有 ok，仍是 pending；60 秒後自動補送',async()=>{
