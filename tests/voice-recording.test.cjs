@@ -41,7 +41,7 @@ async function runHandler(page, metrics, opts, priorRecord = false) {
    sampleIdentity(){effects.writes++;return {};},
    hasLocalStt:()=>false,probeLocalStt:async()=>false},
   measureAudioAcoustics:()=>metrics,analyzePhysicalAcoustics:()=>({metrics,contour:{}}),
-  appendChatHtml:()=>element(),stopPreviewAudio(){},renderChatStepBar(){},renderReport(){},
+  updateTurnLayout(){},appendChatHtml:()=>element(),stopPreviewAudio(){},renderChatStepBar(){},renderReport(){},
   whoNow:()=> '同學',timeNow:()=> '12:00',esc:String,
   localFallbackAnalyze:stopAtAnalysis,getDefaultEngineSpec:stopAtAnalysis,
   ClassCalibrationEngine:{analyzeWithClassModel:stopAtAnalysis},

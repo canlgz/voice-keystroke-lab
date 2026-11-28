@@ -590,3 +590,87 @@
   .voice-correction .correction-choices { grid-template-columns:minmax(0,1fr); }
   .voice-correction .correction-emotions { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+
+/* ④ 同一句的對話與分析共用一張卡，窄螢幕時卡片回到訊息下方。 */
+.line-side, .line-analysis-button { display:none; }
+
+@media (min-width:1180px) {
+  .line-stage {
+    display:grid;
+    grid-template-columns:minmax(280px,1fr) minmax(380px,460px) minmax(310px,1.1fr);
+    grid-template-rows:minmax(0,1fr);
+    gap:20px;
+    width:100%;
+    max-width:1400px;
+    margin-inline:auto;
+  }
+  .line-chat .community-progress { display:none; }
+  .line-side {
+    display:flex;
+    flex-direction:column;
+    min-width:0;
+    min-height:0;
+    overflow:hidden;
+    border:1px solid var(--line);
+    border-radius:var(--r);
+    background:var(--surface);
+    box-shadow:0 6px 20px rgba(15,23,42,.08);
+  }
+  .line-side > h2 {
+    margin:0;
+    padding:14px 16px;
+    border-bottom:1px solid var(--line);
+    background:var(--surface-2);
+    color:var(--ink);
+    font-size:18px;
+    line-height:1.45;
+  }
+  .line-side-body {
+    padding:14px 16px;
+    overflow:auto;
+    overscroll-behavior:contain;
+    overflow-wrap:anywhere;
+    font-size:14px;
+  }
+  #analysisEmpty { margin:0; color:var(--mute); }
+  #analysisStatus { margin:0; font-weight:650; }
+  #analysisStatus:not(:empty) { margin-bottom:12px; }
+  .line-side .line-emo-card {
+    width:100%;
+    padding:0;
+    border:0;
+    box-shadow:none;
+    background:var(--surface);
+  }
+  .line-side .community-map-layout { grid-template-columns:minmax(0,1fr); }
+  .line-side .line-emo-card :is(.emo-card-title,.emo-conflict-pill,.emo-rhythm-meta,.emo-short-hint,.comp-legend,
+    .va-compact-meta,.va-title span,.va-checks span,.va-checks strong,.va-result small,.va-next,.va-method,.va-detail,.va-feedback,small) {
+    font-size:13px;
+  }
+  .line-side :is(summary,button,select), .line-menu > summary { min-height:32px; }
+  .line-side summary { align-content:center; }
+  .line-analysis-button {
+    display:inline-block;
+    min-height:32px;
+    padding:3px 8px;
+    border:0;
+    border-radius:var(--r-sm);
+    background:transparent;
+    color:var(--ink);
+    font:inherit;
+    font-size:13px;
+    text-decoration:underline;
+    text-underline-offset:3px;
+    cursor:pointer;
+  }
+  .line-analysis-button[aria-pressed="true"] { background:var(--accent-soft); font-weight:650; }
+  .line-analysis-button:focus-visible { outline:3px solid var(--ink); outline-offset:2px; }
+  .msg-row[data-selected] [data-reply-text] { outline:2px solid #506c91; outline-offset:1px; }
+  .line-chat .voice-msg { min-width:0; }
+  .line-chat :is(.line-av,.mini-av,.line-mic-btn:not(.rec)) { color:var(--ink); }
+  .line-chat .line-menu .community-note { color:#e2e8f0; }
+  .line-chat .msg-meta { color:var(--ink); text-shadow:none; font-size:13px; }
+  .line-chat .line-date-chip { background:#405874; font-size:13px; }
+  .line-page .ver-pill, .line-chat :is(.line-sub,.line-ghost-btn,.dock-err,.community-status) { font-size:13px; }
+  .line-chat .line-ghost-btn { min-height:32px; }
+}

@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>全班教出來的小聆</title>
-<link rel="stylesheet" href="共用.css?v=4.19">
-<script src="雲端設定.js?v=4.19"></script>
-<script src="打字共同模型.js?v=4.19"></script>
-<script src="共用.js?v=4.19"></script>
-<script src="打字判讀.js?v=4.19"></script>
-<script src="共同模型.js?v=4.19"></script>
+<link rel="stylesheet" href="共用.css?v=4.20">
+<script src="雲端設定.js?v=4.20"></script>
+<script src="打字共同模型.js?v=4.20"></script>
+<script src="共用.js?v=4.20"></script>
+<script src="打字判讀.js?v=4.20"></script>
+<script src="共同模型.js?v=4.20"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -26,7 +26,7 @@
     border:1px solid var(--line); border-radius:6px; padding:2px 8px; font-variant-numeric:tabular-nums;
   }
 
-  /* ===== 置中純 LINE 聊天室舞台 ===== */
+  /* LINE 聊天室的單欄基礎版面 */
   .line-stage {
     flex:1;
     min-height:0;
@@ -394,13 +394,13 @@
     .msg-row { max-width:94%; }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.19">
+<link rel="stylesheet" href="編排.css?v=4.20">
 </head>
 <body class="line-page">
 
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">④</span><div class="page-heading-copy"><h1>全班教出來的小聆</h1><span class="page-subtitle">大家的資料，教會了它什麼？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.19</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.20</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html"><i data-ic="wave"></i> ① 聲音校準室</a>
     <a href="index.html"><i data-ic="mic"></i> ② 話中有話實驗</a>
@@ -416,6 +416,14 @@
 </header>
 
 <main class="line-stage">
+  <aside class="line-side" aria-labelledby="analysisTitle">
+    <h2 id="analysisTitle">這一句，小聆怎麼看</h2>
+    <div class="line-side-body" id="analysisBody">
+      <p id="analysisStatus" aria-live="polite" aria-atomic="true"></p>
+      <p id="analysisEmpty">跟小聆說一句話或打一句字，這裡會出現它對那一句的看法。</p>
+      <div id="analysisCards"></div>
+    </div>
+  </aside>
   <section class="line-chat" aria-label="小聆聊天室">
     <div class="line-header">
       <div class="line-av" aria-hidden="true">聆</div>
@@ -440,24 +448,26 @@
 
     <details class="community-progress" id="communityProgress">
       <summary><span id="communityProgressSummary">小聆現在的位置｜讀取中…</span></summary>
-      <div class="community-progress-body">
+      <div class="community-progress-body" id="mapOverlay">
         <div class="community-map-heading"><b>小聆現在的位置</b><button type="button" id="closeCommunityProgress" aria-label="關閉小聆位置圖">關閉</button></div>
-        <div class="community-map-layout">
-          <div id="communityMapChart" class="community-map-chart"></div>
-          <div class="community-map-info">
-            <section aria-labelledby="communityVoiceTitle">
-              <h2 id="communityVoiceTitle">○ 語音小聆</h2>
-              <div id="communityProgressMetrics" hidden></div>
-              <p id="communityProgressState" role="status">正在讀取全班進度…</p>
-            </section>
-            <section aria-labelledby="communityTypingTitle">
-              <h2 id="communityTypingTitle">◇ 打字小聆</h2>
-              <div id="communityTypingMetrics" hidden></div>
-              <p id="communityTypingState" role="status">正在讀取全班打字進度…</p>
-            </section>
+        <div id="communityMapContent">
+          <div class="community-map-layout">
+            <div id="communityMapChart" class="community-map-chart"></div>
+            <div class="community-map-info">
+              <section aria-labelledby="communityVoiceTitle">
+                <h2 id="communityVoiceTitle">○ 語音小聆</h2>
+                <div id="communityProgressMetrics" hidden></div>
+                <p id="communityProgressState" role="status">正在讀取全班進度…</p>
+              </section>
+              <section aria-labelledby="communityTypingTitle">
+                <h2 id="communityTypingTitle">◇ 打字小聆</h2>
+                <div id="communityTypingMetrics" hidden></div>
+                <p id="communityTypingState" role="status">正在讀取全班打字進度…</p>
+              </section>
+            </div>
           </div>
+          <p class="community-map-note">進到右上角還要再過三關才啟用：滿 50 筆、每種語氣至少 3 位同學、每種語氣都不能太差。這是工程門檻，不是準確率保證。</p>
         </div>
-        <p class="community-map-note">進到右上角還要再過三關才啟用：滿 50 筆、每種語氣至少 3 位同學、每種語氣都不能太差。這是工程門檻，不是準確率保證。</p>
       </div>
     </details>
 
@@ -476,6 +486,10 @@
       <div class="dock-err" id="dockErr"></div>
     </div>
   </section>
+  <aside class="line-side" aria-labelledby="positionTitle">
+    <h2 id="positionTitle">小聆現在的位置</h2>
+    <div class="line-side-body" id="wideMapSlot"></div>
+  </aside>
 </main>
 
 <script>
@@ -1137,9 +1151,83 @@ function appendChatHtml(html) {
   return el;
 }
 
+let wideChat = false;
+let selectedTurn = null;
+let analysisPending = false;
+
+function updateTurnLayout() {
+  const current = analysisPending ? null : selectedTurn;
+  const cards = $("analysisCards");
+  for (const turn of botTurns) {
+    const selected = turn === current;
+    const parent = wideChat ? cards : turn.analysisButton.parentNode;
+    if (turn.cardEl.parentNode !== parent) parent.appendChild(turn.cardEl);
+    turn.cardEl.hidden = wideChat && !selected;
+    turn.analysisButton.setAttribute("aria-pressed", String(selected));
+    const label = selected ? "正在看這一句" : "看這一句的分析";
+    if (turn.analysisButton.textContent !== label) turn.analysisButton.textContent = label;
+    turn.replyEl.toggleAttribute("data-selected", selected);
+  }
+
+  let status = "";
+  if (analysisPending) {
+    status = `第 ${botTurns.length + 1} 句・語音：正在看這一句…`;
+  } else if (current) {
+    const voice = current.modality === "voice";
+    const words = voice ? current.rec.transcript : current.rec.text;
+    status = `第 ${botTurns.indexOf(current) + 1} 句・${voice ? "語音" : "打字"}：${words ? `「${words}」` : "（沒有辨識到文字）"}`;
+  }
+  if ($("analysisStatus").textContent !== status) {
+    $("analysisStatus").textContent = status;
+    $("analysisBody").scrollTop = 0;
+  }
+  $("analysisEmpty").hidden = Boolean(status);
+  openWideCardDetails();
+}
+
+// 左欄空間夠，分析卡裡收合的細節（打字線索、比較、回饋）直接攤開，不用再點一次。
+function openWideCardDetails() {
+  if (!wideChat) return;
+  $("analysisCards")?.querySelectorAll?.("details:not([open])").forEach(d => { d.open = true; });
+}
+if (typeof MutationObserver !== "undefined" && typeof document !== "undefined" && document.getElementById) {
+  const host = document.getElementById("analysisCards");
+  if (host) new MutationObserver(openWideCardDetails).observe(host, { childList: true, subtree: true });
+}
+
+function selectTurn(turn) {
+  analysisPending = false;
+  selectedTurn = turn;
+  updateTurnLayout();
+}
+
+function registerTurn(turn) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "line-analysis-button";
+  button.setAttribute("aria-controls", "analysisCards");
+  button.onclick = () => selectTurn(turn);
+  turn.cardEl.before(button);
+  turn.analysisButton = button;
+  botTurns.push(turn);
+  selectTurn(turn);
+}
+
+function setChatLayout(wide) {
+  wideChat = wide;
+  const content = $("communityMapContent");
+  const parent = wide ? $("wideMapSlot") : $("mapOverlay");
+  if (content.parentNode !== parent) parent.appendChild(content);
+  if (wide) $("communityProgress").open = false;
+  updateTurnLayout();
+  sizeCommunityProgress();
+}
+
 function resetBotChat() {
   if (mediaRecorder && mediaRecorder.state === "recording") abortActiveRecording();
   botTurns = [];
+  $("analysisCards").replaceChildren();
+  selectTurn(null);
   recentBotReplies = [];
   $("chatFeed").innerHTML = `<div class="line-date-chip">今天</div>`;
   appendChatHtml(`
@@ -1148,7 +1236,7 @@ function resetBotChat() {
       <div class="msg-col">
         <div class="bubble-line-wrap">
           <div class="bubble">
-            嗨！我是<b>小聆</b> 👋 直接按下「說話」或打字跟我聊聊都行——說話會依<b>語音聲調</b>、打字會依你的<b>打字節奏（按鍵停留・停頓・刪改）</b>，先回應你的內容，下一行再列出候選線索。雲端收集開啟時，錄音、文字、節奏與回饋會送到老師的雲端，供改善判讀。
+            嗨！我是<b>小聆</b> 👋 直接按下「說話」或打字跟我聊聊都行——說話會依<b>語音聲調</b>、打字會依你的<b>打字節奏（按鍵停留・停頓・刪改）</b>，先回應你的內容，也會列出這一句的判讀線索。雲端收集開啟時，錄音、文字、節奏與回饋會送到老師的雲端，供改善判讀。
           </div>
           <div class="msg-meta"><span>${timeNow()}</span></div>
         </div>
@@ -1263,7 +1351,7 @@ function saveBotSample(turn, wav16kB64 = "") {
   r.identity ||= VoiceCore.sampleIdentity(whoNow(), r.baseline);
   const voice = turn.modality !== "typing";
   const record = {...r.identity, uid:r.uid, timestamp:r.timestamp, who:whoNow(), sourceLabel:"機器人直接實測",
-    sceneId:"bot", sceneName:"自由對話", isPreset:false, inputMode:voice?r.inputMode:"typing", modality:voice?"voice":"typing",
+    sceneId:"bot", sceneName:"自由對話", isPreset:Boolean(r.isPreset), inputMode:voice?r.inputMode:"typing", modality:voice?"voice":"typing",
     transcript:voice?r.transcript:r.text, typedText:voice?undefined:r.text, acoustics:voice?r.ac:undefined, ...(voice?{}:r.metrics),
     modelVersion:voice?(turn.analysis.modelVersion || "voice-evidence-v2"):(turn.analysis.modelVersion || "typing-v4.7"), vocalWeight:turn.blended?.vocalWeight, effectiveVocalWeight:turn.blended?.vocalWeight,
     topEmo:turn.blended?.topEmo, probs:turn.blended?.probs, vocalProbs:voice?turn.analysis.vocalProbs:undefined,
@@ -1313,9 +1401,14 @@ async function handleBotAudio(blob, opts = {}) {
       <div class="msg-col"><div class="bubble typing-ind">• • •</div></div>
     </div>`);
 
-  const actx = new (window.AudioContext || window.webkitAudioContext)();
+  analysisPending = true;
+  updateTurnLayout();
+  const conversation = botTurns;
+  let actx;
   try {
+    actx = new (window.AudioContext || window.webkitAudioContext)();
     const audioBuf = await actx.decodeAudioData(await blob.arrayBuffer());
+    if (conversation !== botTurns) return;
     const prep = VoiceCore.prepareAudioForAI(audioBuf, 24000);
     const ac = VoiceCore.extractProsodyFeatures(prep.trimmedSamples, prep.sr, prep.rawMetrics).metrics;
     if (opts.inputMode === "microphone" && !opts.isPreset) {
@@ -1340,6 +1433,7 @@ async function handleBotAudio(blob, opts = {}) {
         transcript = opts.browserSttText;
       }
     }
+    if (conversation !== botTurns) return;
     if (manualHint && $("manualTextInp")) $("manualTextInp").value = "";
 
     const sttEl = userRow.querySelector("[data-stt]");
@@ -1370,8 +1464,8 @@ async function handleBotAudio(blob, opts = {}) {
       </div>`);
 
     const cardEl = replyEl.querySelector("[data-comp-card]");
-    const turn = { modality: "voice", cardEl, replyEl, rec: { transcript, ac, baseline, isPreset: false, inputMode: opts.inputMode || "upload" }, analysis, llmReply: null };
-    botTurns.push(turn);
+    const turn = { modality: "voice", cardEl, replyEl, rec: { transcript, ac, baseline, isPreset: Boolean(opts.isPreset), inputMode: opts.inputMode || "upload" }, analysis, llmReply: null };
+    registerTurn(turn);
     renderTurnEmoAndReply(turn);
     saveBotSample(turn, VoiceCore.encodeWavBase64FromFloat(prep.trimmedSamples, prep.sr, 16000));
 
@@ -1386,6 +1480,7 @@ async function handleBotAudio(blob, opts = {}) {
 
     $("chatFeed").scrollTop = $("chatFeed").scrollHeight;
   } catch (err) {
+    if (conversation !== botTurns) return;
     botTyping.remove();
     appendChatHtml(`
       <div class="msg-row bot">
@@ -1399,7 +1494,11 @@ async function handleBotAudio(blob, opts = {}) {
     $("dockErr").textContent = "音訊解析失敗：" + err.message;
     $("dockErr").style.display = "block";
   } finally {
-    actx.close().catch(() => {});
+    actx?.close().catch(() => {});
+    if (analysisPending) {
+      analysisPending = false;
+      updateTurnLayout();
+    }
     busy = false;
   }
 }
@@ -1606,7 +1705,7 @@ async function handleTextOnlySend(text) {
 
   const cardEl = replyEl.querySelector("[data-comp-card]");
   const turn = { modality: "typing", cardEl, replyEl, rec: { text: clean, metrics, identity: VoiceCore.sampleIdentity(whoNow()) }, analysis, llmReply: null };
-  botTurns.push(turn);
+  registerTurn(turn);
   renderTypedTurnEmoAndReply(turn);
   saveBotSample(turn);
 
@@ -1814,9 +1913,10 @@ function initCommunityMapPanel() {
       closeCommunityProgress();
     }
   });
-  const resize = new ResizeObserver(sizeCommunityProgress);
+  const resize = new ResizeObserver(() => requestAnimationFrame(sizeCommunityProgress));
   resize.observe($("communityProgress").closest(".line-chat"));
   resize.observe($("chatFeed"));
+  resize.observe($("communityMapChart"));
   sizeCommunityProgress();
 }
 
@@ -1860,6 +1960,9 @@ async function refreshCommunityModel() {
 }
 $("refreshCommunityBtn").onclick = refreshCommunityModel;
 initCommunityMapPanel();
+const chatLayoutQuery = window.matchMedia("(min-width: 1180px)");
+chatLayoutQuery.addEventListener("change", event => setChatLayout(event.matches));
+setChatLayout(chatLayoutQuery.matches);
 refreshCommunityModel();
 setInterval(refreshCommunityModel, 300000);
 

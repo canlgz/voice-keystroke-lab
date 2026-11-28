@@ -49,7 +49,7 @@ test('v4.16 兩頁渲染與綁定使用同一套程式，支援校正卡本身�
     h.buttons[1].onclick();assert.equal(writes.length,0);h.tones[0].onclick();
     assert.deepEqual(writes,[['differs','真心開心']]);
   }
-  for(const file of ['index.html','語調情緒解析室.html']) assert.match(read(file),/語音校正.js\?v=4.19/);
+  for(const file of ['index.html','語調情緒解析室.html']) assert.match(read(file),/語音校正.js\?v=4.20/);
 });
 
 test('v4.16 聲音校準室沒有拉桿、快選、匯流卡、補字欄及文字／融合比較欄',()=>{

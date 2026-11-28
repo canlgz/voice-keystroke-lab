@@ -63,6 +63,7 @@ try {
   sessionId = (await call('Target.attachToTarget', { targetId: target.targetId, flatten: true }, null)).sessionId;
   await call('Fetch.enable', { patterns: [{ urlPattern: '*' }] });
   await call('Runtime.enable'); await call('Page.enable');
+  await call('Emulation.setDeviceMetricsOverride', { width:1280, height:720, deviceScaleFactor:1, mobile:false });
   await call('Page.navigate', { url: origin + '/' + encodeURIComponent('情緒對話機器人.html') + '?cloud=off' });
   await wait('!!window.ClassroomCloud && document.querySelector("#communityProgressState").textContent.includes("沒有連線")');
   assert.equal(await ev('document.querySelector("#communityProgress").open'), false);
@@ -99,6 +100,9 @@ try {
   assert.match(await ev('botTurns[0].cardEl.querySelector("[data-community-eligibility]").textContent'), /✓/);
   assert.equal(await ev('JSON.parse(localStorage.getItem("bot-measurements-v1")).length'), 3);
   await ev(`await handleTextOnlySend('謝謝同學幫忙')`);
+  assert(await ev(`botTurns[0].cardEl.hidden && !botTurns[1].cardEl.hidden &&
+    botTurns[1].analysisButton.getAttribute('aria-pressed')==='true' &&
+    botTurns[1].cardEl.parentNode===$('analysisCards')`));
   assert.match(await ev('botTurns[1].cardEl.querySelector("[data-community-eligibility]").textContent'), /是貼上的/);
   assert.match(await ev('document.querySelector("#communityTypingCount").textContent'), /已存 2 輪/);
   await ev(`ClassroomCloud.fetchCommunityModel=async()=>({ok:true,status:${JSON.stringify({ ...status, users: 10, usableSamples: 50, passed: true })},model:${JSON.stringify(model)}});await refreshCommunityModel()`);
@@ -133,30 +137,61 @@ try {
 
   // Measure inside cards as well as the document; overflow:hidden must not mask a clipped grid.
   await ev(`renderCommunityProgress(${JSON.stringify({ ...status, users: 10, usableSamples: 50, passed: true })},true,{model:${JSON.stringify(typingModel)},status:${JSON.stringify(typingStatus)}})`);
-  for (const width of [320, 375, 768, 1024, 1280, 1440]) {
-    await call('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
-    const feedBefore = await ev(`document.querySelector('#communityProgress').open=false;document.querySelector('#chatFeed').getBoundingClientRect().height`);
-    for (const open of [false, true]) {
-      await ev(`document.querySelector('#communityProgress').open=${open};document.querySelectorAll('.community-comparison').forEach(el=>el.open=${open});botTurns[0].cardEl.querySelector('.va-detail').open=${open};document.querySelector('#chatFeed').scrollTop=0`);
-      assert(await ev(`document.documentElement.scrollWidth<=innerWidth && Array.from(document.querySelectorAll('.line-chat,.line-feed,.line-emo-card,.community-comparison-grid,.community-progress-body')).every(el=>el.scrollWidth<=el.clientWidth+1)`), `horizontal overflow at ${width}, open=${open}`);
-      // Native toggle paints first; the panel is absolute and must never resize the feed.
+  await ev(`window.originalCards=botTurns.map(turn=>turn.cardEl);window.originalMap=$('communityMapContent')`);
+  for (const width of [320, 375, 768, 1024, 1179, 1180, 1280, 1440, 1920, 375]) {
+    await call('Emulation.setDeviceMetricsOverride', { width, height: width === 1280 ? 720 : width === 1920 ? 1080 : width === 375 ? 667 : 900, deviceScaleFactor: 1, mobile: false });
+    const wide = width >= 1180;
+    await wait(`wideChat === ${wide}`);
+    assert(await ev(`botTurns.every((turn,i)=>turn.cardEl===originalCards[i]) &&
+      document.querySelectorAll('.line-emo-card').length===originalCards.length &&
+      document.querySelectorAll('#communityMapContent').length===1 && originalMap===$('communityMapContent')`));
+    assert(await ev(`document.querySelector('.line-dock').getBoundingClientRect().bottom<=innerHeight+1`));
+    if (wide) {
+      assert(await ev(`originalMap.parentNode===$('wideMapSlot') && !$('communityProgress').getClientRects().length &&
+        !document.querySelector('.line-chat .line-emo-card') &&
+        document.querySelector('.line-chat').getBoundingClientRect().height>0 &&
+        [...document.querySelectorAll('.line-side')].every(side=>Math.abs(side.clientHeight-document.querySelector('.line-chat').clientHeight)<=1)`));
+      // Select a voice turn from the keyboard, then exercise its original feedback binding in the side panel.
+      await ev('botTurns[0].analysisButton.focus()');
+      await call('Input.dispatchKeyEvent', {type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
+      await call('Input.dispatchKeyEvent', {type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
+      assert(await ev(`botTurns[0].analysisButton.getAttribute('aria-pressed')==='true' &&
+        botTurns[0].analysisButton.getBoundingClientRect().height>=32 &&
+        $('analysisStatus').textContent.startsWith('第 1 句・語音') &&
+        botTurns.every((turn,i)=>turn.cardEl.hidden===(i!==0))`));
+      await ev(`originalCards[0].querySelectorAll('details').forEach(d=>d.open=true);
+        originalCards[0].querySelector('[data-emotion-feedback=unsure]').click()`);
+      assert.match(await ev("originalCards[0].querySelector('[data-community-eligibility]').textContent"), /說不準/);
       await ev('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');
-      assert.equal(await ev(`document.querySelector('#chatFeed').getBoundingClientRect().height`), feedBefore);
-      assert(await ev('document.documentElement.scrollHeight<=innerHeight+1'), `whole-page vertical overflow at ${width}`);
-      if (open) {
-        const metrics = await ev(`(() => {
-          const panel=document.querySelector('.community-progress-body').getBoundingClientRect();
-          const chat=document.querySelector('.line-chat').getBoundingClientRect();
-          const dock=document.querySelector('.line-dock').getBoundingClientRect();
-          const svg=document.querySelector('#communityMapChart svg'), box=svg.getBoundingClientRect(), vb=svg.viewBox.baseVal;
-          const layout=getComputedStyle(document.querySelector('.community-map-layout')).gridTemplateColumns;
-          return {height:panel.height,limit:chat.height*0.7,bottom:panel.bottom,dockTop:dock.top,fontPx:13*box.width/vb.width,layout};
-        })()`);
-        assert(metrics.height<=metrics.limit+1, `panel exceeds 70% at ${width}`);
-        assert(metrics.bottom<=metrics.dockTop+1, `panel covers input at ${width}`);
-        if (width>=375) assert(metrics.fontPx>=12.99, `SVG text shrunk at ${width}`);
-        if (width<=600) assert.equal(metrics.layout.split(' ').length,1);
-        assert.equal(await ev(`document.querySelectorAll('[data-map-label]').length`),2);
+      assert(await ev(`Math.abs($('communityMapChart').clientWidth-$('communityMapChart').querySelector('svg').viewBox.baseVal.width)<=1 &&
+        document.documentElement.scrollHeight<=innerHeight+1 && document.documentElement.scrollWidth<=innerWidth &&
+        [...document.querySelectorAll('.line-side-body,.line-chat,.line-feed,.line-emo-card')].every(el=>el.scrollWidth<=el.clientWidth+1)`), `three-column overflow or map width at ${width}`);
+    } else {
+      assert(await ev(`originalMap.parentNode===$('mapOverlay') && botTurns.every(turn=>
+        turn.replyEl.contains(turn.cardEl) && !turn.cardEl.hidden && !turn.analysisButton.getClientRects().length)`));
+      const feedBefore = await ev(`document.querySelector('#communityProgress').open=false;document.querySelector('#chatFeed').getBoundingClientRect().height`);
+      for (const open of [false, true]) {
+        await ev(`document.querySelector('#communityProgress').open=${open};document.querySelectorAll('.community-comparison').forEach(el=>el.open=${open});botTurns[0].cardEl.querySelector('.va-detail').open=${open};document.querySelector('#chatFeed').scrollTop=0`);
+        assert(await ev(`document.documentElement.scrollWidth<=innerWidth && Array.from(document.querySelectorAll('.line-chat,.line-feed,.line-emo-card,.community-comparison-grid,.community-progress-body')).every(el=>el.scrollWidth<=el.clientWidth+1)`), `horizontal overflow at ${width}, open=${open}`);
+        // Native toggle paints first; the panel is absolute and must never resize the feed.
+        await ev('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');
+        assert.equal(await ev(`document.querySelector('#chatFeed').getBoundingClientRect().height`), feedBefore);
+        assert(await ev('document.documentElement.scrollHeight<=innerHeight+1'), `whole-page vertical overflow at ${width}`);
+        if (open) {
+          const metrics = await ev(`(() => {
+            const panel=document.querySelector('.community-progress-body').getBoundingClientRect();
+            const chat=document.querySelector('.line-chat').getBoundingClientRect();
+            const dock=document.querySelector('.line-dock').getBoundingClientRect();
+            const svg=document.querySelector('#communityMapChart svg'), box=svg.getBoundingClientRect(), vb=svg.viewBox.baseVal;
+            const layout=getComputedStyle(document.querySelector('.community-map-layout')).gridTemplateColumns;
+            return {height:panel.height,limit:chat.height*0.7,bottom:panel.bottom,dockTop:dock.top,fontPx:13*box.width/vb.width,layout};
+          })()`);
+          assert(metrics.height<=metrics.limit+1, `panel exceeds 70% at ${width}`);
+          assert(metrics.bottom<=metrics.dockTop+1, `panel covers input at ${width}`);
+          if (width>=375) assert(metrics.fontPx>=12.99, `SVG text shrunk at ${width}`);
+          if (width<=600) assert.equal(metrics.layout.split(' ').length,1);
+          assert.equal(await ev(`document.querySelectorAll('[data-map-label]').length`),2);
+        }
       }
     }
     const shot = await call('Page.captureScreenshot', { format: 'png' });
@@ -182,7 +217,7 @@ try {
   assert.match(await ev('botTurns[0].cardEl.querySelector(".community-comparison-grid section:last-child").textContent'), /需要先做個人校準/);
   assert.equal(await ev('botTurns[0].cardEl.querySelectorAll(".community-comparison-grid section:last-child progress").length'), 0);
   assert.deepEqual(errors, []); assert.deepEqual(external, []);
-  console.log('Passed: offline/partial/active/retained progress; live feedback; typing count; five-class comparison; 320/375/768/1024/1280/1440px collapsed and expanded; XY map, overlay height/feed stability, SVG font size, mobile stacking, keyboard open/Esc/close, typing feedback and common-model inference. No cloud requests.');
+  console.log('Passed: offline/partial/active/retained progress; live feedback; typing count; five-class comparison; 320–1920px, three-column selection, 1179/1180 breakpoint and return to mobile; XY map, overlay height/feed stability, SVG font size, mobile stacking, keyboard open/Esc/close, typing feedback and common-model inference. No cloud requests.');
 } finally {
   chrome.kill();
   await chromeExit;

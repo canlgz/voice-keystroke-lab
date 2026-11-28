@@ -170,8 +170,11 @@ test('v4.19 關閉按鈕與 Esc 收合、焦點回 summary；高度取聊天 70%
     querySelector: () => summary, closest: () => chat, style: { setProperty: (key, value) => { cap = value; } },
     addEventListener: (name, fn) => { listeners[name] = fn; } });
   $('chatFeed').getBoundingClientRect = () => ({ height: 600 });
-  ctx.ResizeObserver = class { constructor(fn) { resize = fn; } observe(el) { assert([chat, $('chatFeed')].includes(el)); } };
+  ctx.requestAnimationFrame = fn => fn();
+  const observed = [];
+  ctx.ResizeObserver = class { constructor(fn) { resize = fn; } observe(el) { observed.push(el); } };
   ctx.initCommunityMapPanel(); assert.equal(cap, '560px');
+  assert.deepEqual(observed, [chat, $('chatFeed'), $('communityMapChart')]);
   $('chatFeed').getBoundingClientRect = () => ({ height: 200 }); resize(); assert.equal(cap, '200px');
   let prevented = false;
   ctx.document.activeElement = $('closeCommunityProgress');
@@ -191,9 +194,9 @@ test('v4.19 關閉按鈕與 Esc 收合、焦點回 summary；高度取聊天 70%
 test('v4.19 四頁 ver-pill、筆數模板、每個靜態資源版本一致', () => {
   for (const file of ['index.html', '語調情緒解析室.html', '打字語氣測試.html', '情緒對話機器人.html']) {
     const html = read(file);
-    assert.match(html, /id="verPill"[^>]*>v4\.19<\/span>/);
+    assert.match(html, /id="verPill"[^>]*>v4\.20<\/span>/);
     assert.doesNotMatch(html, /\?v=4\.18|>v4\.18<|`v4\.18 ·/);
-    for (const resource of html.matchAll(/(?:src|href)="[^"?]+\.(?:js|css)\?v=([^"]+)"/g)) assert.equal(resource[1], '4.19');
-    if (file === 'index.html' || file === '語調情緒解析室.html') assert.match(html, /`v4\.19 · \$\{j.count\} 筆`/);
+    for (const resource of html.matchAll(/(?:src|href)="[^"?]+\.(?:js|css)\?v=([^"]+)"/g)) assert.equal(resource[1], '4.20');
+    if (file === 'index.html' || file === '語調情緒解析室.html') assert.match(html, /`v4\.20 · \$\{j.count\} 筆`/);
   }
 });
