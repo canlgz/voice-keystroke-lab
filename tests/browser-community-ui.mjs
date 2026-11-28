@@ -80,6 +80,9 @@ try {
   assert.deepEqual(await ev('Array.from(document.querySelectorAll(".community-meter progress"),p=>p.value)'), [0.3, 0.24]);
   assert.match(await ev('document.querySelector("#communityProgressMetrics").textContent'), /每種心情至少要 3 位同學/);
 
+  assert.match(await ev('document.querySelector("#communityTypingState").textContent'), /尚未更新/);
+  assert.equal(await ev('document.querySelector("#communityTypingMetrics").innerHTML'), '');
+
   const fixture = JSON.parse(fs.readFileSync(path.join(root, 'tests/voice-fixtures.json'), 'utf8'))[0];
   await ev(`VoiceCore.getVoiceBaseline=()=>(${JSON.stringify(fixture.ac)});document.querySelector('#manualTextInp').value='今天有點累';
     await handleBotAudio(await (await fetch(encodeURI('音檔/學生S1-委屈.m4a'))).blob(),{inputMode:'microphone'})`);
@@ -95,7 +98,7 @@ try {
   assert.match(await ev('botTurns[0].cardEl.querySelector("[data-community-eligibility]").textContent'), /✓/);
   assert.equal(await ev('JSON.parse(localStorage.getItem("bot-measurements-v1")).length'), 3);
   await ev(`await handleTextOnlySend('謝謝同學幫忙')`);
-  assert.equal(await ev('botTurns[1].cardEl.querySelector("[data-community-eligibility]").textContent'), '打字資料已保存，尚未用於全班準則');
+  assert.match(await ev('botTurns[1].cardEl.querySelector("[data-community-eligibility]").textContent'), /是貼上的/);
   assert.match(await ev('document.querySelector("#communityTypingCount").textContent'), /已存 2 輪/);
   await ev(`ClassroomCloud.fetchCommunityModel=async()=>({ok:true,status:${JSON.stringify({ ...status, users: 10, usableSamples: 50, passed: true })},model:${JSON.stringify(model)}});await refreshCommunityModel()`);
   assert.match(await ev('document.querySelector("#communityProgressState").textContent'), /已啟用.*0\.68/);
@@ -107,12 +110,32 @@ try {
   assert.match(await ev('document.querySelector("#communityProgressState").textContent'), /目前沒有連線，看不到全班進度/);
   assert.equal(await ev('CommunityModel.accepts(window.activeCommunityModel)'), true);
 
+  // v4.13: use a synthetic typing aggregate and local B rounds only. No real records or cloud.
+  const typingModel = { ...model, schema: 'community-typing-v1',
+    centroids: Object.fromEntries(labels.map((e, i) => [e, [i / 5, i / 10, i * 5, i / 2, i * 3]])) };
+  const typingStatus = { ...status, users: 10, usableSamples: 50, passed: true };
+  await ev(`ClassroomCloud.fetchCommunityModel=async()=>({ok:true,status:${JSON.stringify(status)},model:${JSON.stringify(model)},typing:{model:${JSON.stringify(typingModel)},status:${JSON.stringify(typingStatus)}}});await refreshCommunityModel();
+    typingCapture={...createFreshTypingCapture(),keys:Array.from({length:20},(_,i)=>({down:i*150,up:i*150+80,del:false}))};
+    await handleTextOnlySend('同學謝謝你今天幫忙')`);
+  assert.match(await ev('document.querySelector("#communityProgressSummary").textContent'), /打字 10／10 位・50／50 筆/);
+  assert.equal(await ev('document.querySelectorAll("#communityTypingMetrics progress").length'), 2);
+  assert.match(await ev('botTurns[2].cardEl.querySelector(".community-comparison-grid section:last-child").textContent'), /先到 ③/);
+  await ev(`const person=botTurns[2].rec.identity.participantId;
+    localStorage.setItem('keystroke-emotion-lab-v2',JSON.stringify([0,1].map(i=>({uid:'synthetic-base-'+i,participantId:person,g:'B',emo:'平靜基準',immersion:2,matchRatio:1,keyCount:20,charCount:10,msPerChar:300+i*20,meanDwell:90+i*5,rhythmCV:25,pausePer10:0.2,delRatio:2}))));
+    renderTypedTurnEmoAndReply(botTurns[2]);
+    const typingCard=botTurns[2].cardEl;typingCard.querySelector('[data-confirmed-emotion]').value='平靜自然';typingCard.querySelector('[data-confirmed-emotion]').dispatchEvent(new Event('change'));`);
+  assert.match(await ev('botTurns[2].cardEl.querySelector("[data-community-eligibility]").textContent'), /✓.*符合採用條件/);
+  assert.equal(await ev('botTurns[2].cardEl.querySelectorAll(".community-comparison-grid section:last-child progress").length'), 5);
+  assert.deepEqual(await ev('botTurns[2].analysis.rhythmProbs'), await ev('TypingCommunityModel.predict(activeTypingCommunityModel,botTurns[2].rec.metrics,TypingCommunityUI.baseline(botTurns[2].rec.identity.participantId)).probs'));
+  await ev(`botTurns[2].cardEl.querySelector('[data-emotion-feedback=unsure]').click()`);
+  assert.match(await ev('botTurns[2].cardEl.querySelector("[data-community-eligibility]").textContent'), /標了說不準/);
+
   // Measure inside cards as well as the document; overflow:hidden must not mask a clipped grid.
-  await ev(`renderCommunityProgress(${JSON.stringify({ ...status, users: 10, usableSamples: 50, passed: true })},true)`);
-  for (const width of [320, 768, 1024]) {
+  await ev(`renderCommunityProgress(${JSON.stringify({ ...status, users: 10, usableSamples: 50, passed: true })},true,{model:${JSON.stringify(typingModel)},status:${JSON.stringify(typingStatus)}})`);
+  for (const width of [320, 375, 768, 1024, 1280, 1440]) {
     await call('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
     for (const open of [false, true]) {
-      await ev(`document.querySelector('#communityProgress').open=${open};document.querySelector('.community-comparison').open=${open};botTurns[0].cardEl.querySelector('.va-detail').open=${open};document.querySelector('#chatFeed').scrollTop=0`);
+      await ev(`document.querySelector('#communityProgress').open=${open};document.querySelectorAll('.community-comparison').forEach(el=>el.open=${open});botTurns[0].cardEl.querySelector('.va-detail').open=${open};document.querySelector('#chatFeed').scrollTop=0`);
       assert(await ev(`document.documentElement.scrollWidth<=innerWidth && Array.from(document.querySelectorAll('.line-chat,.line-feed,.line-emo-card,.community-comparison-grid,.community-progress-body')).every(el=>el.scrollWidth<=el.clientWidth+1)`), `horizontal overflow at ${width}, open=${open}`);
     }
     const shot = await call('Page.captureScreenshot', { format: 'png' });
@@ -122,7 +145,7 @@ try {
   assert.match(await ev('botTurns[0].cardEl.querySelector(".community-comparison-grid section:last-child").textContent'), /需要先做個人校準/);
   assert.equal(await ev('botTurns[0].cardEl.querySelectorAll(".community-comparison-grid section:last-child progress").length'), 0);
   assert.deepEqual(errors, []); assert.deepEqual(external, []);
-  console.log('Passed: offline/partial/active/retained progress; live feedback; typing count; five-class comparison; 320/768/1024px collapsed and expanded. No cloud requests.');
+  console.log('Passed: offline/partial/active/retained progress; live feedback; typing count; five-class comparison; 320/375/768/1024/1280/1440px collapsed and expanded; typing progress, feedback and common-model inference. No cloud requests.');
 } finally {
   chrome.kill();
   await chromeExit;

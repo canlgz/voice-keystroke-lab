@@ -22,10 +22,10 @@ const pages = [
  ['打字語氣測試.html','打字節奏站','打字藏得住心情嗎？','③ 打字節奏站'],
  ['情緒對話機器人.html','全班教出來的小聆','大家的資料，教會了它什麼？','④ 小聆']
 ];
-for (const [file,title,subtitle] of pages) test(`${file}：新標題、副標、桌面與手機頁籤順序及 v4.12`,()=>{
+for (const [file,title,subtitle] of pages) test(`${file}：新標題、副標、桌面與手機頁籤順序及 v4.13`,()=>{
   const html=read(file);
   assert(html.includes(`<title>${title}</title>`));assert(html.includes(`<h1>${title}</h1>`));assert(html.includes(subtitle));
-  assert.match(html, /id="verPill"[^>]*>v4\.12<\/span>/);
+  assert.match(html, /id="verPill"[^>]*>v4\.13<\/span>/);
   for (const cls of ['tabs','mobile-links']) {
     const nav=html.match(new RegExp(`<nav class="${cls}"[^>]*>([\\s\\S]*?)</nav>`))[1];
     const links=[...nav.matchAll(/<a href="([^"]+)"([^>]*)>([\s\S]*?)<\/a>/g)];

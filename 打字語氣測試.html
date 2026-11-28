@@ -4,9 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>打字節奏站</title>
-<link rel="stylesheet" href="共用.css?v=4.12">
-<script src="雲端設定.js?v=4.12"></script>
-<script src="共用.js?v=4.12"></script>
+<link rel="stylesheet" href="共用.css?v=4.13">
+<script src="雲端設定.js?v=4.13"></script>
+<script src="打字共同模型.js?v=4.13"></script>
+<script src="共用.js?v=4.13"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -239,12 +240,12 @@
     .flow-preview, .mini-highlights { grid-template-columns:1fr; }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.12">
+<link rel="stylesheet" href="編排.css?v=4.13">
 </head>
 <body>
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">③</span><div class="page-heading-copy"><h1>打字節奏站</h1><span class="page-subtitle">打字藏得住心情嗎？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.12</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.13</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html"><i data-ic="wave"></i> ① 聲音校準室</a>
     <a href="index.html"><i data-ic="mic"></i> ② 話中有話實驗</a>
@@ -1220,11 +1221,7 @@ function submitReply() {
     immersion: 2, selfRating: 2, distracted: turn.g === "N", ...m, longPauses: m.pauseCount, keys, snaps
   };
 
-  realRows.push(record);
-  simSessionRecords.push(record);
-  saveReal();
-  updateNavBadge();
-  ClassroomCloud.uploadRecord("typing", record);
+  // 自評後才保存與送出，避免把尚未選的預設值當成同學的心情標註。
   activeTrial = null;
 
   // 在對話窗顯示自己剛送出的訊息泡泡
@@ -1260,10 +1257,16 @@ function submitReply() {
     record.immersion = Number(val);
     record.selfRating = Number(val);
     record.distracted = Boolean($("quickDist")?.checked);
+    realRows.push(record);
+    simSessionRecords.push(record);
     saveReal();
+    updateNavBadge();
     ClassroomCloud.uploadRecord("typing", record);
-    simIndex++;
-    runCurrentTurn();
+    appendChatEl(`<p class="community-eligibility" data-typing-eligibility="${esc(record.uid)}" role="status"></p>`);
+    updateTypingEligibilityLines();
+    $("replyDock").innerHTML = `<button type="button" class="btn btn-primary" id="typingContinueBtn">${simIndex + 1 >= simQueue.length ? "看這一輪小結" : "下一回合"}</button>`;
+    $("typingContinueBtn").onclick = () => { simIndex++; runCurrentTurn(); };
+    $("typingContinueBtn").focus();
   };
   const onRateKey = ev => {
     if (!$("quickRate")) { window.removeEventListener("keydown", onRateKey); return; }
@@ -1275,6 +1278,27 @@ function submitReply() {
     const btn = e.target.closest("button[data-val]");
     if (btn) chooseRate(btn.dataset.val);
   };
+}
+
+function updateTypingEligibilityLines() {
+  for (const el of document.querySelectorAll("[data-typing-eligibility]")) {
+    const record = realRows.find(r => r.uid === el.dataset.typingEligibility);
+    const result = TypingCommunityModel.eligibility(record, realRows);
+    el.textContent = result.eligible ? "✓ 這筆符合全班準則的採用條件"
+      : record?.g === "B" && result.reason === "還沒有平靜基準" ? "這一回合是同學的平靜基準；再打一回合基準後，它也會算成一筆平靜樣本。"
+      : `✗ 這筆不會被採用：${result.reason}`;
+  }
+}
+
+async function updateTypingClassProgress() {
+  const el = $("typingClassProgress");
+  if (!el) return;
+  try {
+    const data = await ClassroomCloud.fetchCommunityModel();
+    if (el !== $("typingClassProgress")) return;
+    const progress = TypingCommunityUI.progress(data.typing, data.typing?.model, Boolean(data.ok));
+    el.textContent = `${progress.summary}${progress.online ? `｜${progress.text}` : ""}`;
+  } catch(e) { el.textContent = "目前沒有連線，看不到全班打字進度"; }
 }
 
 function finishSimulation() {
@@ -1294,6 +1318,8 @@ function finishSimulation() {
       系統已安全保存你剛才 <b>${recs.length} 段對話回覆</b>（共 ${totalKeys} 次按鍵）的打字節奏資料。<br>
       如果你是在自己的電腦作答，請匯出紀錄檔交給老師彙整；如果是共用電腦，可直接換下一位同學開始。
     </p>
+    <p class="community-eligibility" role="status">這一輪 ${recs.filter(r => TypingCommunityModel.eligibility(r, realRows).eligible).length} 筆符合採用條件。</p>
+    <p class="note" id="typingClassProgress" role="status">正在讀取全班打字進度…</p>
     <div class="setup-actions">
       <button class="btn btn-primary btn-lg" id="doneExport">匯出我的紀錄檔（JSON 交給管理者）</button>
       <button class="btn btn-lg" id="doneNextUser">下一位受試者開始</button>
@@ -1303,6 +1329,7 @@ function finishSimulation() {
       <button class="btn btn-sm" id="doneToAna">進入管理者後台 →</button>
     </div>`;
 
+  updateTypingClassProgress();
   $("doneToAna").onclick = () => {
     if (recs.length) inspectedUid = recs[recs.length - 1].uid;
     setMode("analytics");

@@ -1437,6 +1437,42 @@ async function updateVoiceContribution(root, record) {
   } catch (e) { line.textContent = VoiceCore.communityProgress(null, null, false).summary; }
 }
 
+// 打字頁共用的畫面資料；採用條件與基準一律交給純資料模組。
+window.TypingCommunityUI = (() => {
+  function localRecords() {
+    try {
+      const rows = JSON.parse(localStorage.getItem("keystroke-emotion-lab-v2") || "[]");
+      return Array.isArray(rows) ? rows : [];
+    } catch(e) { return []; }
+  }
+  function baseline(participantId) {
+    return TypingCommunityModel.baselineFor([...(window.syncedTypingBaselineRecords || []), ...localRecords()], participantId);
+  }
+  function progress(typing, model = null, online = true) {
+    const missing = "雲端服務尚未更新，打字的全班進度暫時看不到";
+    const offline = "目前沒有連線，看不到全班打字進度";
+    const status = typing?.status, count = n => Number.isFinite(n) && n >= 0;
+    if (!online || !typing || !status || !count(status.users) || !count(status.usableSamples) ||
+        !TypingCommunityModel.labels.every(e => count(status.counts?.[e]))) {
+      const text = !online ? offline : !typing ? missing : "全班打字進度暫時無法讀取";
+      return {online:false, summary:text, text, counts:null};
+    }
+    const active = TypingCommunityModel.accepts(model);
+    let text = "累積中：全班資料還不夠，小聆先用手寫規則。";
+    if (!status.passed && (Number.isFinite(status.macroF1) || /驗證.*(?:未過|未達)/.test(status.reason || ""))) {
+      text = `驗證未過（${active ? "保留舊版" : "尚無可啟用版本"}）。`;
+    } else if (active) text = "已啟用全班打字準則。";
+    if (active) {
+      const v = model.validation;
+      text += ` ${v.users} 位同學、${v.samples} 筆；留一同學驗證分數（macro-F1）${v.macroF1.toFixed(2)}。工程門檻不是準確率保證。`;
+    }
+    return {online:true, summary:`打字 ${status.users}／10 位・${status.usableSamples}／50 筆`, text,
+      users:status.users, usableSamples:status.usableSamples, counts:status.counts,
+      usersRatio:Math.min(1,status.users/10), samplesRatio:Math.min(1,status.usableSamples/50)};
+  }
+  return {localRecords, baseline, progress};
+})();
+
 // ===== 課堂雲端收集器（Google 試算表 ＋ Google 雲端硬碟資料夾 + 老師後台通行碼） =====
 (function () {
   const GAS_URL_KEY = "classroom-gas-url-v1";
@@ -1763,6 +1799,7 @@ async function updateVoiceContribution(root, record) {
     const url = getGasUrl();
     const r = await fetch(`${url}${url.includes("?") ? "&" : "?"}action=community_model`, {cache:"no-store"});
     const data = await r.json();
+    // 原樣帶出 typing；舊服務缺欄位時保留 undefined，由畫面顯示尚未更新。
     return data?.ok ? data : {ok:false,reason:"雲端共同模型服務尚未啟用"};
   }
 

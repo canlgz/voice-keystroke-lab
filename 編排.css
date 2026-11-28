@@ -373,9 +373,9 @@
 .community-progress>summary::-webkit-details-marker { display:none; }
 .community-progress>summary span {
   min-width:0;
-  overflow:hidden;
-  text-overflow:ellipsis;
-  white-space:nowrap;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  line-height:1.5;
 }
 .community-progress>summary::after { content:"▸"; margin-left:auto; }
 .community-progress[open]>summary::after { content:"▾"; }

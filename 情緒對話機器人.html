@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>全班教出來的小聆</title>
-<link rel="stylesheet" href="共用.css?v=4.12">
-<script src="雲端設定.js?v=4.12"></script>
-<script src="共用.js?v=4.12"></script>
-<script src="共同模型.js?v=4.12"></script>
+<link rel="stylesheet" href="共用.css?v=4.13">
+<script src="雲端設定.js?v=4.13"></script>
+<script src="打字共同模型.js?v=4.13"></script>
+<script src="共用.js?v=4.13"></script>
+<script src="共同模型.js?v=4.13"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -392,13 +393,13 @@
     .msg-row { max-width:94%; }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.12">
+<link rel="stylesheet" href="編排.css?v=4.13">
 </head>
 <body class="line-page">
 
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">④</span><div class="page-heading-copy"><h1>全班教出來的小聆</h1><span class="page-subtitle">大家的資料，教會了它什麼？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.12</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.13</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html"><i data-ic="wave"></i> ① 聲音校準室</a>
     <a href="index.html"><i data-ic="mic"></i> ② 話中有話實驗</a>
@@ -440,8 +441,10 @@
       <div class="community-progress-body">
         <div id="communityProgressMetrics" hidden></div>
         <p id="communityProgressState" role="status">正在讀取全班進度…</p>
-        <p>打字節奏資料已在收集，尚未變成全班準則。<span id="communityTypingCount"></span></p>
-        <p class="community-note">同學的語音經過品質檢查與本人標註，才有機會一起變成判斷準則；打字資料目前先保存。</p>
+        <div id="communityTypingMetrics" hidden></div>
+        <p id="communityTypingState" role="status">正在讀取全班打字進度…</p>
+        <p id="communityTypingCount"></p>
+        <p class="community-note">同學的語音與打字節奏經過品質檢查、心情標註與個人基準比較，才有機會一起變成判斷準則。每種心情至少要 3 位同學，還要通過留一同學驗證；工程門檻不是準確率保證。</p>
       </div>
     </details>
 
@@ -1367,20 +1370,34 @@ function compactComposition(probs) {
   return `<div class="layout-composition">${rows}</div>`;
 }
 
+function typingCommunityComparison(turn) {
+  const rec = turn.rec;
+  const left = turn.analysis.handwrittenProbs || turn.analysis.rhythmProbs;
+  const base = TypingCommunityUI.baseline(rec.identity?.participantId);
+  if (!base) return {left, right:null, reason:"先到 ③ 打字節奏站打平靜基準"};
+  if (!TypingCommunityModel.accepts(window.activeTypingCommunityModel)) return {left, right:null, reason:"全班資料還不夠"};
+  const m = rec.metrics;
+  if (m.pasted || m.keyCount < 8 || m.charCount <= 3) return {left, right:null, reason:"這筆是貼上的或太短，沒有足夠節奏線索"};
+  const result = TypingCommunityModel.predict(window.activeTypingCommunityModel, m, base);
+  return {left, right:result?.probs || null, reason:result ? "" : "節奏資料不完整"};
+}
+
 function renderCommunityComparison(turn) {
-  const result = VoiceCore.communityComparison(turn.rec.ac, turn.rec.baseline, window.activeCommunityModel);
+  const typing = turn.modality === "typing";
+  const result = typing ? typingCommunityComparison(turn) : VoiceCore.communityComparison(turn.rec.ac, turn.rec.baseline, window.activeCommunityModel);
   const column = (title, probs, reason) => `<section><b>${title}</b>${probs ? EMOS.map(e =>
     `<div class="community-proportion"><span>${e}</span><b>${probs[e]}%</b><progress max="100" value="${probs[e]}" aria-label="${e}"></progress></div>`
   ).join("") : `<p>${esc(reason)}</p>`}</section>`;
   return `<div class="community-comparison-grid">${column("手寫規則", result.left, "錄音品質不足，無法比較")}${column("全班資料", result.right, result.reason)}</div>
-    <p class="community-note">同一段聲音、只比語音線索；比例是線索占比，不是準確率。${result.reason === "全班資料還不夠" ? "目前沒有通過驗證的全班準則。" : ""}</p>`;
+    <p class="community-note">${typing ? "同一段打字、只比節奏線索" : "同一段聲音、只比語音線索"}；比例是線索占比，不是準確率。${result.reason === "全班資料還不夠" ? "目前沒有通過驗證的全班準則。" : ""}</p>`;
 }
 
 function updateCommunityEligibility(turn, record = { ...turn.rec.identity, ...turn.rec, acoustics: turn.rec.ac }) {
   const el = turn.cardEl.querySelector("[data-community-eligibility]");
   if (!el) return;
   if (turn.modality === "typing") {
-    el.textContent = "打字資料已保存，尚未用於全班準則";
+    const result = TypingCommunityModel.eligibility(record, [...(window.syncedTypingBaselineRecords || []), ...TypingCommunityUI.localRecords()]);
+    el.textContent = result.eligible ? "✓ 這筆符合採用條件" : `✗ ${result.reason}`;
   } else {
     const result = VoiceCore.communityEligibility(record);
     el.textContent = result.eligible ? "✓ 這筆符合全班準則的採用條件" : `✗ 這筆不會被採用：${result.reason}`;
@@ -1451,7 +1468,7 @@ function saveBotSample(turn, wav16kB64 = "") {
   const record = {...r.identity, uid:r.uid, timestamp:r.timestamp, who:whoNow(), sourceLabel:"機器人直接實測",
     sceneId:"bot", sceneName:"自由對話", isPreset:false, inputMode:voice?r.inputMode:"typing", modality:voice?"voice":"typing",
     transcript:voice?r.transcript:r.text, typedText:voice?undefined:r.text, acoustics:voice?r.ac:undefined, ...(voice?{}:r.metrics),
-    modelVersion:voice?(turn.analysis.modelVersion || "voice-evidence-v2"):"typing-v4.7", vocalWeight:turn.blended?.vocalWeight, effectiveVocalWeight:turn.blended?.vocalWeight,
+    modelVersion:voice?(turn.analysis.modelVersion || "voice-evidence-v2"):(turn.analysis.modelVersion || "typing-v4.7"), vocalWeight:turn.blended?.vocalWeight, effectiveVocalWeight:turn.blended?.vocalWeight,
     topEmo:turn.blended?.topEmo, probs:turn.blended?.probs, vocalProbs:voice?turn.analysis.vocalProbs:undefined,
     vocalEvidence:voice?turn.analysis.dsp.evidence:undefined, confirmedEmotion:r.confirmedEmotion||"", emotionFeedback:r.emotionFeedback||""};
   try {
@@ -1651,6 +1668,10 @@ function extractLiveTypingMetrics(cap, typedText) {
 function renderTypedTurnEmoAndReply(turn) {
   const { cardEl, replyEl, rec, analysis } = turn;
   const m = rec.metrics;
+  if (!analysis.handwrittenProbs) analysis.handwrittenProbs = {...analysis.rhythmProbs};
+  const shared = typingCommunityComparison(turn);
+  analysis.rhythmProbs = shared.right || analysis.handwrittenProbs;
+  analysis.modelVersion = shared.right ? window.activeTypingCommunityModel.version : "typing-v4.7";
   const lex = VoiceCore.analyzeChineseLexical(rec.text, "emo5");
   const isPasted = Boolean(m.pasted || m.keyCount < 2);
   const isShort = !isPasted && (m.keyCount < 8 || m.charCount <= 3);
@@ -1710,12 +1731,16 @@ function renderTypedTurnEmoAndReply(turn) {
     <details class="layout-turn">
       <summary>${icon("kbd")} 查看打字線索</summary>
     <div class="emo-card-head">
-      <span class="emo-card-title">打字節奏情緒成分</span>
+      <span class="emo-card-title">${shared.right ? "全班準則" : "手寫規則"}的打字節奏線索</span>
       ${blended.mismatch ? "" : rightHeadHtml}
     </div>
     <div class="comp-stack-bar">${segsHtml}</div>
     <div class="comp-legend">${legHtml}</div>
     </details>${hintHtml}
+    <details class="layout-turn community-comparison">
+      <summary>手寫規則 vs. 全班資料</summary>
+      <div data-community-comparison>${renderCommunityComparison(turn)}</div>
+    </details>
     <details class="va-detail"><summary>回饋這次判讀</summary>
       <div class="va-feedback"><span>情緒判讀符合你的感受嗎？</span><div role="group" aria-label="打字判讀回饋">${[["fits","符合"],["differs","不太符合"],["unsure","說不準"]].map(([v,label])=>`<button type="button" data-emotion-feedback="${v}" aria-pressed="${rec.emotionFeedback===v}">${label}</button>`).join("")}</div>
       <label class="va-self-report">你當時的感受（選填）<select data-confirmed-emotion><option value="">尚未標註／說不準</option>${EMOS.map(e=>`<option value="${e}" ${rec.confirmedEmotion===e?"selected":""}>${e}</option>`).join("")}</select></label>
@@ -1783,7 +1808,7 @@ async function handleTextOnlySend(text) {
     </div>`);
 
   const cardEl = replyEl.querySelector("[data-comp-card]");
-  const turn = { modality: "typing", cardEl, replyEl, rec: { text: clean, metrics }, analysis, llmReply: null };
+  const turn = { modality: "typing", cardEl, replyEl, rec: { text: clean, metrics, identity: VoiceCore.sampleIdentity(whoNow()) }, analysis, llmReply: null };
   botTurns.push(turn);
   renderTypedTurnEmoAndReply(turn);
   saveBotSample(turn);
@@ -1900,6 +1925,7 @@ async function toggleMic() {
 
 
 window.activeCommunityModel = null;
+window.activeTypingCommunityModel = null;
 function updateCommunityTypingCount() {
   try {
     const saved = JSON.parse(localStorage.getItem("bot-measurements-v1") || "[]");
@@ -1909,7 +1935,7 @@ function updateCommunityTypingCount() {
   } catch (e) { $("communityTypingCount").textContent = "這台裝置的已存打字輪數暫時無法讀取。"; }
 }
 
-function renderCommunityProgress(status, online) {
+function renderCommunityProgress(status, online, typing) {
   const progress = VoiceCore.communityProgress(status, window.activeCommunityModel, online);
   $("communityProgressSummary").textContent = progress.summary;
   $("communityProgressState").textContent = progress.text;
@@ -1921,8 +1947,21 @@ function renderCommunityProgress(status, online) {
     <label class="community-meter">有效語音 <b>${progress.usableSamples}／50 筆</b><progress max="1" value="${progress.samplesRatio}" aria-label="有效語音筆數進度"></progress></label>
     <div class="community-counts">${EMOS.map(e => `<span>${e} <b>${progress.counts[e]} 筆</b></span>`).join("")}</div>
     <p>每種心情至少要 3 位同學；人數與筆數足夠後，還要通過留一同學驗證。</p>` : "";
+  const typingProgress = TypingCommunityUI.progress(typing, window.activeTypingCommunityModel, online);
+  $("communityProgressSummary").textContent += `｜${typingProgress.summary}`;
+  $("communityTypingState").textContent = typingProgress.text;
+  const typingMetrics = $("communityTypingMetrics");
+  typingMetrics.hidden = !typingProgress.online;
+  typingMetrics.innerHTML = typingProgress.online ? `
+    <label class="community-meter">打字同學 <b>${typingProgress.users}／10 位</b><progress max="1" value="${typingProgress.usersRatio}" aria-label="打字同學人數進度"></progress></label>
+    <label class="community-meter">有效打字 <b>${typingProgress.usableSamples}／50 筆</b><progress max="1" value="${typingProgress.samplesRatio}" aria-label="有效打字筆數進度"></progress></label>
+    <div class="community-counts">${EMOS.map(e => `<span>${e} <b>${typingProgress.counts[e]} 筆</b></span>`).join("")}</div>` : "";
   updateCommunityTypingCount();
   for (const turn of botTurns) {
+    if (turn.modality === "typing") {
+      renderTypedTurnEmoAndReply(turn);
+      continue;
+    }
     const comparison = turn.cardEl.querySelector("[data-community-comparison]");
     if (comparison) comparison.innerHTML = renderCommunityComparison(turn);
   }
@@ -1932,7 +1971,8 @@ async function refreshCommunityModel() {
   try {
     const data = await ClassroomCloud.fetchCommunityModel();
     if (data.ok && CommunityModel.accepts(data.model)) window.activeCommunityModel = data.model;
-    renderCommunityProgress(data.status, Boolean(data.ok));
+    if (data.ok && typeof TypingCommunityModel !== "undefined" && TypingCommunityModel.accepts(data.typing?.model)) window.activeTypingCommunityModel = data.typing.model;
+    renderCommunityProgress(data.status, Boolean(data.ok), data.typing);
   } catch(e) { renderCommunityProgress(null, false); }
 }
 $("refreshCommunityBtn").onclick = refreshCommunityModel;
@@ -1970,6 +2010,7 @@ $("syncSheetModelBtn").onclick = async () => {
 
     const tMap = new Map();
     for (const r of [...localTyping, ...typingSheet]) { if (r && r.uid) tMap.set(r.uid, r); }
+    window.syncedTypingBaselineRecords = [...tMap.values()];
     typingModelState = TypingCalibrationEngine.buildTypingModel([...tMap.values()], { room: ClassroomCloud.getClassCode() });
     try { localStorage.setItem(TYPING_MODEL_STORE_KEY, JSON.stringify(typingModelState)); } catch (e) {}
 
