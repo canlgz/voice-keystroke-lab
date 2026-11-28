@@ -157,7 +157,7 @@ test('打字啟用版獨立保存前版；驗證失敗及數量不足都保留�
 });
 
 function uiHarness(){
- const storage=new Map(),elements=new Map(),element=()=>({innerHTML:'',textContent:'',hidden:false});
+ const storage=new Map(),elements=new Map(),element=()=>({innerHTML:'',textContent:'',hidden:false,getBoundingClientRect:()=>({width:320})});
  const $=id=>{if(!elements.has(id))elements.set(id,element());return elements.get(id);};
  const ctx={document:{addEventListener(){},getElementById:$},navigator:{},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},
   CommunityModel:require('../共同模型.js'),TypingCommunityModel:model,$,EMOS:model.labels,botTurns:[],console};ctx.window=ctx;
@@ -172,13 +172,14 @@ test('舊端點未更新：保留語音進度，打字沒有假數字或錯誤�
  ctx.ClassroomCloud={fetchCommunityModel:async()=>({ok:true,status:voice,model:null})};
  await ctx.refreshCommunityModel();
  assert.match($('communityTypingState').textContent,/雲端服務尚未更新，打字的全班進度暫時看不到/);
- assert.match($('communityProgressSummary').textContent,/語音 0／10 位・0／50 筆.*尚未更新/);
+ assert.match($('communityProgressSummary').textContent,/小聆現在的位置｜語音 0／10 位・打字 —/);
  assert.equal($('communityTypingMetrics').innerHTML,'');assert($('communityTypingMetrics').hidden);
  assert.doesNotMatch($('communityTypingState').textContent,/\d/);
  const typing=model.build(syntheticUsers());
  ctx.ClassroomCloud.fetchCommunityModel=async()=>({ok:true,status:voice,typing:{status:typing,model:typing.model}});
- await ctx.refreshCommunityModel();assert.match($('communityProgressSummary').textContent,/打字 10／10 位・50／50 筆/);
- assert.equal(($('communityTypingMetrics').innerHTML.match(/<progress /g)||[]).length,2);
+ await ctx.refreshCommunityModel();assert.match($('communityProgressSummary').textContent,/打字 10／10 位/);
+ assert.match($('communityTypingMetrics').innerHTML,/10／10 位・50／50 筆/);
+ assert.doesNotMatch($('communityTypingMetrics').innerHTML,/<progress/);
  assert.match($('communityTypingState').textContent,/已啟用.*工程門檻不是準確率保證/);
  ctx.ClassroomCloud.fetchCommunityModel=async()=>{throw Error('offline');};await ctx.refreshCommunityModel();
  assert.equal($('communityTypingMetrics').innerHTML,'');assert.doesNotMatch($('communityTypingState').textContent,/\d/);

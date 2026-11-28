@@ -352,8 +352,10 @@
   padding-top:5px;
   margin-top:7px;
 }
-/* 小聆：窄列預設收合，展開仍保留聊天與輸入空間。 */
+/* 小聆位置圖：浮在訊息上，收合與展開都不改變聊天區高度。 */
 .community-progress {
+  position:relative;
+  z-index:3;
   flex:none;
   min-width:0;
   background:var(--surface);
@@ -373,40 +375,67 @@
 .community-progress>summary::-webkit-details-marker { display:none; }
 .community-progress>summary span {
   min-width:0;
-  white-space:normal;
-  overflow-wrap:anywhere;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
   line-height:1.5;
 }
 .community-progress>summary::after { content:"▸"; margin-left:auto; }
 .community-progress[open]>summary::after { content:"▾"; }
 .community-progress-body {
-  padding:0 12px 10px;
-  max-height:min(42dvh,360px);
-  overflow-y:auto;
-  font-size:14px;
-  line-height:1.6;
+  position:absolute;
+  top:100%;
+  left:0;
+  right:0;
+  padding:12px;
+  max-height:var(--community-panel-height, 70dvh);
+  overflow:auto;
+  overscroll-behavior:contain;
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:0 0 12px 12px;
+  box-shadow:0 12px 24px #0f172a30;
+  font-size:13px;
+  line-height:1.5;
 }
-.community-progress-body p { margin:8px 0 0; }
-.community-meter {
-  display:grid;
-  grid-template-columns:1fr auto;
-  gap:3px 8px;
-  margin-top:8px;
-}
-.community-progress progress,.community-comparison progress {
+.community-map-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; }
+.community-map-heading b { font-size:15px; }
+.community-map-heading button { border:1px solid var(--line); border-radius:6px; padding:5px 12px; background:var(--surface-2); color:var(--ink); font:inherit; cursor:pointer; }
+.community-progress :focus-visible { outline:3px solid var(--accent); outline-offset:-3px; }
+.community-map-layout { display:grid; grid-template-columns:minmax(0,1.65fr) minmax(240px,1fr); gap:14px; }
+.community-map-layout>* { min-width:0; }
+.community-map-chart svg { display:block; width:100%; height:auto; font-size:13px; fill:var(--ink); }
+.community-map-grid { stroke:var(--line); }
+.community-map-axis { stroke:var(--mute); fill:none; }
+.community-map-threshold { stroke:var(--mute); stroke-dasharray:5 4; }
+.community-map-ready { fill:var(--ok-soft); }
+.community-map-ready-label { fill:var(--ok); font-weight:700; }
+.community-map-unknown-band { fill:var(--surface-2); }
+.community-map-voice { color:var(--accent); }
+.community-map-typing { color:var(--pur); }
+.community-map-dot { fill:currentColor; stroke:var(--surface); stroke-width:1.5; }
+.community-map-hollow { fill:var(--surface); stroke:currentColor; stroke-width:2; }
+.community-map-ring { fill:none; stroke:currentColor; stroke-width:2; }
+.community-map-leader { fill:none; stroke:currentColor; opacity:0.55; }
+.community-map-point-label { fill:currentColor; font-weight:700; paint-order:stroke; stroke:var(--surface); stroke-width:3px; stroke-linejoin:round; }
+.community-map-info section+section { margin-top:16px; border-top:1px solid var(--line); padding-top:12px; }
+.community-map-info h2 { margin:0 0 5px; font-size:14px; }
+.community-map-info p { margin:5px 0 0; overflow-wrap:anywhere; }
+.community-map-info [role="status"] { line-height:1.5; }
+.community-map-totals { font-weight:700; font-variant-numeric:tabular-nums; }
+.community-counts { display:flex; flex-wrap:wrap; gap:3px; margin-top:5px; }
+.community-counts span { white-space:nowrap; background:var(--surface-2); border:1px solid var(--line); border-radius:4px; padding:1px 4px; }
+.community-map-note { color:var(--mute); margin:10px 0 0; font-size:13px; }
+.community-comparison progress {
   width:100%;
   min-width:0;
   height:8px;
   accent-color:var(--accent);
   grid-column:1/-1;
 }
-.community-counts {
-  display:flex;
-  flex-wrap:wrap;
-  gap:5px 16px;
-  margin-top:10px;
+@media (max-width:600px) {
+  .community-map-layout { grid-template-columns:minmax(0,1fr); gap:12px; }
 }
-.community-counts span { white-space:nowrap; }
 .community-note { color:var(--mute); font-size:13px; line-height:1.5; }
 .community-eligibility {
   border-top:1px solid var(--line);

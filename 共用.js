@@ -1230,6 +1230,27 @@ document.addEventListener("DOMContentLoaded", () => {
       counts: Object.fromEntries(CommunityModel.labels.map(e => [e, status.counts[e]])) };
   }
 
+  // 純資料投影：沿用公開統計的可讀性檢查，不把未驗證當作零分。
+  function communityMap(voiceStatus, voiceModel, typing, typingModel, online = true) {
+    const voiceProgress = communityProgress(voiceStatus, voiceModel, online);
+    const typingProgress = TypingCommunityUI.progress(typing, typingModel, online);
+    const track = (status, model, readable, accepts) => {
+      if (!readable) return { x: null, y: null, state: "offline" };
+      const active = accepts(model);
+      const y = Number.isFinite(status.macroF1) ? status.macroF1
+        : active ? model.validation.macroF1 : null;
+      return { x: status.users, y, state: active ? "active" : y === null ? "unknown" : "scored" };
+    };
+    const voice = track(voiceStatus, voiceModel, voiceProgress.online, CommunityModel.accepts);
+    const typed = track(typing?.status, typingModel, voiceProgress.online && typingProgress.online, TypingCommunityModel.accepts);
+    const describe = (name, point, reason) => point.state === "offline" ? `${name}：${reason}。`
+      : `${name}：${point.x} 位同學，${point.y === null ? "還沒辦法驗證" : `驗證成績 ${point.y}`}${point.state === "active" ? "，已啟用" : ""}。`;
+    return { voice, typing: typed, xMax: Math.max(12, voice.x || 0, typed.x || 0),
+      ariaLabel: voiceProgress.online
+        ? describe("語音小聆", voice) + describe("打字小聆", typed, typingProgress.text)
+        : "目前沒有連線，看不到全班進度。語音小聆與打字小聆的位置暫時無法讀取。" };
+  }
+
   function communityComparison(ac, baseline, model) {
     const handwritten = scoreContinuousProsody(ac || {}, { baseline });
     const left = handwritten.evidence.valid ? handwritten.emo5 : null;
@@ -1245,6 +1266,7 @@ document.addEventListener("DOMContentLoaded", () => {
     hasPersonalVoiceBaseline,
     communityEligibility,
     communityProgress,
+    communityMap,
     communityComparison,
     sampleIdentity,
     CAL_SCRIPT_LINE: CAL_SCRIPT_LINES.join(""),

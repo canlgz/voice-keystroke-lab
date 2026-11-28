@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const CommunityModel = require('../共同模型.js');
-const ctx = { document: { addEventListener() {} }, navigator: {}, CommunityModel };
+const ctx = { document: { addEventListener() {} }, navigator: {}, CommunityModel, TypingCommunityModel: require('../打字共同模型.js') };
 ctx.window = ctx;
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '../共用.js'), 'utf8').split('// ===== 課堂雲端收集器')[0], ctx);
@@ -121,11 +121,11 @@ test('並排對照：無模型、無個人基準或品質不足顯示原因且�
 function pageHarness() {
   const html = fs.readFileSync(path.join(__dirname, '../情緒對話機器人.html'), 'utf8');
   const storage = new Map(), elements = new Map(), uploads = [];
-  const element = () => ({ textContent: '', innerHTML: '', hidden: false, className: '' });
+  const element = () => ({ textContent: '', innerHTML: '', hidden: false, className: '', getBoundingClientRect: () => ({ width: 320 }) });
   const $ = id => { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); };
   const localStorage = { getItem: k => storage.get(k) || null, setItem: (k, v) => storage.set(k, v) };
   const scope = { document: { addEventListener() {}, getElementById: $ }, navigator: {}, localStorage, sessionStorage: localStorage,
-    CommunityModel, console, $, botTurns: [], botDefaultWeight: 65, whoNow: () => '同學',
+    CommunityModel, TypingCommunityModel: require('../打字共同模型.js'), console, $, botTurns: [], botDefaultWeight: 65, whoNow: () => '同學',
     EMOS: CommunityModel.labels, EMO_META: Object.fromEntries(CommunityModel.labels.map(e => [e, { color: '#333' }])),
     generateLocalChatbotReply: () => ({ reply: '離線測試回覆', aware: false }),
     ClassroomCloud: { uploadRecord: (kind, rec) => uploads.push({ kind, rec }) } };
@@ -171,9 +171,10 @@ test('畫面流程：進度刷新、保留舊模型、斷線清除全班數字�
   h.storage.set('bot-measurements-v1', JSON.stringify([{ inputMode: 'typing' }, { inputMode: 'typing' }, record]));
   scope.ClassroomCloud.fetchCommunityModel = async () => ({ ok: true, status: status(3, 12), model: null });
   await scope.refreshCommunityModel();
-  assert.match($('communityProgressSummary').textContent, /3／10 位・12／50 筆/);
-  assert.match($('communityProgressMetrics').innerHTML, /value="0\.3"/);
-  assert.match($('communityProgressMetrics').innerHTML, /每種心情至少要 3 位同學/);
+  assert.match($('communityProgressSummary').textContent, /小聆現在的位置｜語音 3／10 位・打字 —/);
+  assert.match($('communityProgressMetrics').innerHTML, /3／10 位・12／50 筆/);
+  assert.match($('communityMapChart').innerHTML, /data-state="unknown"/);
+  assert.doesNotMatch($('communityProgressMetrics').innerHTML, /<progress/);
   assert.match($('communityTypingCount').textContent, /已存 2 輪/);
   scope.ClassroomCloud.fetchCommunityModel = async () => ({ ok: true, status: status(12, 60, { passed: true }), model: fakeModel });
   await scope.refreshCommunityModel();

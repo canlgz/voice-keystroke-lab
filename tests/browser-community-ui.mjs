@@ -76,9 +76,10 @@ try {
     validation: { method: 'leave-one-user-out', users: 10, samples: 50, macroF1: 0.68, recall: [0.6, 0.6, 0.6, 0.6, 0.6] } };
   const status = { users: 3, usableSamples: 12, counts: Object.fromEntries(labels.map((e, i) => [e, [4, 3, 2, 2, 1][i]])), passed: false };
   await ev(`ClassroomCloud.fetchCommunityModel=async()=>({ok:true,status:${JSON.stringify(status)},model:null});await refreshCommunityModel()`);
-  assert.match(await ev('document.querySelector("#communityProgressSummary").textContent'), /3／10 位・12／50 筆/);
-  assert.deepEqual(await ev('Array.from(document.querySelectorAll(".community-meter progress"),p=>p.value)'), [0.3, 0.24]);
-  assert.match(await ev('document.querySelector("#communityProgressMetrics").textContent'), /每種心情至少要 3 位同學/);
+  assert.match(await ev('document.querySelector("#communityProgressSummary").textContent'), /小聆現在的位置｜語音 3／10 位・打字 —/);
+  assert.equal(await ev('document.querySelectorAll(".community-progress progress").length'), 0);
+  assert.match(await ev('document.querySelector("#communityProgressMetrics").textContent'), /3／10 位・12／50 筆/);
+  assert.equal(await ev('document.querySelectorAll("[data-map-point]").length'), 1);
 
   assert.match(await ev('document.querySelector("#communityTypingState").textContent'), /尚未更新/);
   assert.equal(await ev('document.querySelector("#communityTypingMetrics").innerHTML'), '');
@@ -117,8 +118,8 @@ try {
   await ev(`ClassroomCloud.fetchCommunityModel=async()=>({ok:true,status:${JSON.stringify(status)},model:${JSON.stringify(model)},typing:{model:${JSON.stringify(typingModel)},status:${JSON.stringify(typingStatus)}}});await refreshCommunityModel();
     typingCapture={...createFreshTypingCapture(),keys:Array.from({length:20},(_,i)=>({down:i*150,up:i*150+80,del:false}))};
     await handleTextOnlySend('同學謝謝你今天幫忙')`);
-  assert.match(await ev('document.querySelector("#communityProgressSummary").textContent'), /打字 10／10 位・50／50 筆/);
-  assert.equal(await ev('document.querySelectorAll("#communityTypingMetrics progress").length'), 2);
+  assert.match(await ev('document.querySelector("#communityProgressSummary").textContent'), /打字 10／10 位/);
+  assert.equal(await ev('document.querySelectorAll("[data-map-point]").length'), 2);
   assert.match(await ev('botTurns[2].cardEl.querySelector(".community-comparison-grid section:last-child").textContent'), /先到 ③/);
   await ev(`const person=botTurns[2].rec.identity.participantId;
     localStorage.setItem('keystroke-emotion-lab-v2',JSON.stringify([0,1].map(i=>({uid:'synthetic-base-'+i,participantId:person,g:'B',emo:'平靜基準',immersion:2,matchRatio:1,keyCount:20,charCount:10,msPerChar:300+i*20,meanDwell:90+i*5,rhythmCV:25,pausePer10:0.2,delRatio:2}))));
@@ -134,18 +135,54 @@ try {
   await ev(`renderCommunityProgress(${JSON.stringify({ ...status, users: 10, usableSamples: 50, passed: true })},true,{model:${JSON.stringify(typingModel)},status:${JSON.stringify(typingStatus)}})`);
   for (const width of [320, 375, 768, 1024, 1280, 1440]) {
     await call('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
+    const feedBefore = await ev(`document.querySelector('#communityProgress').open=false;document.querySelector('#chatFeed').getBoundingClientRect().height`);
     for (const open of [false, true]) {
       await ev(`document.querySelector('#communityProgress').open=${open};document.querySelectorAll('.community-comparison').forEach(el=>el.open=${open});botTurns[0].cardEl.querySelector('.va-detail').open=${open};document.querySelector('#chatFeed').scrollTop=0`);
       assert(await ev(`document.documentElement.scrollWidth<=innerWidth && Array.from(document.querySelectorAll('.line-chat,.line-feed,.line-emo-card,.community-comparison-grid,.community-progress-body')).every(el=>el.scrollWidth<=el.clientWidth+1)`), `horizontal overflow at ${width}, open=${open}`);
+      // Native toggle paints first; the panel is absolute and must never resize the feed.
+      await ev('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');
+      assert.equal(await ev(`document.querySelector('#chatFeed').getBoundingClientRect().height`), feedBefore);
+      assert(await ev('document.documentElement.scrollHeight<=innerHeight+1'), `whole-page vertical overflow at ${width}`);
+      if (open) {
+        const metrics = await ev(`(() => {
+          const panel=document.querySelector('.community-progress-body').getBoundingClientRect();
+          const chat=document.querySelector('.line-chat').getBoundingClientRect();
+          const dock=document.querySelector('.line-dock').getBoundingClientRect();
+          const svg=document.querySelector('#communityMapChart svg'), box=svg.getBoundingClientRect(), vb=svg.viewBox.baseVal;
+          const layout=getComputedStyle(document.querySelector('.community-map-layout')).gridTemplateColumns;
+          return {height:panel.height,limit:chat.height*0.7,bottom:panel.bottom,dockTop:dock.top,fontPx:13*box.width/vb.width,layout};
+        })()`);
+        assert(metrics.height<=metrics.limit+1, `panel exceeds 70% at ${width}`);
+        assert(metrics.bottom<=metrics.dockTop+1, `panel covers input at ${width}`);
+        if (width>=375) assert(metrics.fontPx>=12.99, `SVG text shrunk at ${width}`);
+        if (width<=600) assert.equal(metrics.layout.split(' ').length,1);
+        assert.equal(await ev(`document.querySelectorAll('[data-map-label]').length`),2);
+      }
     }
     const shot = await call('Page.captureScreenshot', { format: 'png' });
     fs.writeFileSync(path.join(os.tmpdir(), `community-ui-${width}.png`), Buffer.from(shot.data, 'base64'));
   }
+  // Real keyboard activation and Escape, plus close button and focus restoration.
+  await ev(`document.querySelector('#communityProgress').open=false;document.querySelector('#communityProgress summary').focus()`);
+  await call('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
+  await call('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
+  await wait(`document.querySelector('#communityProgress').open`);
+  await ev(`document.querySelector('#closeCommunityProgress').focus()`);
+  await call('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+  assert.equal(await ev(`document.querySelector('#communityProgress').open`),false);
+  assert.equal(await ev(`document.activeElement===document.querySelector('#communityProgress summary')`),true);
+  await ev(`document.querySelector('#communityProgress').open=true;document.querySelector('#closeCommunityProgress').focus();document.querySelector('#closeCommunityProgress').click()`);
+  assert.equal(await ev(`document.querySelector('#communityProgress').open`),false);
+  assert.equal(await ev(`document.activeElement===document.querySelector('#communityProgress summary')`),true);
+  await ev(`document.querySelector('#communityProgress summary').click()`);
+  await wait(`document.querySelector('#communityProgress').open`);
+  await ev(`document.querySelector('#communityProgress summary').click()`);
+  await wait(`!document.querySelector('#communityProgress').open`);
   await ev(`botTurns[0].rec.baseline=null;botTurns[0].cardEl.querySelector('[data-community-comparison]').innerHTML=renderCommunityComparison(botTurns[0])`);
   assert.match(await ev('botTurns[0].cardEl.querySelector(".community-comparison-grid section:last-child").textContent'), /需要先做個人校準/);
   assert.equal(await ev('botTurns[0].cardEl.querySelectorAll(".community-comparison-grid section:last-child progress").length'), 0);
   assert.deepEqual(errors, []); assert.deepEqual(external, []);
-  console.log('Passed: offline/partial/active/retained progress; live feedback; typing count; five-class comparison; 320/375/768/1024/1280/1440px collapsed and expanded; typing progress, feedback and common-model inference. No cloud requests.');
+  console.log('Passed: offline/partial/active/retained progress; live feedback; typing count; five-class comparison; 320/375/768/1024/1280/1440px collapsed and expanded; XY map, overlay height/feed stability, SVG font size, mobile stacking, keyboard open/Esc/close, typing feedback and common-model inference. No cloud requests.');
 } finally {
   chrome.kill();
   await chromeExit;
