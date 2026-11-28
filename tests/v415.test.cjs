@@ -13,7 +13,7 @@ const scenes = vm.runInNewContext(html.match(/const SCENES = (\[[\s\S]*?\n\]);/)
 const extract = name => html.match(new RegExp(`(?:async )?function ${name}\\([^\\n]*\\) \\{[\\s\\S]*?\\n\\}`))[0];
 const live = () => ({uid:'same-uid',inputMode:'microphone',intendedEmo:'放棄委屈',transcript:'同學說我做得很好',who:'同學甲#R2',hasLexical:true,
   literalReply:'字面回覆',awareReply:'語氣回覆',acoustics:{meanF0:340,sylPerSec:6,semitones:7},personalBaseline:{meanF0:170,sylPerSec:4,semitones:5}});
-function harness() {
+function harness(storedWeight = '12') {
   const nodes = new Map();
   const node = selector => {
     if (!nodes.has(selector)) nodes.set(selector,{value:'',textContent:'',style:{},dataset:{},setAttribute(k,v){this[k]=v;},
@@ -22,7 +22,8 @@ function harness() {
   };
   const card = {innerHTML:'',querySelector:node,querySelectorAll:()=>[]};
   const writes=[], uploads=[], focus=[];
-  const c={VoiceCorrection,console,CommunityModel,document:{getElementById:node,addEventListener(){}},navigator:{onLine:false}};
+  const storage = new Map([['voice-dual-weight-v1',storedWeight]]);
+  const c={VoiceCorrection,console,CommunityModel,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},document:{getElementById:node,addEventListener(){}},navigator:{onLine:false}};
   c.window=c;vm.createContext(c);vm.runInContext(read('共用.js').split('// ===== 課堂雲端收集器')[0],c);
   const rec=live();
   const {card:correction,buttons,tones,alternatives}=correctionDOM(rec.intendedEmo);
@@ -33,8 +34,8 @@ function harness() {
     getRecordBlended:(_,w)=>b(w),chatHistory:[],vocalWeightPct:65,saveRecords:()=>writes.push({...rec}),scheduleSaveRecords(){},renderSideWeightUI(){},
     ClassroomCloud:{uploadRecord:(kind,r)=>uploads.push({kind,...r})},syncPromptCorrection(){},focusChatStage:(step)=>focus.push(step),
     updateVoiceContribution(root,r){root.querySelector('[data-community-eligibility]').textContent=c.VoiceCore.communityEligibility(r).reason;},startNextChatLine(){}});
-  vm.runInContext(extract('mountChatTurn'),c);
-  return {c,card,node,rec,buttons,tones,alternatives,writes,uploads,focus};
+  vm.runInContext(html.match(/const MACHINE_INITIAL_WEIGHT = [^;]+;\nconst vocalWeightPct = [^;]+;/)[0]+'\n'+extract('mountChatTurn'),c);
+  return {c,card,node,rec,buttons,tones,alternatives,writes,uploads,focus,storage};
 }
 
 test('② 五步目前狀態與非顏色標記：未校準1、缺語氣2、可錄音3、待校正4、已校正5',()=>{
@@ -164,7 +165,8 @@ for (const method of ['suggestion','input']) test(`② ${method} 明確確認才
   assert.equal(h.rec.hasLexical,true);assert.equal(h.rec.lexicalText,'太棒了謝謝你');
   assert.equal(h.rec.transcript,'（尚未取得實際逐字稿）');assert.equal(h.rec.who,'同學甲#R2');
   assert.notEqual(h.node('[data-literal-reply]').textContent,before[0]);
-  assert.notEqual(h.node('[data-aware-reply]').innerHTML,before[1]);
+  // 補字前後主判相同；小字現已統一顯示拉桿比例，不再因實際採計權重變動。
+  assert.equal(h.node('[data-aware-reply]').innerHTML,before[1]);
   assert.notEqual(h.node('[data-conflict]').textContent,before[2]);
   assert.match(h.node('[data-conflict]').textContent,/話中有話：只看字面會回錯，機器這次也沒聽出來。/);
   assert.match(block.innerHTML,/你說的是：『太棒了謝謝你』/);
@@ -326,4 +328,92 @@ test('v4.16 完成後可修改校正，開啟修改及不對時不覆寫舊值�
   h.buttons[1].onclick();assert.equal(h.writes.length,0);assert.equal(h.rec.confirmedEmotion,'放棄委屈');
   h.tones[0].onclick();assert.equal(h.rec.emotionFeedback,'differs');assert.equal(h.rec.confirmedEmotion,'真心開心');
   assert.match(h.card.innerHTML,/data-chat-analysis/);assert.equal(h.uploads.at(-1).confirmedEmotion,'真心開心');
+});
+
+test('v4.16 每輪實際錄音處理從65開始，不讀寫舊拉桿值或沿用上一輪位置',async()=>{
+  for (const saved of ['0','23','100']) {
+    const h=harness(saved),c=h.c;
+    assert.equal(c.VoiceCore.getDualWeight(),Number(saved));
+    c.VoiceCore.getDualWeight=()=>{throw Error('不應讀共用權重');};
+    c.VoiceCore.saveDualWeight=()=>{throw Error('不應寫共用權重');};
+    let uid=0;
+    Object.assign(c,{busy:false,$:h.node,SCENES:scenes,curSceneId:'S1',pickedEmo:'冷淡嘲諷',
+      records:[],audioUrlMap:new Map(),turnControllers:new Map(),aiCfg:{provider:'local'},
+      URL:{createObjectURL:()=> 'blob:test'},uidGen:()=>String(++uid),whoNow:()=> '自己',
+      AudioContext:class {async decodeAudioData(){return {};} async close(){}},
+      appendChatHtml:()=>({querySelector:s=>s==='[data-ecard]'?h.card:h.node(s),remove(){}}),
+      stopPreviewAudio(){},renderChatStepBar(){},measureAudioAcoustics:()=>({}),
+      localFallbackAnalyze:()=>({transcript:'太棒了',hasLexical:true,lexicalProbs:{'真心開心':100},vocalProbs:{'冷淡嘲諷':100}})});
+    Object.assign(c.VoiceCore,{prepareAudioForAI:()=>({trimmedSamples:[],sr:24000}),
+      getVoiceBaseline:()=>null,sampleIdentity:()=>({}),encodeWavBase64FromFloat:()=>'',
+      getMicRerecordAdvice:()=>({shouldRerecord:false}),scoreContinuousProsody:()=>({evidence:{}})});
+    c.ClassroomCloud.getClassCode=()=>'';
+    vm.runInContext(extract('getRecordBlended')+'\n'+extract('handleUserAudio'),c);
+    const blob={arrayBuffer:async()=>new ArrayBuffer(0)};
+    for(let round=0;round<2;round++) {
+      await c.handleUserAudio(blob,'麥克風語音',{inputMode:'microphone',presetLine:'太棒了'});
+      assert.equal(c.records.length,round+1,h.node('dockErr').textContent);
+      const rec=c.records.at(-1);
+      assert.equal(rec.initialVocalWeight,65);assert.equal(rec.vocalWeight,65);
+      assert.equal(rec.topEmo,'冷淡嘲諷');
+      h.buttons[0].onclick();
+      h.node('[data-turn-range]').oninput({target:{value:'0'}});
+      h.node('[data-turn-range]').onchange({target:{value:'0'}});
+      assert.equal(rec.vocalWeight,0);assert.equal(rec.initialVocalWeight,65);
+      assert.equal(h.uploads.at(-1).initialVocalWeight,65);assert.equal(h.uploads.at(-1).vocalWeight,0);
+      assert.equal(vm.runInContext('vocalWeightPct',c),65);
+      assert.equal(h.storage.get('voice-dual-weight-v1'),saved);
+    }
+  }
+});
+
+test('v4.16 拉動、放開與重繪都保持起始摘要；重設更新回覆、儲存並將焦點還給拉桿',()=>{
+  const h=harness();Object.assign(h.rec,{intendedEmo:'冷淡嘲諷',emotionFeedback:'fits',confirmedEmotion:'冷淡嘲諷',
+    lexicalProbs:{'真心開心':100},vocalProbs:{'冷淡嘲諷':100},vocalEvidence:null});
+  vm.runInContext(extract('getRecordBlended'),h.c);
+  const apply=h.c.mountChatTurn(h.card,h.rec,scenes[0]);apply();
+  const fixed=['[data-conclusion]','[data-agreement]','[data-literal-reply]','[data-confirmed-reply]'];
+  const snapshot=()=>fixed.map(s=>[h.node(s).innerHTML,h.node(s).textContent]);
+  const before=snapshot(),reply=h.node('[data-aware-reply]').innerHTML,conclusion=h.node('[data-conflict]').textContent;
+  assert.match(before[0][0],/機器聽到的（一開始：字面 35%／語氣 65%）/);
+  assert.equal(h.node('[data-agreement]').textContent,'三者一致。');
+  assert.equal(h.node('[data-reset-weight]').hidden,true);
+  assert.equal(h.node('[data-weight-label]').textContent,'現在：字面 35%／語氣 65%（機器一開始的比例）');
+  for(const event of ['oninput','onchange']) {
+    h.node('[data-turn-range]')[event]({target:{value:'0'}});
+    assert.deepEqual(snapshot(),before);
+    assert.notEqual(h.node('[data-aware-reply]').innerHTML,reply);
+    assert.notEqual(h.node('[data-conflict]').textContent,conclusion);
+    assert.equal(h.node('[data-reset-weight]').hidden,false);
+    assert.equal(h.node('[data-weight-label]').textContent,'現在：字面 100%／語氣 0%');
+  }
+  apply(0,false,true);assert.deepEqual(snapshot(),before);
+  h.node('[data-reset-weight]').onclick();
+  assert.equal(h.node('[data-turn-range]').value,65);assert(h.node('[data-turn-range]').focused);
+  assert.equal(h.node('[data-reset-weight]').hidden,true);
+  assert.equal(h.node('[data-aware-reply]').innerHTML,reply);
+  assert.equal(h.node('[data-conflict]').textContent,conclusion);
+  assert.equal(h.uploads.at(-1).vocalWeight,65);assert.deepEqual(snapshot(),before);
+});
+
+test('v4.16 泡泡使用拉桿比例，只有聲音權重打折才另行顯示實際採計比例',()=>{
+  const h=harness();Object.assign(h.rec,{emotionFeedback:'fits',confirmedEmotion:'放棄委屈',
+    lexicalProbs:{'真心開心':100},vocalProbs:{'冷淡嘲諷':100}});
+  vm.runInContext(extract('getRecordBlended'),h.c);
+  const apply=h.c.mountChatTurn(h.card,h.rec,scenes[0]);
+  for(const reliability of [0,0.55,1]) for(const weight of [0,35,65,100]) {
+    h.rec.vocalEvidence={valid:true,calibrated:true,reliability};apply(weight);
+    const bubble=h.node('[data-aware-reply]').innerHTML;
+    assert.match(bubble,new RegExp(`<small>字面 ${100-weight}%／語氣 ${weight}%｜聽成：`));
+    const actual=h.c.getRecordBlended(h.rec,weight).vocalWeight;
+    if(actual<weight) assert.match(bubble,new RegExp(`</small><small>這段聲音的線索較弱，語氣實際只算 ${actual}%</small>`));
+    else assert.doesNotMatch(bubble,/實際只算/);
+  }
+  h.rec.hasLexical=false;apply(65);
+  assert.equal(h.node('[data-turn-range]').disabled,true);
+  assert.match(h.card.innerHTML,/data-initial-weight><strong>機器一開始用的比例：字面 35%／語氣 65%/);
+  assert.doesNotMatch(h.node('[data-aware-reply]').innerHTML,/實際只算/);
+  assert.match(Flow.analysis(h.rec),/<input[^>]*data-turn-range[^>]*disabled/);
+  assert.match(Flow.analysis(h.rec),/data-initial-marker>一開始/);
+  assert.match(Flow.analysis(h.rec),/<button type="button"[^>]*data-reset-weight/);
 });

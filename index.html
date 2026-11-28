@@ -591,7 +591,8 @@ let chatHistory = [];
 let currentView = "chat";
 let inspectedUid = null;
 let busy = false;
-let vocalWeightPct = VoiceCore.getDualWeight();
+const MACHINE_INITIAL_WEIGHT = ChatFlow.MACHINE_INITIAL_WEIGHT;
+const vocalWeightPct = MACHINE_INITIAL_WEIGHT;
 const turnControllers = new Map();
 let latestTurnUid = null;
 // 僅追蹤目前對話內的現場錄音；不增加保存欄位或改動共同模型。
@@ -1170,11 +1171,10 @@ function scheduleSaveRecords(immediate = false) {
 }
 
 function setGlobalVocalWeight(w, syncLatest = true, persistNow = false) {
-  vocalWeightPct = Math.max(0, Math.min(100, Math.round(Number(w) || 0)));
-  VoiceCore.saveDualWeight(vocalWeightPct);
-  renderSideWeightUI(vocalWeightPct);
+  const weight = Math.max(0, Math.min(100, Math.round(Number(w) || 0)));
+  renderSideWeightUI(weight);
   if (syncLatest && latestTurnUid && turnControllers.has(latestTurnUid)) {
-    turnControllers.get(latestTurnUid)(vocalWeightPct, false, persistNow);
+    turnControllers.get(latestTurnUid)(weight, false, persistNow);
   }
 }
 
@@ -1483,9 +1483,12 @@ function startNextChatLine(changeScene = false) {
 }
 
 function mountChatTurn(ecard, rec, sc) {
+  rec.initialVocalWeight = MACHINE_INITIAL_WEIGHT;
   let analysisMounted = false, replied = false, editingCorrection = false;
-  const applyTurnWeight = (w, syncGlobal = true, persistNow = false, previewOnly = false) => {
+  // 第二個參數保留既有呼叫介面；當輪操作不再同步共用權重。
+  const applyTurnWeight = (w = MACHINE_INITIAL_WEIGHT, _syncGlobal = false, persistNow = false, previewOnly = false) => {
     const clamped = Math.max(0, Math.min(100, Math.round(Number(w) || 0)));
+    const initial = getRecordBlended(rec, MACHINE_INITIAL_WEIGHT);
     const b = getRecordBlended(rec, clamped);
     rec.vocalWeight = clamped;
     rec.probs = b.probs;
@@ -1518,8 +1521,14 @@ function mountChatTurn(ecard, rec, sc) {
         ecard.innerHTML = ChatFlow.analysis(rec);
         analysisMounted = true;
         const rng = ecard.querySelector("[data-turn-range]");
-        rng.oninput = e => { rec.sliderMoves = (rec.sliderMoves || 0) + 1; applyTurnWeight(e.target.value, true, false, true); };
-        rng.onchange = e => { applyTurnWeight(e.target.value, true, true, true); ClassroomCloud.uploadRecord("voice", rec, {debounceMs:500}); };
+        rng.oninput = e => { rec.sliderMoves = (rec.sliderMoves || 0) + 1; applyTurnWeight(e.target.value, false, false, true); };
+        rng.onchange = e => { applyTurnWeight(e.target.value, false, true, true); ClassroomCloud.uploadRecord("voice", rec, {debounceMs:500}); };
+        ecard.querySelector("[data-reset-weight]").onclick = () => {
+          rec.sliderMoves = (rec.sliderMoves || 0) + 1;
+          applyTurnWeight(MACHINE_INITIAL_WEIGHT, false, true, true);
+          ClassroomCloud.uploadRecord("voice", rec, {debounceMs:500});
+          rng.focus();
+        };
         const editCorrection = ecard.querySelector("[data-edit-correction]");
         if (editCorrection) editCorrection.onclick = () => {
           editingCorrection = true;
@@ -1569,16 +1578,21 @@ function mountChatTurn(ecard, rec, sc) {
       const heard = b.available ? b.topEmo : "說不準";
       const corrected = CalibrationFlow.example(rec) ? "不需校正" : rec.emotionFeedback === "unsure" ? "說不準" : rec.confirmedEmotion;
       if (!previewOnly) {
-        ecard.querySelector("[data-conclusion]").innerHTML = [["自己想表達的",rec.intendedEmo || "未設定"],["機器聽到的",heard],["自己的校正",corrected]].map(([label,value]) => `<div><span>${label}</span><b>${esc(value)}</b></div>`).join("");
-        ecard.querySelector("[data-agreement]").textContent = CalibrationFlow.example(rec) ? "示範／上傳僅供比較，不計入全班資料。" : corrected === "說不準" ? "這次說不準，暫時無法確認是否一致。" : rec.intendedEmo === heard && heard === corrected ? "三者一致。" : "三者不一致，可以重聽聲音找線索。";
+        const initiallyHeard = initial.available ? initial.topEmo : "說不準";
+        ecard.querySelector("[data-conclusion]").innerHTML = [["自己想表達的",rec.intendedEmo || "未設定"],[`機器聽到的（一開始：字面 ${100-MACHINE_INITIAL_WEIGHT}%／語氣 ${MACHINE_INITIAL_WEIGHT}%）`,initiallyHeard],["自己的校正",corrected]].map(([label,value]) => `<div><span>${label}</span><b>${esc(value)}</b></div>`).join("");
+        ecard.querySelector("[data-agreement]").textContent = CalibrationFlow.example(rec) ? "示範／上傳僅供比較，不計入全班資料。" : corrected === "說不準" ? "這次說不準，暫時無法確認是否一致。" : rec.intendedEmo === initiallyHeard && initiallyHeard === corrected ? "三者一致。" : "三者不一致，可以重聽聲音找線索。";
         ecard.querySelector("[data-literal-reply]").textContent = replies.literalReply;
       }
-      ecard.querySelector("[data-aware-reply]").innerHTML = `<small>文字線索 ${b.lexicalWeight}%／語氣線索 ${b.vocalWeight}%｜${esc(heard)}</small>${esc(replies.machineReply)}`;
+      const discountNote = b.hasLexical && b.vocalWeight < clamped
+        ? `<small>這段聲音的線索較弱，語氣實際只算 ${b.vocalWeight}%</small>` : "";
+      ecard.querySelector("[data-aware-reply]").innerHTML = `<small>字面 ${100-clamped}%／語氣 ${clamped}%｜聽成：${esc(heard)}</small>${discountNote}${esc(replies.machineReply)}`;
       if (!previewOnly) ecard.querySelector("[data-confirmed-reply]").textContent = replies.confirmedReply;
       ecard.querySelector("[data-conflict]").textContent = replies.conclusion;
       if (!previewOnly) ecard.querySelector("[data-baseline-comparison]").innerHTML = CalibrationFlow.comparison(rec.acoustics, rec.personalBaseline).map((value,i)=>`<div><span>${["音高","語速","起伏"][i]}</span><b>${esc(value)}</b></div>`).join("");
       const rng = ecard.querySelector("[data-turn-range]"); rng.value = clamped; rng.style.background = VoiceCore.rangeTrackStyle(clamped);
-      ecard.querySelector("[data-weight-label]").textContent = `字面 ${100-clamped}%／語氣 ${clamped}%`;
+      ecard.querySelector("[data-weight-label]").textContent = `現在：字面 ${100-clamped}%／語氣 ${clamped}%${clamped === MACHINE_INITIAL_WEIGHT ? '（機器一開始的比例）' : ''}`;
+      ecard.querySelector("[data-reset-weight]").hidden = clamped === MACHINE_INITIAL_WEIGHT;
+      ecard.querySelector("[data-reset-weight]").disabled = !b.hasLexical;
       rng.disabled = !b.hasLexical;
       rng.setAttribute("aria-valuetext", `語氣 ${clamped}%，字面 ${100-clamped}%`);
       ecard.querySelector("[data-weight-unavailable]").hidden = b.hasLexical;
@@ -1588,7 +1602,6 @@ function mountChatTurn(ecard, rec, sc) {
       }
       if (!replied) { chatHistory.push({role:"assistant", text:rec.reply}); replied = true; }
     }
-    if (syncGlobal) { vocalWeightPct = clamped; VoiceCore.saveDualWeight(clamped); renderSideWeightUI(clamped); }
     scheduleSaveRecords(persistNow);
   };
   return applyTurnWeight;
@@ -1690,7 +1703,8 @@ async function handleUserAudio(blob, sourceLabel, opts = {}) {
       suggestedLine: opts.suggestedLine || "",
       topEmo: res.topEmo,
       probs: res.probs,
-      vocalWeight: vocalWeightPct,
+      initialVocalWeight: MACHINE_INITIAL_WEIGHT,
+      vocalWeight: MACHINE_INITIAL_WEIGHT,
       sliderMoves: 0,
       acoustics: ac,
       lexicalProbs: res.lexicalProbs,
@@ -1721,7 +1735,7 @@ async function handleUserAudio(blob, sourceLabel, opts = {}) {
     const applyTurnWeight = mountChatTurn(ecard, rec, sc);
     turnControllers.set(uid, applyTurnWeight);
     latestTurnUid = uid;
-    applyTurnWeight(vocalWeightPct, false, true);
+    applyTurnWeight(MACHINE_INITIAL_WEIGHT, false, true);
     ClassroomCloud.uploadRecord("voice", rec, {
       wav16kB64: wav16kUpload,
       fileTag: `${sc.id}_${intendedEmo}`

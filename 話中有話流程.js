@@ -4,6 +4,7 @@
   const correctionUI = typeof module !== 'undefined' && module.exports ? require('./語音校正.js') : root.VoiceCorrection;
   const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const emotions = ['真心開心','平靜自然','冷淡嘲諷','激動生氣','放棄委屈'];
+  const MACHINE_INITIAL_WEIGHT = 65;
   const defaultReplies = {
     '冷淡嘲諷': '你是對這件事有些不滿，還是在開玩笑呢？可以多說一點嗎？',
     '激動生氣': '你提到的安排似乎讓你很困擾。最希望先改哪一件事？',
@@ -77,8 +78,13 @@
       </div>
       <section class="chat-mixer" aria-label="調調看">
         <h4>調調看：機器多看字面，還是多聽語氣？</h4>
+        <p data-initial-weight><strong>機器一開始用的比例：字面 ${100-MACHINE_INITIAL_WEIGHT}%／語氣 ${MACHINE_INITIAL_WEIGHT}%</strong></p>
         <div class="chat-mixer-labels"><span>只看字面</span><output data-weight-label></output><span>只聽語氣</span></div>
-        <input type="range" data-turn-range min="0" max="100" step="1" value="65" aria-label="聲音語調權重百分比" aria-valuetext="語氣 65%，字面 35%" ${!rec.hasLexical ? 'disabled' : ''}>
+        <div class="chat-range-wrap" style="--initial-weight:${MACHINE_INITIAL_WEIGHT}%">
+          <input type="range" data-turn-range min="0" max="100" step="1" value="${MACHINE_INITIAL_WEIGHT}" aria-label="聲音語調權重百分比" aria-valuetext="語氣 ${MACHINE_INITIAL_WEIGHT}%，字面 ${100-MACHINE_INITIAL_WEIGHT}%" ${!rec.hasLexical ? 'disabled' : ''}>
+          <div class="chat-range-scale"><span data-initial-marker>一開始</span></div>
+        </div>
+        <button type="button" class="text-button" data-reset-weight hidden>回到一開始的比例</button>
         <p>只會改變中間那一格『照機器聽到的語氣』的回覆。你自己的校正不會變。</p>
         <p data-weight-unavailable ${rec.hasLexical ? 'hidden' : ''}>補上你說的話，才能比較字面與語氣</p>
       </section><p data-conflict></p>
@@ -116,7 +122,7 @@
     rec.lexicalNote = lr.lexSummary;
     return true;
   }
-  const api = {current, canAnalyze, journey, correction, analysis, suggestedLine, lexicalEditor, confirmLexical, replyForEmotion, literalReply, replyComparison, comparison:flow.comparison};
+  const api = {MACHINE_INITIAL_WEIGHT, current, canAnalyze, journey, correction, analysis, suggestedLine, lexicalEditor, confirmLexical, replyForEmotion, literalReply, replyComparison, comparison:flow.comparison};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ChatFlow = api;
 })(typeof window !== 'undefined' ? window : globalThis);
