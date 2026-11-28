@@ -2,6 +2,10 @@
 (function (root) {
   const emotions = ['真心開心','平靜自然','冷淡嘲諷','激動生氣','放棄委屈'];
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  function saveStatus(record) {
+    const status = root.ClassroomCloud?.getUploadState?.(record.uid);
+    return `<p data-save-status="${esc(record.uid)}" role="status" ${status ? '' : 'hidden'}>${esc(status?.text || '')}</p>`;
+  }
   function render(b, record, targetEmotion, options = {}) {
     const typing = options.mode === "typing";
     const baseline = typing && record.g === "B";
@@ -10,7 +14,7 @@
     const feedback = record.emotionFeedback || '';
     const confirmed = record.confirmedEmotion || '';
     return `<section class="voice-assessment voice-correction" data-voice-correction data-target-emotion="${esc(target)}" data-awaiting-correction aria-label="④ 自己校正">
-      <div class="va-title"><b>④ 自己校正</b></div>
+      <div class="va-title"><b>④ 自己校正（選完自動存檔）</b></div>
       ${typing ? '' : `<p class="va-result">機器聽起來：${esc(b.available === false ? '線索不足，暫時說不準' : b.label)}</p>`}
       <div class="correction-choices" role="group" aria-label="校正自己的語氣" ${!target ? 'hidden' : ''}>
         ${target ? `<button type="button" data-emotion-feedback="fits" aria-pressed="${feedback === 'fits'}">${key(1)}${typing ? baseline ? "對，就是平常的樣子" : `對，我是帶著『${esc(target)}』打的` : `對，我就是${esc(target)}`}</button>
@@ -23,7 +27,8 @@
         </div>
       </div>
       ${!target ? `<div class="correction-choices"><button type="button" data-emotion-feedback="unsure" aria-pressed="${feedback === 'unsure'}">${key(3)}${typing && !baseline ? "說不準／只是照打" : "說不準"}</button></div>` : ''}
-      <p data-feedback-status role="status">${feedback ? `已記錄：${esc(feedback === 'unsure' ? '說不準' : confirmed)}。` : typing ? '按 1＝對、2＝不對、3＝說不準；展開後按 1–4 選語氣。完成後按 Enter 繼續。' : '先選自己的感受，完成後才看回覆與分析。'}</p>
+      <p data-feedback-status role="status">${feedback ? `已記錄：${esc(feedback === 'unsure' ? '說不準' : confirmed)}。` : typing ? '選完才會存檔，才能進下一回合。按 1＝對、2＝不對、3＝說不準；展開後按 1–4 選語氣。' : '選完才會存檔，也才看得到分析。'}</p>
+      ${saveStatus(record)}
       <p class="community-eligibility" data-community-eligibility role="status"></p>
       <p class="community-note" data-voice-community-progress role="status" hidden></p>
     </section>`;
@@ -56,7 +61,7 @@
         choices.forEach(choice => choice.setAttribute('aria-pressed', String(choice === button)));
         tones.forEach(tone => tone.setAttribute('aria-pressed', 'false'));
         different.setAttribute('aria-expanded', 'true');
-        status.textContent = '請在下方選出自己當時的語氣，選好才會記錄。';
+        status.textContent = '請在下方選出自己當時的語氣，選好才會存檔。';
         tones[0]?.focus();
       } else if (value === 'unsure' || emotions.includes(target)) commit(value, value === 'fits' ? target : '');
     }; });
@@ -72,7 +77,7 @@
       button.onclick();
     };
   }
-  const api = {render, bind};
+  const api = {render, bind, saveStatus};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.VoiceCorrection = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -17,6 +17,7 @@
 .step-body { padding-top:16px; }
 .step-body p { line-height:1.65; }
 .step-summary { margin-top:9px; display:flex; align-items:center; gap:8px 16px; flex-wrap:wrap; }
+.step-summary [data-save-status] { flex-basis:100%; margin:0; }
 .step-summary audio { width:240px; max-width:100%; height:36px; }
 .adoption-line { display:block; flex-basis:100%; color:#475569; }
 .text-btn { display:inline-flex; align-items:center; border:0; background:transparent; color:#1d4ed8; font:inherit; font-weight:650; text-decoration:underline; text-underline-offset:3px; padding:7px 2px; cursor:pointer; }

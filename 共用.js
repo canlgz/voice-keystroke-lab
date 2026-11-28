@@ -1443,6 +1443,35 @@ window.TypingCommunityUI = (() => {
   let cloudForcedOff = false;
   const uploadDebounceTimers = new Map();
   const uploadedAudioUids = new Set();
+  const uploadStates = new Map();
+  const uploadStateText = {
+    sending: "已存在這台裝置，正在送到全班…",
+    sent: "✓ 已存檔，並送到全班",
+    pending: "已存在這台裝置，還沒送到全班；網路恢復或下次開這一頁時會自動補送",
+    local: "已存在這台裝置（目前沒有連到全班雲端）"
+  };
+  // 純函式：只有雲端明確回 ok 且同 uid 已不在佇列，才能宣告送達。
+  function uploadState(result = {}, queued = false) {
+    const state = result.skipped ? "local" : result.sending ? "sending"
+      : result.ok === true && !queued && !result.queued ? "sent" : "pending";
+    return {state, text:uploadStateText[state]};
+  }
+  function setUploadState(uid, result, queued = pendingSamples.has(uid)) {
+    const next = uploadState(result, queued);
+    if (uploadStates.get(uid)?.state === next.state) return;
+    uploadStates.set(uid, next);
+    window.dispatchEvent(new CustomEvent("classroom-upload-state", {detail:{uid, state:next.state}}));
+  }
+  window.addEventListener("classroom-upload-state", ({detail}) => {
+    const status = uploadStates.get(detail.uid);
+    if (!status) return;
+    document.querySelectorAll("[data-save-status]").forEach(el => {
+      if (el.dataset.saveStatus !== detail.uid) return;
+      el.textContent = status.text;
+      el.dataset.uploadState = status.state;
+      el.hidden = false;
+    });
+  });
 
   // 解析網址參數 ?gas=...&room=...&cloud=off 自動綁定全班同學瀏覽器
   try {
@@ -1662,7 +1691,10 @@ window.TypingCommunityUI = (() => {
     });
   }
   function restoreSampleQueue() {
-    if (!queueReady) queueReady = queueStorage("getAll").then(items=>items.forEach(x=>pendingSamples.set(x.uid,x))).catch(()=>{});
+    if (!queueReady) queueReady = queueStorage("getAll").then(items=>items.forEach(x=>{
+      pendingSamples.set(x.uid,x);
+      setUploadState(x.uid,{queued:true});
+    })).catch(()=>{});
     return queueReady;
   }
   async function flushSampleQueue() {
@@ -1673,6 +1705,7 @@ window.TypingCommunityUI = (() => {
       while (isCloudEnabled()) {
         const item=[...pendingSamples.values()].find(x=>x.endpoint===getGasUrl());
         if (!item) break;
+        setUploadState(item.uid,{sending:true});
         const res=await sendRecordNow(item.branch,item.record,{...item.options,debounceMs:0});
         if (!res?.ok) break;
         const cb=sampleCallbacks.get(item.uid);
@@ -1682,22 +1715,32 @@ window.TypingCommunityUI = (() => {
           cb.onUploaded?.(res,cb.record);
         }
         if(pendingSamples.get(item.uid)?.revision===item.revision){
-          pendingSamples.delete(item.uid);sampleCallbacks.delete(item.uid);
-          await queueStorage("delete",item.uid).catch(()=>{});
+          try { await queueStorage("delete",item.uid); }
+          catch(e) { break; } // 持久佇列尚未清掉，保留 pending，下次再試。
+          if(pendingSamples.get(item.uid)?.revision===item.revision){
+            pendingSamples.delete(item.uid);sampleCallbacks.delete(item.uid);
+          }
         }
+        setUploadState(item.uid,pendingSamples.has(item.uid)?{sending:true}:res);
       }
     } finally {
       queueRunning=false;
+      for (const uid of pendingSamples.keys()) setUploadState(uid,{queued:true});
       if(pendingSamples.size){clearTimeout(queueTimer);queueTimer=setTimeout(flushSampleQueue,60000);}
     }
   }
   async function uploadRecord(branch,rec,opts={}) {
-    if(!isCloudEnabled()||!rec?.uid)return {skipped:true};
+    if(!isCloudEnabled()||!rec?.uid){
+      if(rec?.uid)setUploadState(rec.uid,{skipped:true});
+      return {skipped:true};
+    }
+    setUploadState(rec.uid,{sending:true});
     await restoreSampleQueue();
     const previous=pendingSamples.get(rec.uid);
     const item={uid:rec.uid,branch,record:JSON.parse(JSON.stringify(rec)),endpoint:getGasUrl(),revision:Date.now()+Math.random(),
       options:{fileTag:opts.fileTag||previous?.options.fileTag||"",wav16kB64:opts.wav16kB64||previous?.options.wav16kB64||""}};
     pendingSamples.set(rec.uid,item);
+    setUploadState(rec.uid,{sending:true});
     sampleCallbacks.set(rec.uid,{record:rec,onUploaded:opts.onUploaded});
     try { await queueStorage("put",item); }
     catch(e) { statusMode="warn";statusText="暫存空間不足，請保持此頁開啟直到同步完成";syncStatusPill(); }
@@ -1920,6 +1963,8 @@ window.TypingCommunityUI = (() => {
     assignNewPersonWho,
     isCloudEnabled,
     uploadRecord,
+    uploadState,
+    getUploadState: uid => uploadStates.get(uid),
     ensureAdminPin,
     pullClassRecords,
     fetchCommunityModel,

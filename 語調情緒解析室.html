@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>聲音校準室</title>
-<link rel="stylesheet" href="共用.css?v=4.17">
-<script src="雲端設定.js?v=4.17"></script>
-<script src="共同模型.js?v=4.17"></script>
-<script src="語音校正.js?v=4.17"></script>
-<script src="共用.js?v=4.17"></script>
-<script src="音檔/預設音檔庫.js?v=4.17"></script>
+<link rel="stylesheet" href="共用.css?v=4.18">
+<script src="雲端設定.js?v=4.18"></script>
+<script src="共同模型.js?v=4.18"></script>
+<script src="語音校正.js?v=4.18"></script>
+<script src="共用.js?v=4.18"></script>
+<script src="音檔/預設音檔庫.js?v=4.18"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -142,14 +142,14 @@
     .ac-3 { grid-template-columns:repeat(3,1fr); }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.17">
-<link rel="stylesheet" href="聲音校準流程.css?v=4.17">
-<script src="聲音校準流程.js?v=4.17"></script>
+<link rel="stylesheet" href="編排.css?v=4.18">
+<link rel="stylesheet" href="聲音校準流程.css?v=4.18">
+<script src="聲音校準流程.js?v=4.18"></script>
 </head>
 <body class="calibration-page">
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">①</span><div class="page-heading-copy"><h1>聲音校準室</h1><span class="page-subtitle">機器認得你平常的聲音嗎？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.17</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.18</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html" aria-current="page"><i data-ic="wave"></i> ① 聲音校準室</a>
     <a href="index.html"><i data-ic="mic"></i> ② 話中有話實驗</a>
@@ -310,7 +310,7 @@
     </section>
 <section class="voice-step" id="voiceStep4" data-state="pending" aria-labelledby="stepTitle4">
       <div class="step-heading"><span class="step-number" aria-hidden="true">4</span>
-      <h2 id="stepTitle4" tabindex="-1">自己校正</h2><span class="step-status" id="stepStatus4">尚未開始</span></div>
+      <h2 id="stepTitle4" tabindex="-1">自己校正<span style="font-size:.8em">（選完自動存檔）</span></h2><span class="step-status" id="stepStatus4">尚未開始</span></div>
       <div class="step-summary" id="stepSummary4" hidden></div>
       <button type="button" class="text-btn step-edit" hidden data-edit-step="4">修改</button>
       <div class="step-body" id="stepBody4" hidden inert>
@@ -365,7 +365,7 @@ let mediaRecorder = null, recStream = null, recChunks = [], liveCtx = null, live
 let micPending = false, waveGen = 0, recCancelled = false;
 let specPlayRaf = null;
 
-// ===== v4.17 five-step orchestration (no changes to saved record schema) =====
+// ===== v4.18 five-step orchestration (no changes to saved record schema) =====
 let labState = CalibrationFlow.initial();
 let labWhoKey = "";
 let labAudioUrl = null;
@@ -411,6 +411,8 @@ function renderLabFlow(focus = false) {
     $("stepSummary4").textContent = CalibrationFlow.example(rec) ? "示範／上傳：免校正，不計入全班資料" :
       `我的校正：${rec.emotionFeedback === "unsure" ? "說不準" : rec.confirmedEmotion || "尚未校正"}`;
     if (!CalibrationFlow.example(rec)) {
+      if (CalibrationFlow.corrected(rec)) $("stepSummary4").innerHTML =
+        `已記錄：${labEsc(rec.emotionFeedback === "unsure" ? "說不準" : rec.confirmedEmotion)}。${VoiceCorrection.saveStatus(rec)}`;
       const line = document.createElement("span"); line.className = "adoption-line";
       line.textContent = eligible.eligible ? "✓ 符合採用條件（仍須全班驗證）" : `不符合採用條件：${eligible.reason}`;
       $("stepSummary4").append(line);
@@ -548,7 +550,7 @@ function syncProsodyServer() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.17 · ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.18 · ${j.count} 筆`;
     }).catch(() => {});
   }
 }

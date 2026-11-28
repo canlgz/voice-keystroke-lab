@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>打字節奏站</title>
-<link rel="stylesheet" href="共用.css?v=4.17">
-<script src="雲端設定.js?v=4.17"></script>
-<script src="打字共同模型.js?v=4.17"></script>
-<script src="共用.js?v=4.17"></script>
-<script src="語音校正.js?v=4.17"></script>
-<script src="打字判讀.js?v=4.17"></script>
-<script src="打字流程.js?v=4.17"></script>
+<link rel="stylesheet" href="共用.css?v=4.18">
+<script src="雲端設定.js?v=4.18"></script>
+<script src="打字共同模型.js?v=4.18"></script>
+<script src="共用.js?v=4.18"></script>
+<script src="語音校正.js?v=4.18"></script>
+<script src="打字判讀.js?v=4.18"></script>
+<script src="打字流程.js?v=4.18"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -243,13 +243,13 @@
     .flow-preview, .mini-highlights { grid-template-columns:1fr; }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.17">
-<link rel="stylesheet" href="打字流程.css?v=4.17">
+<link rel="stylesheet" href="編排.css?v=4.18">
+<link rel="stylesheet" href="打字流程.css?v=4.18">
 </head>
 <body>
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">③</span><div class="page-heading-copy"><h1>打字節奏站</h1><span class="page-subtitle">打字藏得住心情嗎？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.17</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.18</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html"><i data-ic="wave"></i> ① 聲音校準室</a>
     <a href="index.html"><i data-ic="mic"></i> ② 話中有話實驗</a>
@@ -331,7 +331,7 @@
         </div>
         <div class="note" style="font-size:12px;line-height:1.5">
           1. 打完提示句按 <b>Enter</b> 送出（注音選字不會誤送）。<br>
-          2. 自己校正：<b>1</b>＝對、<b>2</b>＝不對（再按 <b>1–4</b> 選語氣）、<b>3</b>＝說不準，完成後按 <b>Enter</b> 下一回合。
+          2. 自己校正（選完才會存檔）：<b>1</b>＝對、<b>2</b>＝不對（再按 <b>1–4</b> 選語氣）、<b>3</b>＝說不準，完成後按 <b>Enter</b> 下一回合。
         </div>
       </div>
     </details>
@@ -1283,6 +1283,7 @@ function showTypingCorrection(record, turn, sc) {
     const retry = turn.g === "B" && !TypingCommunityModel.baselineFor([record], record.participantId);
     $("replyDock").innerHTML = `
       <p data-typing-comparison>跟自己平常比：${esc(comparison)}</p>
+      ${VoiceCorrection.saveStatus(record)}
       <p class="community-eligibility" data-typing-eligibility="${esc(record.uid)}" role="status"></p>
       ${retry ? '<p>這一回合不像平常，建議重打一次校準</p><button type="button" class="btn" id="typingRetryBtn">重打這一回合校準</button>' : ''}
       <button type="button" class="btn btn-primary" id="typingContinueBtn">${simIndex + 1 >= simQueue.length ? "⑤ 看分析" : "下一回合"}（Enter）</button>`;
