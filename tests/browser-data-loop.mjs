@@ -52,6 +52,6 @@ await call('Page.navigate',{url:host+'/'+encodeURIComponent('語調情緒解析�
 await ev(`(async()=>{const ctx=new AudioContext();const b=await(await fetch(encodeURI('音檔/學生S1-真心.m4a'))).arrayBuffer();const src=ctx.createBufferSource();src.buffer=await ctx.decodeAudioData(b);src.loop=true;const dst=ctx.createMediaStreamDestination();src.connect(dst);await ctx.resume();src.start();window.testAudio={ctx,src,dst};VoiceCore.releaseWarmMic();navigator.mediaDevices.getUserMedia=async()=>dst.stream;})()`);
 await ev('document.querySelector("#calRecBtn").click()');await wait('calBusy');await wait('!calBusy');
 assert(await ev('VoiceCore.getVoiceBaseline(document.querySelector("#who").value)?.featureVersion==="prosody-v2"'));
-console.log('Six-second MediaRecorder calibration with a deterministic audio stream saved a valid personal baseline.');
+console.log('Ten-second MediaRecorder calibration with a deterministic audio stream saved a valid personal baseline.');
 assert.deepEqual(errors,[]);ws.close();
 }finally{chrome.kill();await new Promise(r=>chrome.once('exit',r));fs.rmSync(dir,{force:true,recursive:true,maxRetries:3,retryDelay:120})}

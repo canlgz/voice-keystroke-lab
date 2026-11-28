@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>聲音校準室</title>
-<link rel="stylesheet" href="共用.css?v=4.11">
-<script src="雲端設定.js"></script>
-<script src="共同模型.js?v=4.11"></script>
-<script src="共用.js?v=4.11"></script>
-<script src="音檔/預設音檔庫.js?v=natural-20261128"></script>
+<link rel="stylesheet" href="共用.css?v=4.12">
+<script src="雲端設定.js?v=4.12"></script>
+<script src="共同模型.js?v=4.12"></script>
+<script src="共用.js?v=4.12"></script>
+<script src="音檔/預設音檔庫.js?v=4.12"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -141,21 +141,21 @@
     .ac-3 { grid-template-columns:repeat(3,1fr); }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.11">
+<link rel="stylesheet" href="編排.css?v=4.12">
 </head>
 <body>
 <header class="top">
-  <div class="page-heading"><h1>聲音校準室</h1><span class="page-subtitle">機器認得你平常的聲音嗎？</span></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.11</span>
+  <div class="page-heading"><span class="page-step-badge" aria-hidden="true">①</span><div class="page-heading-copy"><h1>聲音校準室</h1><span class="page-subtitle">機器認得你平常的聲音嗎？</span></div></div>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.12</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html" aria-current="page"><i data-ic="wave"></i> ① 聲音校準室</a>
-    <a href="index.html"><i data-ic="mic"></i> ② 心情錄音站</a>
+    <a href="index.html"><i data-ic="mic"></i> ② 話中有話實驗</a>
     <a href="打字語氣測試.html"><i data-ic="kbd"></i> ② 打字節奏站</a>
     <a href="情緒對話機器人.html"><i data-ic="bot"></i> ③ 小聆</a>
   </nav>
   <details class="mobile-pages"><summary>切換頁面</summary><nav class="mobile-links" aria-label="手機切頁">
     <a href="語調情緒解析室.html" aria-current="page"><i data-ic="wave"></i> ① 聲音校準室</a>
-    <a href="index.html"><i data-ic="mic"></i> ② 心情錄音站</a>
+    <a href="index.html"><i data-ic="mic"></i> ② 話中有話實驗</a>
     <a href="打字語氣測試.html"><i data-ic="kbd"></i> ② 打字節奏站</a>
     <a href="情緒對話機器人.html"><i data-ic="bot"></i> ③ 小聆</a>
 </nav></details>
@@ -183,11 +183,11 @@
         <div class="cal-top">
           <span class="cal-txt" id="calTxt">① 請先完成個人平靜校準</span>
           <span class="cal-acts">
-            <button type="button" class="cal-btn" id="calRecBtn" title="平靜唸下面那句話 6 秒作為參考基準">6秒校準</button>
+            <button type="button" class="cal-btn" id="calRecBtn" title="用平常聲音連續念完下面三句，約 10 秒建立個人基準">10秒校準</button>
             <button type="button" class="cal-btn" id="calResetBtn" hidden>重設</button>
           </span>
         </div>
-        <div class="cal-script" id="calScriptHint">平靜照唸：<b>「今天下午三點，我們在教室門口集合。」</b></div>
+        <div class="cal-script" id="calScriptHint" data-calibration-script></div>
       </div>
 
 <div class="self-row">
@@ -222,7 +222,7 @@
               <button type="button" class="qs-btn" data-file="音檔/學生S1-委屈.m4a" data-tag="疲倦無奈" data-label="範例：疲倦委屈">疲倦委屈</button>
             </div>
           </div>    <section class="side-card">
-      <h2><span>聽辨模型</span><span style="font-weight:500;font-size:11.5px">與心情錄音站共用</span></h2>
+      <h2><span>聽辨模型</span><span style="font-weight:500;font-size:11.5px">與話中有話實驗共用</span></h2>
       <button type="button" class="engine-btn warn" id="engineBtn" aria-expanded="false">設定 AI 聽音金鑰</button>
 
       <div class="api-panel" id="apiPanel" hidden>
@@ -286,6 +286,9 @@
     <nav class="vflow-bar voice-journey" id="voiceJourney" aria-label="校準、錄音、校正"></nav>
     <section class="r-card layout-source">
       <h2>聲音來源</h2>
+      <div class="cal-script calibration-cue" id="calibrationCue" hidden>
+        <div data-calibration-script></div>
+      </div>
       <div class="rec-acts">
         <button type="button" class="btn-mic" id="micBtn"><span class="mic-ready-dot" id="micReadyDot" hidden></span><i data-ic="mic"></i> 直接錄音剖析</button>
         <button type="button" class="btn-cancel-rec" id="cancelRecBtn" hidden>✕ 取消</button>
@@ -298,9 +301,9 @@
     </section>
     <section id="emptyState" class="empty-welcome">
       <h2>先認識同學平常的聲音</h2>
-      <p>① 在個人校準列，用平常音量照唸六秒。<br>② 選好想演的語氣，再錄下完整句子。<br>③ 看完機器判讀，由同學親自校正。</p>
+      <p>① 在個人校準列，用平常聲音連續念完三句，約十秒。<br>② 選好想演的語氣，再錄下完整句子。<br>③ 看完機器判讀，由同學親自校正。</p>
       <p class="note">合格的現場錄音、機器偵測與本人校正，會共同成為小聆的判斷準則。只用代稱，不填真名。</p>
-      <a class="btn" href="index.html">接著到心情錄音站</a>
+      <a class="btn" href="index.html">接著到話中有話實驗</a>
 
     </section>
 
@@ -392,7 +395,7 @@ function syncProsodyServer() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.11 · ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.12 · ${j.count} 筆`;
     }).catch(() => {});
   }
 }
@@ -1417,7 +1420,7 @@ function renderReport(rec) {
   }
 }
 
-// ===== 7. 頂部報告導覽、常駐暖麥克風、6秒音準校準與事件 =====
+// ===== 7. 頂部報告導覽、常駐暖麥克風、10秒音準校準與事件 =====
 
 
 function renderHistList() {
@@ -1446,7 +1449,6 @@ function renderHistList() {
 
 function renderCalUI() {
   const bar = $("calBar"), txt = $("calTxt"), btn = $("calRecBtn"), rst = $("calResetBtn"), hint = $("calScriptHint");
-  const calLine = VoiceCore.CAL_SCRIPT_LINE || "今天下午三點，我們在教室門口集合。";
   bar.classList.remove("rec-active");
   const base = VoiceCore.getVoiceBaseline($("who")?.value || "default");
   renderVoiceJourney($("voiceJourney"), 2, VoiceCore.hasPersonalVoiceBaseline(base));
@@ -1454,13 +1456,13 @@ function renderCalUI() {
     bar.className = "cal-bar ok";
     txt.textContent = `✓ 已校準 (${base.meanF0}Hz / ${Math.round(base.rawMeanDb)}dB)`;
     if (btn) btn.textContent = "重測";
-    if (hint) hint.innerHTML = `校準台詞：<b>「${esc(calLine)}」</b>（同一位同學第 2 輪自動沿用）`;
+    if (hint) hint.innerHTML = VoiceCore.renderCalibrationScript("已沿用同學的個人基準；換裝置才需要重新校準。");
     rst.hidden = false;
   } else {
     bar.className = "cal-bar";
     txt.textContent = "① 請先完成個人平靜校準";
-    if (btn) btn.textContent = "6秒校準";
-    if (hint) hint.innerHTML = `平靜照唸：<b>「${esc(calLine)}」</b>`;
+    if (btn) btn.textContent = "10秒校準";
+    if (hint) hint.innerHTML = VoiceCore.renderCalibrationScript();
     rst.hidden = true;
   }
 }
@@ -1469,11 +1471,11 @@ async function runQuickCalibration() {
   if (busy || calBusy || micPending) return;
   calBusy = true;
   const btn = $("calRecBtn"), txt = $("calTxt"), bar = $("calBar"), hint = $("calScriptHint");
-  const calLine = VoiceCore.CAL_SCRIPT_LINE || "今天下午三點，我們在教室門口集合。";
   btn.disabled = true; btn.classList.add("rec");
   if (bar) bar.classList.add("rec-active");
   txt.textContent = "準備麥克風…";
-  if (hint) hint.innerHTML = `準備平靜照唸：<b>「${esc(calLine)}」</b>`;
+  $("calibrationCue").hidden = false;
+  if (hint) hint.innerHTML = VoiceCore.renderCalibrationScript("準備連續念完三句，約 10 秒。");
   try {
     const stream = await VoiceCore.getWarmMicStream();
     updateMicReadyUI();
@@ -1482,9 +1484,9 @@ async function runQuickCalibration() {
     mr.ondataavailable = e => { if (e.data?.size > 0) chunks.push(e.data); };
     const stopped = new Promise(res => { mr.onstop = res; });
     mr.start();
-    for (let left = 6; left >= 1; left--) {
-      txt.textContent = `🔴 校準收音中… 剩 ${left}s`;
-      if (hint) hint.innerHTML = `請現在平靜唸：<b>「${esc(calLine)}」</b>`;
+    for (let left = VoiceCore.CAL_DURATION_SEC; left >= 1; left--) {
+      txt.textContent = `校準收音中… 剩 ${left} 秒`;
+
       await new Promise(r => setTimeout(r, 1000));
     }
     mr.stop();
@@ -1508,6 +1510,7 @@ async function runQuickCalibration() {
     btn.disabled = false; btn.classList.remove("rec");
     if (bar) bar.classList.remove("rec-active");
     calBusy = false;
+    $("calibrationCue").hidden = true;
     renderCalUI();
   }
 }

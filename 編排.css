@@ -482,9 +482,7 @@
   }
 }
 
-/* v4.11：課堂主線，頁籤桌面單列，工作台高度隨頁首調整。 */
-.page-heading { min-width:0; }
-.page-subtitle { display:block; font-size:13px; color:var(--mute); }
+/* v4.12：課堂主線，頁籤桌面單列，工作台高度隨頁首調整。 */
 .top .tabs { flex-wrap:nowrap; flex-shrink:0; }
 .correction-choices { display:grid; gap:9px; }
 .correction-choices>div { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; align-items:center; }
@@ -514,8 +512,6 @@
   .top .tabs .ic { width:15px; height:15px; }
 }
 @media(max-width:860px) {
-  .page-heading { max-width:100%; }
-  .page-subtitle { font-size:12px; }
   .voice-dock { padding:8px; }
   .correction-choices>div { grid-template-columns:minmax(0,1fr); }
   .voice-correction { padding:10px; }
@@ -525,3 +521,29 @@
   .vflow-bar { padding:6px; gap:4px; }
   .vflow-bar .vf-step { padding:3px 6px; }
 }
+
+/* 話中有話實驗：四段提詞常駐，台詞是主要視覺焦點。 */
+.acting-dock .cue-section { min-width:0; padding:7px 10px; border:1px solid var(--line); border-radius:9px; background:var(--surface-2); }
+.acting-dock .cue-label { margin:0 0 4px; font-size:14px; font-weight:800; color:#1e40af; }
+.acting-dock .cue-situation p { margin:0; font-size:14px; line-height:1.5; overflow-wrap:anywhere; }
+.acting-dock .cue-situation .cue-opening { margin-top:4px; }
+.acting-dock .script-cue-box { background:var(--accent-soft); border:2px solid #93c5fd; }
+.acting-dock .script-cue-box.rec-live { background:#fff7ed; border-color:#fb923c; }
+.acting-dock .cue-top { align-items:flex-start; gap:5px; }
+.acting-dock .cue-quote { width:100%; font-size:26px; line-height:1.4; overflow-wrap:anywhere; }
+.acting-dock .cue-sub { font-size:14px; line-height:1.5; }
+.acting-dock .inline-ref { max-width:100%; white-space:normal; }
+@media(min-width:861px) {
+  .chat-shell:has(.acting-dock) .chat-top,.chat-shell:has(.acting-dock) .vflow-bar { flex-shrink:0; }
+  .chat-shell:has(.acting-dock) .chat-feed { min-height:70px; }
+  .acting-dock { min-height:0; flex-shrink:1; overflow-y:auto; }
+  .sound-stage .layout-source { flex-shrink:0; }
+  .sound-stage { overflow-y:auto; }
+}
+@media(max-width:860px) {
+  .chat-shell:has(.acting-dock) { height:auto; min-height:0; }
+  .chat-shell:has(.acting-dock) .chat-feed { flex:none; height:220px; }
+  .acting-dock .cue-quote { font-size:24px; }
+}
+
+.acting-dock.calibrating .cue-situation,.acting-dock.calibrating .cue-emotion,.acting-dock.calibrating .cue-performance { display:none; }

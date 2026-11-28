@@ -24,6 +24,9 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll("[data-ic]").forEach(el => el.outerHTML = icon(el.dataset.ic));
+  document.querySelectorAll("[data-calibration-script]").forEach(el => {
+    el.innerHTML = VoiceCore.renderCalibrationScript();
+  });
   const header = document.querySelector("header.top");
   if (header && typeof ResizeObserver !== "undefined") {
     new ResizeObserver(() => document.documentElement.style.setProperty("--workspace-header-height", `${header.offsetHeight}px`)).observe(header);
@@ -35,6 +38,18 @@ document.addEventListener("DOMContentLoaded", () => {
   const CAL_PROFILE_KEY = "voice-cal-profile-v1";
   const CAL_WAV_KEY = "voice-cal-wav-v1";
   const DUAL_WEIGHT_KEY = "voice-dual-weight-v1";
+  const CAL_SCRIPT_LINES = Object.freeze([
+    "報告是星期五早上八點上台。",
+    "簡報總共十二頁，我負責最後兩頁。",
+    "社團成發改到下週三晚上七點。"
+  ]);
+  const CAL_DURATION_SEC = 10;
+  const CAL_MIN_SPEECH_SEC = 5;
+  const CAL_MIN_TOTAL_SEC = 8;
+  const CAL_INSTRUCTION = "像平常跟同學講事情一樣念，不用演。這是之後每一筆錄音的比較基準。";
+  function renderCalibrationScript(status = "一次連續念完三句，約 10 秒。") {
+    return `<p class="cal-script-status">${esc(status)}</p><ol class="cal-script-lines">${CAL_SCRIPT_LINES.map(line => `<li>${esc(line)}</li>`).join("")}</ol><p class="cal-instruction">${CAL_INSTRUCTION}</p>`;
+  }
 
   let warmStream = null;
   let warmPromise = null;
@@ -640,7 +655,12 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function saveVoiceBaseline(who, acMetrics, refWav16kB64) {
-    if (!scoreContinuousProsody(acMetrics).evidence.valid || (acMetrics.speechSpanSec ?? acMetrics.dur ?? 0) < 1.5) throw new Error("這段基準錄音的語音不足或品質不佳，請用平常音量重錄完整句子。");
+    // 僅檢查新錄的基準；讀取與使用既存基準仍沿用原判定及原資料格式。
+    if (!scoreContinuousProsody(acMetrics).evidence.valid ||
+        (acMetrics.speechSpanSec ?? acMetrics.dur ?? 0) < CAL_MIN_SPEECH_SEC ||
+        (acMetrics.totalDur ?? acMetrics.dur ?? 0) < CAL_MIN_TOTAL_SEC) {
+      throw new Error("這段基準錄音的語音不足或品質不佳，請用平常聲音連續念完三句，約 10 秒再試一次。");
+    }
     const key = baseWhoKey(who);
     const profile = {
       who: key,
@@ -658,7 +678,8 @@ document.addEventListener("DOMContentLoaded", () => {
       map[key] = profile;
       localStorage.setItem(CAL_PROFILE_KEY, JSON.stringify(map));
     } catch (e) {}
-    if (refWav16kB64 && refWav16kB64.length < 280000) {
+    // 十秒 16kHz 參考音檔約 427KB（Base64）；欄位與儲存鍵沿用。
+    if (refWav16kB64 && refWav16kB64.length < 480000) {
       try {
         const wmap = JSON.parse(sessionStorage.getItem(CAL_WAV_KEY) || "{}");
         wmap[key] = refWav16kB64;
@@ -1222,7 +1243,13 @@ document.addEventListener("DOMContentLoaded", () => {
     communityProgress,
     communityComparison,
     sampleIdentity,
-    CAL_SCRIPT_LINE: "今天下午三點，我們在教室門口集合。",
+    CAL_SCRIPT_LINE: CAL_SCRIPT_LINES.join(""),
+    CAL_SCRIPT_LINES,
+    CAL_DURATION_SEC,
+    CAL_MIN_SPEECH_SEC,
+    CAL_MIN_TOTAL_SEC,
+    CAL_INSTRUCTION,
+    renderCalibrationScript,
     autoUpgradeFileOrigin,
     getWarmMicStream,
     pauseWarmMic,
@@ -1346,7 +1373,7 @@ function bindVoiceAssessment(root, onFeedback) {
 }
 
 
-// v4.11：只整理收音與本人校正流程；既有聲音規則和紀錄欄位不變。
+// v4.12：只整理收音與本人校正流程；既有聲音規則和紀錄欄位不變。
 const VOICE_EMOTIONS = ["真心開心", "平靜自然", "冷淡嘲諷", "激動生氣", "放棄委屈"];
 function voiceTargetEmotion(target) {
   if (VOICE_EMOTIONS.includes(target)) return target;
@@ -1368,7 +1395,7 @@ function renderVoiceJourney(bar, stage, calibrated) {
 
 function requireVoiceCalibration(inputMode, who, errorEl) {
   if (inputMode !== "microphone" || VoiceCore.hasPersonalVoiceBaseline(VoiceCore.getVoiceBaseline(who))) return true;
-  errorEl.textContent = "同學，這個代稱還沒有合格的個人平靜基準。請先在校準列按「6秒校準」，再開始錄音。";
+  errorEl.textContent = "同學，這個代稱還沒有合格的個人平靜基準。請先在校準列按「10秒校準」，再開始錄音。";
   errorEl.style.display = "block";
   const cal = document.getElementById("calBar");
   cal?.scrollIntoView({behavior:"smooth", block:"center"});

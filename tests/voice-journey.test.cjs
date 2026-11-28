@@ -18,14 +18,14 @@ function harness() {
 }
 const pages = [
  ['語調情緒解析室.html','聲音校準室','機器認得你平常的聲音嗎？','① 聲音校準室'],
- ['index.html','心情錄音站','機器聽得出你的真心話嗎？','② 心情錄音站'],
+ ['index.html','話中有話實驗','機器聽得出你的真心話嗎？','② 話中有話實驗'],
  ['打字語氣測試.html','打字節奏站','打字藏得住心情嗎？','② 打字節奏站'],
  ['情緒對話機器人.html','全班教出來的小聆','大家的資料，教會了它什麼？','③ 小聆']
 ];
-for (const [file,title,subtitle] of pages) test(`${file}：新標題、副標、桌面與手機頁籤順序及 v4.11`,()=>{
+for (const [file,title,subtitle] of pages) test(`${file}：新標題、副標、桌面與手機頁籤順序及 v4.12`,()=>{
   const html=read(file);
   assert(html.includes(`<title>${title}</title>`));assert(html.includes(`<h1>${title}</h1>`));assert(html.includes(subtitle));
-  assert.match(html, /id="verPill"[^>]*>v4\.11<\/span>/);
+  assert.match(html, /id="verPill"[^>]*>v4\.12<\/span>/);
   for (const cls of ['tabs','mobile-links']) {
     const nav=html.match(new RegExp(`<nav class="${cls}"[^>]*>([\\s\\S]*?)</nav>`))[1];
     const links=[...nav.matchAll(/<a href="([^"]+)"([^>]*)>([\s\S]*?)<\/a>/g)];

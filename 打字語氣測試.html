@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>打字節奏站</title>
-<link rel="stylesheet" href="共用.css?v=4.11">
-<script src="雲端設定.js"></script>
-<script src="共用.js?v=4.11"></script>
+<link rel="stylesheet" href="共用.css?v=4.12">
+<script src="雲端設定.js?v=4.12"></script>
+<script src="共用.js?v=4.12"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -239,21 +239,21 @@
     .flow-preview, .mini-highlights { grid-template-columns:1fr; }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.11">
+<link rel="stylesheet" href="編排.css?v=4.12">
 </head>
 <body>
 <header class="top">
-  <div class="page-heading"><h1>打字節奏站</h1><span class="page-subtitle">打字藏得住心情嗎？</span></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.11</span>
+  <div class="page-heading"><span class="page-step-badge" aria-hidden="true">②</span><div class="page-heading-copy"><h1>打字節奏站</h1><span class="page-subtitle">打字藏得住心情嗎？</span></div></div>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.12</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html"><i data-ic="wave"></i> ① 聲音校準室</a>
-    <a href="index.html"><i data-ic="mic"></i> ② 心情錄音站</a>
+    <a href="index.html"><i data-ic="mic"></i> ② 話中有話實驗</a>
     <a href="打字語氣測試.html" aria-current="page"><i data-ic="kbd"></i> ② 打字節奏站</a>
     <a href="情緒對話機器人.html"><i data-ic="bot"></i> ③ 小聆</a>
   </nav>
   <details class="mobile-pages"><summary>切換頁面</summary><nav class="mobile-links" aria-label="手機切頁">
     <a href="語調情緒解析室.html"><i data-ic="wave"></i> ① 聲音校準室</a>
-    <a href="index.html"><i data-ic="mic"></i> ② 心情錄音站</a>
+    <a href="index.html"><i data-ic="mic"></i> ② 話中有話實驗</a>
     <a href="打字語氣測試.html" aria-current="page"><i data-ic="kbd"></i> ② 打字節奏站</a>
     <a href="情緒對話機器人.html"><i data-ic="bot"></i> ③ 小聆</a>
 </nav></details>
@@ -1728,7 +1728,7 @@ function renderStatsAndModel(records) {
       <p class="note" style="margin:0 0 8px;color:#1e3a8a">
         這一頁檢驗「打字節奏（擊鍵動態）」藏著多少心情；點下方可切換到另一半校園對照實驗，直接用麥克風跟 AI 隊友講話，看 AI 聽不聽得出反話與真心話！
       </p>
-      <a class="btn btn-primary btn-sm" href="index.html" id="goCsBtn">前往「心情錄音站」對照 →</a>
+      <a class="btn btn-primary btn-sm" href="index.html" id="goCsBtn">前往「話中有話實驗」對照 →</a>
     </div>` : "";
 
   $("statsBox").innerHTML = `
