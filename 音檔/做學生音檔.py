@@ -18,35 +18,16 @@ import edge_tts
 
 AUDIO_DIR = Path(__file__).resolve().parent
 SR = 24000
+# S1 已採用核定的整句試聽版；重建音檔庫時沿用原 MP3，不重新合成。
+NATURAL_DIR = AUDIO_DIR / "自然試聽"
+NATURAL_META = json.loads((NATURAL_DIR / "samples.json").read_text(encoding="utf-8"))
+NATURAL_SAMPLES = {Path(x["old"]).stem: x for x in NATURAL_META["samples"]}
 
 # 每個情境皆備齊 5 種情緒音檔：(檔名, 聲線, 台詞顯示文字, [(分段文字, rate, pitch, volume, pause_ms, gain_mult), ...])
 JOBS = [
-    # ===== S1：報告躺分隊友 阿凱 =====
-    ("學生S1-真心", "zh-TW-HsiaoChenNeural", "哇～！你這次真的幫了超大的忙耶！太罩了吧！", [
-        ("哇～！", "+16%", "+22Hz", "+8%", 60, 1.15),
-        ("你這次真的幫了超大的忙耶！", "+15%", "+16Hz", "+6%", 70, 1.12),
-        ("太罩了吧！", "+14%", "+20Hz", "+8%", 0, 1.15),
-    ]),
-    ("學生S1-平靜", "zh-TW-HsiaoChenNeural", "喔好，收到，那最後兩頁就先這樣吧。", [
-        ("喔好，收到，", "+2%", "+0Hz", "+0%", 150, 0.95),
-        ("那最後兩頁就先這樣吧。", "+0%", "-2Hz", "+0%", 0, 0.95),
-    ]),
-    ("學生S1-嘲諷", "zh-TW-HsiaoChenNeural", "喔…哇，你這次，真～的幫了超大的忙耶。", [
-        ("喔…哇，", "-28%", "-12Hz", "-4%", 480, 0.92),
-        ("你這次，", "-24%", "-9Hz", "-2%", 380, 0.92),
-        ("真～的～", "-36%", "+14Hz", "+4%", 240, 1.02),
-        ("幫了超大的忙耶。", "-30%", "-18Hz", "-8%", 0, 0.88),
-    ]),
-    ("學生S1-生氣", "zh-TW-HsiaoChenNeural", "欸太扯了吧！整週消失只貼這兩張亂七八糟的圖，明天怎麼上台啦！", [
-        ("欸太扯了吧！", "+22%", "+18Hz", "+20%", 130, 1.35),
-        ("整週消失只貼這兩張亂七八糟的圖，", "+20%", "+12Hz", "+18%", 120, 1.32),
-        ("明天怎麼上台啦！", "+18%", "+15Hz", "+22%", 0, 1.38),
-    ]),
-    ("學生S1-委屈", "zh-TW-HsiaoChenNeural", "唉…算了啦，沒關係，剩下的簡報我自己熬夜改完就好。", [
-        ("唉…算了啦，", "-26%", "-12Hz", "-14%", 620, 0.68),
-        ("沒關係，", "-28%", "-15Hz", "-16%", 450, 0.64),
-        ("剩下的簡報我自己熬夜改完就好。", "-30%", "-20Hz", "-20%", 0, 0.58),
-    ]),
+    # ===== S1：使用已核定的整句音檔 =====
+    *((name, NATURAL_META["voice"], sample["text"], [])
+      for name, sample in NATURAL_SAMPLES.items()),
 
     # ===== S2：社團成發改期 小琳 =====
     ("學生S2-真心", "zh-TW-HsiaoYuNeural", "耶～！真的假的！居然爭取到壓軸加演一場，太棒了吧！", [
@@ -180,6 +161,20 @@ async def build_one(sem, tdir, job):
     name, voice, line_text, parts = job
     out_m4a = AUDIO_DIR / f"{name}.m4a"
     async with sem:
+        if name in NATURAL_SAMPLES:
+            sample = NATURAL_SAMPLES[name]
+            source = NATURAL_DIR / (sample["id"] + ".mp3")
+            wav_path = tdir / (name + "_approved.wav")
+            converted = tdir / (name + "_approved.m4a")
+            subprocess.run(["afconvert", "-f", "WAVE", "-d", f"LEI16@{SR}", "-c", "1",
+                            str(source), str(wav_path)], check=True)
+            with wave.open(str(wav_path), "rb") as wav:
+                dur = round(wav.getnframes() / wav.getframerate(), 2)
+            subprocess.run(["afconvert", "-f", "m4af", "-d", "aac", str(wav_path),
+                            str(converted)], check=True)
+            out_m4a.write_bytes(converted.read_bytes())
+            print(f"套用整句版 {out_m4a.name} ({dur}s)")
+            return f"音檔/{out_m4a.name}", out_m4a, sample["text"], dur
         out_samples = [0] * int(SR * 0.03)
         for idx, (txt, rate, pitch, vol, pause_ms, gain_mult) in enumerate(parts):
             seg = await synth_part(
