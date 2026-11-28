@@ -1,3 +1,4 @@
+const {VoiceCorrection,correctionDOM} = require('./correction-dom.cjs');
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -21,12 +22,11 @@ function harness() {
   };
   const card = {innerHTML:'',querySelector:node,querySelectorAll:()=>[]};
   const writes=[], uploads=[], focus=[];
-  const c={console,CommunityModel,document:{getElementById:node,addEventListener(){}},navigator:{onLine:false}};
+  const c={VoiceCorrection,console,CommunityModel,document:{getElementById:node,addEventListener(){}},navigator:{onLine:false}};
   c.window=c;vm.createContext(c);vm.runInContext(read('共用.js').split('// ===== 課堂雲端收集器')[0],c);
   const rec=live();
-  const buttons=['fits','differs','unsure'].map(v=>{const n=node(`[data-emotion-feedback="${v}"]`);n.dataset.emotionFeedback=v;return n;});
-  node('[data-voice-correction]').querySelectorAll=()=>buttons;
-  node('[data-fit-emotion]').value=rec.intendedEmo;
+  const {card:correction,buttons,tones,alternatives}=correctionDOM(rec.intendedEmo);
+  nodes.set('[data-voice-correction]',correction);
   const b = w => ({available:true,label:'偏平靜自然',topEmo:w===100?'冷淡嘲諷':'平靜自然',lexTopEmo:'真心開心',vocTopEmo:'冷淡嘲諷',aware:w===100,hasLexical:true,mismatch:true,lexicalWeight:100-w,vocalWeight:w,
     probs:Object.fromEntries(['真心開心','平靜自然','冷淡嘲諷','激動生氣','放棄委屈'].map(e=>[e,20])),explain:'測試依據'});
   Object.assign(c,{ChatFlow:Flow,CalibrationFlow:Calibration,EMOS:['真心開心','平靜自然','冷淡嘲諷','激動生氣','放棄委屈'],EMO_COLOR:{},
@@ -34,7 +34,7 @@ function harness() {
     ClassroomCloud:{uploadRecord:(kind,r)=>uploads.push({kind,...r})},syncPromptCorrection(){},focusChatStage:(step)=>focus.push(step),
     updateVoiceContribution(root,r){root.querySelector('[data-community-eligibility]').textContent=c.VoiceCore.communityEligibility(r).reason;},startNextChatLine(){}});
   vm.runInContext(extract('mountChatTurn'),c);
-  return {c,card,node,rec,buttons,writes,uploads,focus};
+  return {c,card,node,rec,buttons,tones,alternatives,writes,uploads,focus};
 }
 
 test('② 五步目前狀態與非顏色標記：未校準1、缺語氣2、可錄音3、待校正4、已校正5',()=>{
@@ -50,10 +50,8 @@ for (const feedback of ['fits','differs','unsure']) test(`② 實際 mount → $
   assert.match(h.card.innerHTML,/data-awaiting-correction/);
   assert.doesNotMatch(h.card.innerHTML,/data-chat-analysis|data-literal-reply|data-aware-reply|情緒線索占比|判讀依據|測試依據/);
   assert.equal(h.c.chatHistory.length,0);
-  h.node('[data-confirmed-emotion]').value='激動生氣';
-  // Even if the hidden target control is changed, fits cannot overwrite the recorded target.
-  h.node('[data-fit-emotion]').value='平靜自然';
   h.buttons.find(b=>b.dataset.emotionFeedback===feedback).onclick();
+  if(feedback==='differs') h.tones.find(b=>b.dataset.correctionEmotion==='激動生氣').onclick();
   assert.match(h.card.innerHTML,/data-chat-analysis/);assert.match(h.card.innerHTML,/chat-three/);assert.match(h.card.innerHTML,/chat-replies/);
   assert.match(h.node('[data-conclusion]').innerHTML,/自己想表達的.*機器聽到的.*自己的校正/);
   assert.equal(h.rec.confirmedEmotion,feedback==='fits'?'放棄委屈':feedback==='differs'?'激動生氣':'');
@@ -207,7 +205,7 @@ test('② 情境1稱讚＋機器開心＋校正嘲諷：字面當真，校正道
   h.c.mountChatTurn(h.card,h.rec,scene)(65,false);
   h.buttons[0].onclick();
   assert.equal(h.rec.topEmo,'真心開心');
-  assert.equal(h.node('[data-literal-reply]').textContent,scene.obliviousPositive);
+  assert.equal(h.node('[data-literal-reply]').textContent,scene.obliviousPositive.replace(/（[^）]*）\s*$/,'').trim()); // 旁白括號不放進對話泡泡
   assert.equal(h.node('[data-confirmed-reply]').textContent,scene.replies['冷淡嘲諷']);
   assert.match(h.rec.confirmedReply,/抱歉.*簡報重做/);
   assert.notEqual(h.rec.confirmedReply,h.rec.literalReply);
@@ -269,7 +267,7 @@ test('② 本機回覆取字面與聲音各自主判，不再以負向門檻決�
   vm.runInContext(extract('normalizeAiJson')+'\n'+extract('localFallbackAnalyze'),h.c);
   h.c.VoiceCore.scoreContinuousProsody=()=>({emo5:{'真心開心':100},vocalTone:'測試聲音'});
   const result=h.c.localFallbackAnalyze({},scenes[0],null,'你這次真的幫了超大的忙耶',false);
-  assert.equal(result.literalReply,scenes[0].obliviousPositive);
+  assert.equal(result.literalReply,scenes[0].obliviousPositive.replace(/（[^）]*）\s*$/,'').trim());
   assert.equal(result.awareReply,Flow.replyForEmotion(scenes[0],'真心開心'));
 });
 
@@ -284,7 +282,7 @@ test('② 實際融合0／65／100：第2格按融合主判，字面與校正固
     const machine=weight===0?'真心開心':'冷淡嘲諷';
     assert.equal(h.rec.topEmo,machine);
     assert(h.node('[data-aware-reply]').innerHTML.includes(Flow.replyForEmotion(scene,machine)));
-    assert.equal(h.node('[data-literal-reply]').textContent,scene.obliviousPositive);
+    assert.equal(h.node('[data-literal-reply]').textContent,scene.obliviousPositive.replace(/（[^）]*）\s*$/,'').trim()); // 旁白括號不放進對話泡泡
     assert.equal(h.node('[data-confirmed-reply]').textContent,scene.replies['冷淡嘲諷']);
     assert.equal(h.rec.awareReply,scene.replies['冷淡嘲諷']);
     assert.equal(h.rec.reply,h.rec.escalate?h.rec.awareReply:h.rec.literalReply);
@@ -292,4 +290,40 @@ test('② 實際融合0／65／100：第2格按融合主判，字面與校正固
       ? '話中有話：只看字面會回錯，機器這次也沒聽出來。'
       : '話中有話：只看字面會回錯，但機器聽出來了。');
   }
+});
+
+test('v4.16 拉桿保留三格語氣摘要、線索圖、依據與採用條件，只更新中間回覆和結論',()=>{
+  const h=harness();Object.assign(h.rec,{emotionFeedback:'fits',confirmedEmotion:'放棄委屈'});
+  h.c.mountChatTurn(h.card,h.rec,{})(65,false);
+  const fixed=['[data-literal-reply]','[data-confirmed-reply]','[data-conclusion]','[data-agreement]',
+    '[data-mini-bars]','[data-evidence]','[data-community-eligibility]'];
+  const before=fixed.map(s=>[h.node(s).innerHTML,h.node(s).textContent]);
+  const eligibility=h.c.VoiceCore.communityEligibility(h.rec);
+  h.node('[data-turn-range]').oninput({target:{value:'100'}});
+  assert.deepEqual(fixed.map(s=>[h.node(s).innerHTML,h.node(s).textContent]),before);
+  assert.deepEqual(h.c.VoiceCore.communityEligibility(h.rec),eligibility);
+  assert.equal(h.node('[data-turn-range]')['aria-valuetext'],'語氣 100%，字面 0%');
+});
+
+test('v4.16 無逐字稿停用拉桿；確認補字後啟用，自己的校正不變',()=>{
+  const h=harness();Object.assign(h.rec,{emotionFeedback:'differs',confirmedEmotion:'冷淡嘲諷',
+    hasLexical:false,lexicalText:'',transcript:'（尚未取得實際逐字稿）',vocalProbs:{'冷淡嘲諷':100}});
+  vm.runInContext(extract('getRecordBlended'),h.c);
+  h.c.mountChatTurn(h.card,h.rec,scenes[0])(65,false);
+  assert.equal(h.node('[data-turn-range]').disabled,true);assert.equal(h.node('[data-weight-unavailable]').hidden,false);
+  h.node('[data-turn-lex-inp]').value='太棒了謝謝你';
+  h.node('[data-turn-lex-form]').onsubmit({preventDefault(){}});
+  assert.equal(h.node('[data-turn-range]').disabled,false);assert.equal(h.node('[data-weight-unavailable]').hidden,true);
+  assert.equal(h.rec.emotionFeedback,'differs');assert.equal(h.rec.confirmedEmotion,'冷淡嘲諷');
+});
+
+test('v4.16 完成後可修改校正，開啟修改及不對時不覆寫舊值；重新選定才儲存',()=>{
+  const h=harness();Object.assign(h.rec,{emotionFeedback:'fits',confirmedEmotion:'放棄委屈'});
+  Object.assign(h.c,{pendingCorrections:new Map(),renderPromptDock(){},renderChatStepBar(){}});
+  h.c.mountChatTurn(h.card,h.rec,scenes[0])(65,false);
+  h.node('[data-edit-correction]').onclick();
+  assert.match(h.card.innerHTML,/data-voice-correction/);assert.equal(h.c.pendingCorrections.size,1);
+  h.buttons[1].onclick();assert.equal(h.writes.length,0);assert.equal(h.rec.confirmedEmotion,'放棄委屈');
+  h.tones[0].onclick();assert.equal(h.rec.emotionFeedback,'differs');assert.equal(h.rec.confirmedEmotion,'真心開心');
+  assert.match(h.card.innerHTML,/data-chat-analysis/);assert.equal(h.uploads.at(-1).confirmedEmotion,'真心開心');
 });

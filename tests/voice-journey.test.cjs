@@ -1,3 +1,4 @@
+const {VoiceCorrection,correctionDOM} = require('./correction-dom.cjs');
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -22,10 +23,10 @@ const pages = [
  ['打字語氣測試.html','打字節奏站','打字藏得住心情嗎？','③ 打字節奏站'],
  ['情緒對話機器人.html','全班教出來的小聆','大家的資料，教會了它什麼？','④ 小聆']
 ];
-for (const [file,title,subtitle] of pages) test(`${file}：新標題、副標、桌面與手機頁籤順序及 v4.15`,()=>{
+for (const [file,title,subtitle] of pages) test(`${file}：新標題、副標、桌面與手機頁籤順序及 v4.16`,()=>{
   const html=read(file);
   assert(html.includes(`<title>${title}</title>`));assert(html.includes(`<h1>${title}</h1>`));assert(html.includes(subtitle));
-  assert.match(html, /id="verPill"[^>]*>v4\.15<\/span>/);
+  assert.match(html, /id="verPill"[^>]*>v4\.16<\/span>/);
   for (const cls of ['tabs','mobile-links']) {
     const nav=html.match(new RegExp(`<nav class="${cls}"[^>]*>([\\s\\S]*?)</nav>`))[1];
     const links=[...nav.matchAll(/<a href="([^"]+)"([^>]*)>([\s\S]*?)<\/a>/g)];
@@ -59,34 +60,31 @@ test('示範與上傳無基準仍可通行；基準邊界與採用條件一致',
   }
 });
 function correctionHarness(target='') {
-  const h=harness(),fit={value:target,focus(){}},different={value:'',focus(){}},status={},eligibility={},progress={};
-  const buttons=['fits','differs','unsure'].map(value=>({dataset:{emotionFeedback:value},setAttribute(k,v){this[k]=v;}}));
-  const elements={'[data-voice-correction]':{},'[data-fit-emotion]':fit,'[data-confirmed-emotion]':different,'[data-feedback-status]':status,'[data-community-eligibility]':eligibility,'[data-voice-community-progress]':progress};
-  const card={querySelector:s=>elements[s]||buttons.find(b=>s===`[data-emotion-feedback="${b.dataset.emotionFeedback}"]`),querySelectorAll:()=>buttons};
+  const h=harness();h.scope.VoiceCorrection=VoiceCorrection;
+  const {card,buttons,tones,status,alternatives}=correctionDOM(target),eligibility={},progress={};
+  const query=card.querySelector;card.querySelector=s=>({'[data-community-eligibility]':eligibility,'[data-voice-community-progress]':progress})[s] || query(s);
   const record={uid:'same-uid',participantId:'anonymous-test',inputMode:'microphone',personalBaseline:base,acoustics:{featureVersion:'prosody-v2',meanF0:180,sylPerSec:4,semitones:5,tailSt:-1,pauseCount:1,speechSpanSec:4,envCv:0.4,rawMeanDb:-22,voicedFraction:0.7,clippedFraction:0}};
   const writes=[];
   h.scope.bindVoiceAssessment(card,(value,confirmed)=>{record.emotionFeedback=value;record.confirmedEmotion=confirmed;writes.push({...record});});
-  return {...h,fit,different,status,buttons,record,writes,card,eligibility,progress};
+  return {...h,tones,alternatives,status,buttons,record,writes,card,eligibility,progress};
 }
 test('一鍵「對」寫 fits 與錄音前心情；「不對」寫 differs 與自選五類；「說不準」清空標註',()=>{
   const h=correctionHarness('放棄委屈');h.buttons[0].onclick();
   assert.equal(h.record.emotionFeedback,'fits');assert.equal(h.record.confirmedEmotion,'放棄委屈');
-  h.different.value='真心開心';h.different.onchange();
+  h.buttons[1].onclick();h.tones[0].onclick();
   assert.equal(h.record.emotionFeedback,'differs');assert.equal(h.record.confirmedEmotion,'真心開心');
   h.buttons[2].onclick();assert.equal(h.record.emotionFeedback,'unsure');assert.equal(h.record.confirmedEmotion,'');
-  assert(h.writes.every(r=>r.uid==='same-uid'));assert.equal(h.different.value,'');
+  assert(h.writes.every(r=>r.uid==='same-uid'));
 });
 test('聲音校準室未預選不帶入機器判讀，選五類前不保存「對／不對」',()=>{
   const h=correctionHarness();
   const html=h.scope.renderVoiceAssessment({label:'冷淡嘲諷',topEmo:'冷淡嘲諷'},h.record,false,{correction:true,targetEmotion:h.scope.voiceTargetEmotion('')});
-  assert.doesNotMatch(html, /<option[^>]*selected/);assert.match(html,/對，我就是＿＿/);
-  h.buttons[0].onclick();h.buttons[1].onclick();assert.equal(h.writes.length,0);
-  h.fit.value='平靜自然';h.fit.onchange();assert.equal(h.record.emotionFeedback,'fits');assert.equal(h.record.confirmedEmotion,'平靜自然');
-  h.buttons[2].onclick();assert.equal(h.record.confirmedEmotion,'');
+  assert.doesNotMatch(html, /<select|data-emotion-feedback="fits"/);assert.match(html,/我當時的語氣是/);
+  assert.equal(h.writes.length,0);h.tones[1].onclick();assert.equal(h.record.emotionFeedback,'differs');assert.equal(h.record.confirmedEmotion,'平靜自然');
+  h.buttons[0].onclick();assert.equal(h.record.confirmedEmotion,'');
   assert.match(read('語調情緒解析室.html'), /targetEmotion: voiceTargetEmotion\(rec.selfIntent\)/);
-  assert.match(read('話中有話流程.js'), /emotions.includes\(rec.intendedEmo\)/);
+  assert.match(read('話中有話流程.js'), /correctionUI.render\(b, rec, rec.intendedEmo\)/);
   assert.doesNotMatch(read('語調情緒解析室.html'), /\$\("selfTag"\)\.value = tag/);
-  h.fit.value='';h.fit.onchange();assert.equal(h.record.emotionFeedback,'');assert.equal(h.record.confirmedEmotion,'');
 });
 test('本人校正即時呈現採用條件與公開全班進度，離線清除數字',async()=>{
   const h=correctionHarness('平靜自然');h.buttons[0].onclick();

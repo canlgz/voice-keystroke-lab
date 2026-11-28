@@ -1,3 +1,4 @@
+const {VoiceCorrection,correctionDOM} = require('./correction-dom.cjs');
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -98,12 +99,7 @@ test('已校準預設收合台詞；未校準、重設或校準中自動展開',
 
 test('實際三選一與 index callback 串接：未選心情不能完成不對，保存後才可錄下一句',()=>{
   const {scope:s,get}=harness();
-  const fit={value:'放棄委屈',focus(){}},different={value:'',focus(){}},status={};
-  const buttons=['fits','differs','unsure'].map(emotionFeedback=>({dataset:{emotionFeedback},setAttribute(k,v){this[k]=v;}}));
-  const assessment={querySelectorAll:()=>buttons,querySelector(selector){
-    return ({'[data-voice-correction]':{},'[data-fit-emotion]':fit,'[data-confirmed-emotion]':different,'[data-feedback-status]':status})[selector]
-      || buttons.find(b=>selector===`[data-emotion-feedback="${b.dataset.emotionFeedback}"]`);
-  }};
+  const {card:assessment,buttons,tones}=correctionDOM('放棄委屈');s.VoiceCorrection=VoiceCorrection;
   const writes=[];
   Object.assign(s,{assessment,rec:{uid:'same-live-uid',inputMode:'microphone',intendedEmo:'放棄委屈'}, ecard:{}, applyTurnWeight(){},
     saveRecords(){writes.push({...s.rec});},ClassroomCloud:{uploadRecord(){}},updateVoiceContribution(){}});
@@ -117,8 +113,8 @@ test('實際三選一與 index callback 串接：未選心情不能完成不對�
   assert.equal(writes.length,0);assert.equal(get('promptToggleBtn')['aria-expanded'],'false');
   for(const feedback of ['fits','differs','unsure']) {
     s.rec.emotionFeedback='';s.syncPromptCorrection(s.rec);
-    different.value='真心開心';
     buttons.find(b=>b.dataset.emotionFeedback===feedback).onclick();
+    if(feedback==='differs') tones[0].onclick();
     assert.equal(get('promptToggleBtn').textContent,'錄下一句');
     assert.equal(writes.at(-1).uid,'same-live-uid');
     assert.equal(writes.at(-1).emotionFeedback,feedback);

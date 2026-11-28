@@ -4,11 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>聲音校準室</title>
-<link rel="stylesheet" href="共用.css?v=4.15">
-<script src="雲端設定.js?v=4.15"></script>
-<script src="共同模型.js?v=4.15"></script>
-<script src="共用.js?v=4.15"></script>
-<script src="音檔/預設音檔庫.js?v=4.15"></script>
+<link rel="stylesheet" href="共用.css?v=4.16">
+<script src="雲端設定.js?v=4.16"></script>
+<script src="共同模型.js?v=4.16"></script>
+<script src="語音校正.js?v=4.16"></script>
+<script src="共用.js?v=4.16"></script>
+<script src="音檔/預設音檔庫.js?v=4.16"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -141,14 +142,14 @@
     .ac-3 { grid-template-columns:repeat(3,1fr); }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.15">
-<link rel="stylesheet" href="聲音校準流程.css?v=4.15">
-<script src="聲音校準流程.js?v=4.15"></script>
+<link rel="stylesheet" href="編排.css?v=4.16">
+<link rel="stylesheet" href="聲音校準流程.css?v=4.16">
+<script src="聲音校準流程.js?v=4.16"></script>
 </head>
 <body class="calibration-page">
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">①</span><div class="page-heading-copy"><h1>聲音校準室</h1><span class="page-subtitle">機器認得你平常的聲音嗎？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.15</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.16</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html" aria-current="page"><i data-ic="wave"></i> ① 聲音校準室</a>
     <a href="index.html"><i data-ic="mic"></i> ② 話中有話實驗</a>
@@ -358,14 +359,13 @@ const contourMap = new Map();
 let activeUid = null;
 let busy = false;
 let calBusy = false;
-let vocalWeightPct = VoiceCore.getDualWeight();
-let saveSyncTimer = null;
+const vocalWeightPct = 100;
 
 let mediaRecorder = null, recStream = null, recChunks = [], liveCtx = null, liveRaf = null, recStart = 0;
 let micPending = false, waveGen = 0, recCancelled = false;
 let specPlayRaf = null;
 
-// ===== v4.15 five-step orchestration (no changes to saved record schema) =====
+// ===== v4.16 five-step orchestration (no changes to saved record schema) =====
 let labState = CalibrationFlow.initial();
 let labWhoKey = "";
 let labAudioUrl = null;
@@ -449,22 +449,13 @@ function renderLabAssessment(rec, b) {
   root.innerHTML = renderVoiceAssessment(b, rec, false, {correction:true, targetEmotion: voiceTargetEmotion(rec.selfIntent), address:"self"});
   root.querySelector(".va-title").remove();
   root.querySelector(".va-result").textContent = `機器聽起來：${b.available ? "偏" + (voiceTargetEmotion(b.topEmo) || b.label) : "線索不足，暫時說不準"}`;
-  // A fixed target is intentionally immutable here: “fits” always means step 2.
-  const fit = root.querySelector("[data-fit-emotion]");
-  fit.value = voiceTargetEmotion(rec.selfIntent);
-  if (fit.value) {
-    fit.closest("label").hidden = true;
-    root.querySelector('[data-emotion-feedback="fits"]').textContent = `對，我就是${fit.value}`;
-  }
-  root.querySelector("[data-voice-community-progress]").hidden = true;
-  root.querySelector(".va-method").hidden = true;
   bindVoiceAssessment(root, (value, confirmed) => {
     rec.emotionFeedback = value;
     rec.confirmedEmotion = confirmed;
     saveRecords();
     ClassroomCloud.uploadRecord("prosody", rec);
     dispatchLab({type:"feedback", record:rec});
-    renderLabConclusion(rec, getRunBlended(rec.runs[rec.runs.length-1], vocalWeightPct));
+    renderLabConclusion(rec, getRunBlended(rec.runs[rec.runs.length-1]));
     updateLabContribution(rec);
   }, {address:"self"});
 }
@@ -557,7 +548,7 @@ function syncProsodyServer() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.15 · ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.16 · ${j.count} 筆`;
     }).catch(() => {});
   }
 }
@@ -630,7 +621,7 @@ function buildDissectionPrompt(ac, baseline, useDualAudio) {
   return { sys, usr, deltaSummary: delta?.summary || "" };
 }
 
-function getRunBlended(run, w = vocalWeightPct) {
+function getRunBlended(run) {
   const lexFb = VoiceCore.analyzeChineseLexical(run.customLexText ?? run.transcript, "emo10");
   const lexicalEmotions = run.lexicalEmotions
     ? VoiceCore.normalizeProbMap(run.lexicalEmotions, EMO10_IDS, "平靜中性")
@@ -643,7 +634,7 @@ function getRunBlended(run, w = vocalWeightPct) {
     keys: EMO10_IDS,
     lexicalProbs: lexicalEmotions,
     vocalProbs: vocalEmotions,
-    vocalWeightPct: w,
+    vocalWeightPct: 100,
     mode: "emo10",
     hintMismatch: Boolean(run.hintMismatch ?? run.mismatch),
     vocalEvidence: run.vocalEvidence,
@@ -677,6 +668,7 @@ function normalizeDissection(raw, engineLabel, deltaSummary) {
 
   return {
     engineLabel,
+    vocalWeight: 100,
     vocalEvidence: raw?.vocal_evidence || null,
     analyzedAt: new Date().toISOString(),
     transcript,
@@ -1128,16 +1120,14 @@ function renderPkTableHtml(rec) {
     <div style="overflow-x:auto">
       <table class="pk-tbl">
         <thead>
-          <tr><th>模型</th><th>文字主判</th><th>語調主判</th><th>融合主情緒 (${100 - vocalWeightPct}/${vocalWeightPct})</th><th>聽感總結</th></tr>
+          <tr><th>模型</th><th>聲音主判</th><th>聽感總結</th></tr>
         </thead>
         <tbody>
           ${rec.runs.map(r => {
-            const b = getRunBlended(r, vocalWeightPct);
+            const b = getRunBlended(r);
             return `
               <tr>
                 <td><b>${labEsc(r.engineLabel)}</b></td>
-                <td><span class="tag" style="background:${EMO10_COLOR[b.lexTopEmo]}">${b.lexTopEmo}</span></td>
-                <td><span class="tag" style="background:${EMO10_COLOR[b.vocTopEmo]}">${b.vocTopEmo}</span></td>
                 <td><span class="tag" style="background:${EMO10_COLOR[b.topEmo]}">${b.topEmo} ${b.probs[b.topEmo]}%</span></td>
                 <td>${labEsc(r.vocalTone)}</td>
               </tr>`;
@@ -1147,22 +1137,10 @@ function renderPkTableHtml(rec) {
     </div>`;
 }
 
-function renderSideWeightUI(w = vocalWeightPct) {
-  const rng = $("sideWeightRange"), lbl = $("sideWeightLbl"), pills = $("sideWeightPills");
-  if (lbl) lbl.textContent = `文字 ${100 - w}% : 語調 ${w}%`;
-  if (rng) {
-    if (Number(rng.value) !== w) rng.value = w;
-    rng.style.background = VoiceCore.rangeTrackStyle(w);
-  }
-  if (pills) {
-    pills.querySelectorAll(".dm-pill").forEach(p => p.classList.toggle("active", Number(p.dataset.w) === w));
-  }
-}
-
 function refreshReportForWeight(rec) {
   if (!rec || !rec.runs.length) return;
   const run = rec.runs[rec.runs.length - 1];
-  const b = getRunBlended(run, vocalWeightPct);
+  const b = getRunBlended(run);
   b.isExample = Boolean(rec.isPreset);
   run.emotions = b.probs;
   run.topEmo = b.topEmo;
@@ -1188,30 +1166,10 @@ function refreshReportForWeight(rec) {
     headEl.innerHTML = `${intentPill}`;
   }
 
-  if ($("reportTranscript")) $("reportTranscript").textContent = "「" + (run.customLexText || run.transcript) + "」";
-  if ($("stageLexLbl")) $("stageLexLbl").textContent = `文字內容 ${b.lexicalWeight}%`;
-  if ($("stageVocLbl")) $("stageVocLbl").textContent = `聲音語調 ${b.vocalWeight}%（設定 ${vocalWeightPct}%）`;
-  const stRng = $("stageWeightRange");
-  if (stRng) {
-    if (Number(stRng.value) !== vocalWeightPct) stRng.value = vocalWeightPct;
-    stRng.style.background = VoiceCore.rangeTrackStyle(vocalWeightPct);
+  if ($("reportTranscript")) {
+    $("reportTranscript").hidden = !b.hasLexical;
+    $("reportTranscript").textContent = "「" + (run.customLexText || run.transcript) + "」";
   }
-  if ($("stageWeightPills")) {
-    $("stageWeightPills").querySelectorAll(".dm-pill").forEach(p => p.classList.toggle("active", Number(p.dataset.w) === vocalWeightPct));
-  }
-
-  if ($("lexNodeWeight")) $("lexNodeWeight").textContent = `${b.lexicalWeight}%`;
-  if ($("lexNodeTag")) $("lexNodeTag").innerHTML = `<span class="tag" style="background:${EMO10_COLOR[b.lexTopEmo]};font-size:11.5px">${b.lexTopEmo}</span>`;
-  if ($("vocNodeWeight")) $("vocNodeWeight").textContent = `${b.vocalWeight}%`;
-  if ($("vocNodeTag")) $("vocNodeTag").innerHTML = `<span class="tag" style="background:${EMO10_COLOR[b.vocTopEmo]};font-size:11.5px">${b.vocTopEmo}</span>`;
-  if ($("blendNodeTag")) {
-    $("blendNodeTag").innerHTML = `<span class="tag" style="background:${EMO10_COLOR[b.topEmo]};font-size:13px;padding:2px 9px">${b.topEmo} ${b.probs[b.topEmo]}%</span>`;
-  }
-  if ($("dualExplain")) {
-    $("dualExplain").className = `dm-explain is-${b.explainTone}`;
-    $("dualExplain").textContent = labText(b.explain);
-  }
-
   const emoList = $("emo10List");
   if (emoList) {
     emoList.innerHTML = !b.available ? `<p class="note">資料不足，暫不顯示情緒比例。</p>` : activeEmos.map(id => {
@@ -1235,22 +1193,7 @@ function refreshReportForWeight(rec) {
   renderHistList();
 }
 
-function setGlobalVocalWeight(w, persistNow = false) {
-  vocalWeightPct = Math.max(0, Math.min(100, Math.round(Number(w) || 0)));
-  VoiceCore.saveDualWeight(vocalWeightPct);
-  renderSideWeightUI(vocalWeightPct);
-  const cur = records.find(r => r.uid === activeUid);
-  if (cur && !$("reportStageWrap").hidden) refreshReportForWeight(cur);
-  if (persistNow) {
-    if (saveSyncTimer) clearTimeout(saveSyncTimer);
-    saveRecords();
-  } else {
-    if (saveSyncTimer) clearTimeout(saveSyncTimer);
-    saveSyncTimer = setTimeout(() => { saveRecords(); }, 280);
-  }
-}
-
-// ===== 6. 渲染三層漸進式＋雙軌拉桿報告 =====
+// ===== 6. 只聽聲音的分析報告 =====
 function renderReport(rec) {
   stopLabPlayback();
   dispatchLab({type:"record", record:rec, history:true}, false);
@@ -1263,7 +1206,7 @@ function renderReport(rec) {
   const blob = blobMap.get(rec.uid);
   const audioUrl = blob ? URL.createObjectURL(blob) : null;
   labAudioUrl = audioUrl;
-  const b = getRunBlended(run, vocalWeightPct);
+  const b = getRunBlended(run);
 
   const segFlowHtml = run.segments.length
     ? `<div class="seg-flow">
@@ -1284,7 +1227,7 @@ function renderReport(rec) {
   const canOai = aiCfg.oaiKey.length > 10;
 
   $("reportStage").innerHTML = `
-    <!-- 層一：核心判讀＋雙軌權重即時調配拉桿 -->
+    <!-- 核心聲音判讀 -->
     <section class="r-card" id="sec-wave">
       <div id="labConclusion" class="lab-conclusion"></div><p id="labAgreement"></p>
       <div class="verdict-head">
@@ -1302,8 +1245,9 @@ function renderReport(rec) {
              </div>`
           : rec.driveFileId
             ? `<span class="note" style="font-size:12.5px">正在從 Google Drive 載入自己的原始錄音…</span>`
-            : `<span class="note" style="font-size:12.5px">（目前只有數據摘要；展開下方「示範與進階」可比較文字與語調權重。）</span>`}
+            : `<span class="note" style="font-size:12.5px">（目前只有數據摘要，可展開下方「示範與進階」查看聲音線索。）</span>`}
       </div>
+      <p>你說的話 <small>這一頁只看聲音，不看字面</small></p>
       <p class="layout-transcript" id="reportTranscript">「${labEsc(run.customLexText || run.transcript)}」</p>
     </section>
 
@@ -1313,14 +1257,14 @@ function renderReport(rec) {
         <span class="vf-arr">→</span>
         <button type="button" class="vf-step clickable" data-target="sec-emo"><span class="vf-n">2</span> 檢出情緒光譜</button>
         <span class="vf-arr">→</span>
-        <button type="button" class="vf-step clickable" data-target="sec-reason"><span class="vf-n">3</span> 字面×語調轉折流程</button>
+        <button type="button" class="vf-step clickable" data-target="sec-reason"><span class="vf-n">3</span> 聲音轉折流程</button>
         <span class="vf-arr">→</span>
         <button type="button" class="vf-step clickable" data-target="sec-pk"><span class="vf-n">4</span> 跨模型對照</button>
       </nav>
     <!-- 層二：並排視覺核心（左：有效情緒光譜 ／ 右：物理聲譜圖） -->
     <div class="core-grid layout-evidence">
       <section class="r-card" id="sec-emo">
-        <h2><span>情緒候選線索占比</span><span style="font-size:12px;color:var(--mute);font-weight:500">隨拉桿即時變動</span></h2>
+        <h2><span>情緒候選線索占比</span><span style="font-size:12px;color:var(--mute);font-weight:500">只聽聲音</span></h2>
         <div class="emo10-list" id="emo10List"></div>
         <div class="meter-chips" ${run.vocalEvidence ? "hidden" : ""}>
           <span class="meter-chip">激動度 ${run.dimensions.arousal}/100</span>
@@ -1340,55 +1284,6 @@ function renderReport(rec) {
             </div>
           </div>
         </details>
-        <div class="dual-mixer" aria-label="文字內容與聲音語調雙軌權重調配">
-          <div class="dm-head">
-            <span class="dm-title">${icon("sliders")} 調整判讀依據</span>
-            <div class="dm-presets" id="stageWeightPills">
-              <button type="button" class="dm-pill" data-w="0">純文字 0%</button>
-              <button type="button" class="dm-pill" data-w="50">對半 50%</button>
-              <button type="button" class="dm-pill" data-w="65">起始 65%</button>
-              <button type="button" class="dm-pill" data-w="100">純語調 100%</button>
-            </div>
-          </div>
-          <div class="dm-slider-row">
-            <span class="dm-side lex" id="stageLexLbl">文字內容 ${100 - vocalWeightPct}%</span>
-            <input type="range" class="dm-range" id="stageWeightRange" min="0" max="100" step="1" value="${vocalWeightPct}" aria-label="聲音語調權重百分比">
-            <span class="dm-side voc" id="stageVocLbl">聲音語調 ${vocalWeightPct}%</span>
-          </div>
-          <div class="dm-axis-hint">
-            <span>← 往左：只看說話字面內容</span>
-            <span>往右：只聽聲音高低氣息 →</span>
-          </div>
-
-          <details class="layout-mix-details">
-            <summary>查看字面與語調各自的判讀</summary>
-            <div class="pipe-row" style="margin-top:8px" aria-label="雙軌到最終情緒匯流圖">
-              <div class="pipe-node">
-                <span class="p-kicker">軌道 A · 文字內容（<b id="lexNodeWeight">${100 - vocalWeightPct}%</b>）</span>
-                <div class="p-main" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                  <span id="lexNodeTag"></span>
-                  <span id="lexNodeLine" style="font-size:12.5px;color:#334155">「${labEsc(run.customLexText || run.transcript)}」</span>
-                </div>
-                <input type="text" id="inlineLexInput" class="inline-lex-inp" value="${labEsc(run.customLexText || (run.hasLexical ? run.transcript : ""))}" placeholder="可補填或微調你剛說的句子（即時參與雙軌融合）">
-              </div>
-              <div class="pipe-arrow">＋</div>
-              <div class="pipe-node">
-                <span class="p-kicker">軌道 B · 聲音語調（<b id="vocNodeWeight">${vocalWeightPct}%</b>）</span>
-                <div class="p-main" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                  <span id="vocNodeTag"></span>
-                  <span style="font-size:12.5px;color:#334155">${labEsc(run.cues.slice(0, 2).join(" · ") || run.vocalTone)}</span>
-                </div>
-              </div>
-              <div class="pipe-arrow">→</div>
-              <div class="pipe-node accent">
-                <span class="p-kicker">雙軌融合主判</span>
-                <div class="p-main" id="blendNodeTag"></div>
-              </div>
-            </div>
-
-            <div class="dm-explain is-${b.explainTone}" id="dualExplain">${labEsc(b.explain)}</div>
-          </details>
-        </div>
       </section>
 
       <section class="r-card">
@@ -1421,25 +1316,10 @@ function renderReport(rec) {
       </section>
     </div>
 
-    <!-- 層三：字面×語調轉折流程 ＋ 可收合診斷＆PK -->
+    <!-- 層三：聲音轉折流程 ＋ 可收合診斷＆PK -->
     <section class="r-card" id="sec-reason">
-      <h2><span>字面 × 語調衝突判斷 ＆ 語句轉折時間軸</span></h2>
-      <div class="pipe-row" style="margin-bottom:10px">
-        <div class="pipe-node">
-          <span class="p-kicker">文字字面</span>
-          <div class="p-main">${labEsc(run.lexicalTone)}</div>
-        </div>
-        <div class="pipe-arrow">＋</div>
-        <div class="pipe-node">
-          <span class="p-kicker">聲音線索</span>
-          <div class="cue-chips">${run.cues.map(c => `<span class="cue-chip">${labEsc(c)}</span>`).join("")}</div>
-        </div>
-        <div class="pipe-arrow">→</div>
-        <div class="pipe-node ${run.mismatch ? "warn" : "ok"}">
-          <span class="p-kicker">${b.mismatch ? "△ 文字與聲音線索不同" : "目前未確認反差"}</span>
-          <div class="p-main">${labEsc(run.mismatchReason)}</div>
-        </div>
-      </div>
+      <h2><span>聲音線索與語句轉折時間軸</span></h2>
+      <div class="cue-chips">${run.cues.map(c => `<span class="cue-chip">${labEsc(c)}</span>`).join("")}</div>
 
       <h3 style="margin:6px 0 6px;font-size:13px;color:var(--mute)">前・中・後段發聲轉折流程</h3>
       ${segFlowHtml}
@@ -1488,45 +1368,6 @@ function renderReport(rec) {
   refreshReportForWeight(rec);
   $("voiceReportAdvanced").ontoggle = () => { if ($("voiceReportAdvanced").open) drawSpectrogramPanel(rec); };
   drawSpectrogramPanel(rec);
-
-  const stRange = $("stageWeightRange");
-  if (stRange) {
-    stRange.oninput = e => {
-      rec.sliderMoves = (rec.sliderMoves || 0) + 1;
-      setGlobalVocalWeight(e.target.value, false);
-    };
-    stRange.onchange = e => {
-      setGlobalVocalWeight(e.target.value, true);
-      ClassroomCloud.uploadRecord("prosody", rec, { debounceMs: 500 });
-    };
-  }
-  const stPills = $("stageWeightPills");
-  if (stPills) {
-    stPills.onclick = e => {
-      const btn = e.target.closest("button[data-w]");
-      if (btn) {
-        rec.sliderMoves = (rec.sliderMoves || 0) + 1;
-        setGlobalVocalWeight(btn.dataset.w, true);
-        ClassroomCloud.uploadRecord("prosody", rec, { debounceMs: 500 });
-      }
-    };
-  }
-  const lexInp = $("inlineLexInput");
-  if (lexInp) {
-    lexInp.oninput = e => {
-      const txt = e.target.value;
-      run.customLexText = txt;
-      const lexRes = VoiceCore.analyzeChineseLexical(txt, "emo10");
-      run.lexicalEmotions = lexRes.probs;
-      run.hasLexical = lexRes.hasLexical;
-      if ($("lexNodeLine")) $("lexNodeLine").textContent = txt.trim() ? `「${txt.trim()}」` : `「${run.transcript}」`;
-      refreshReportForWeight(rec);
-    };
-    lexInp.onchange = () => {
-      saveRecords();
-      ClassroomCloud.uploadRecord("prosody", rec, { debounceMs: 500 });
-    };
-  }
 
   const wireAudioEl = audEl => {
     if (!audEl) return;
@@ -2133,7 +1974,7 @@ $("recordAgainBtn").onclick = () => startAnotherRecording();
 document.querySelectorAll("[data-edit-step]").forEach(btn => btn.onclick = () => editLabStep(Number(btn.dataset.editStep)));
 renderProviderUI();
 ClassroomCloud.mountHeaderCloudUI({address:"self"});
-renderSideWeightUI(vocalWeightPct);
+
 renderCalUI();
 drawIdleMiniWave();
 

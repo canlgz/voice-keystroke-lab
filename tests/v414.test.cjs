@@ -1,3 +1,4 @@
+const {VoiceCorrection,correctionDOM} = require('./correction-dom.cjs');
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -20,7 +21,7 @@ function coreHarness() {
       focus(){this.focused=true;},scrollIntoView(){this.scrolled=true;},querySelector(){return get('targetChoice');}});
     return elements.get(id);
   };
-  const context={console,document:{addEventListener(){},getElementById:get},navigator:{onLine:false},CommunityModel};
+  const context={VoiceCorrection,console,document:{addEventListener(){},getElementById:get},navigator:{onLine:false},CommunityModel};
   context.window=context;vm.createContext(context);
   vm.runInContext(shared.split('// ===== 課堂雲端收集器')[0],context);
   return {context,get};
@@ -40,7 +41,7 @@ test('v4.14 稱呼：此頁靜態字串與共用校準、重錄、校正提示�
   assert.doesNotMatch(c.VoiceCore.getMicRerecordAdvice(evidence,{address:'self'}).message,/同學/);
   assert.match(c.VoiceCore.getMicRerecordAdvice(evidence).message,/同學/);
   assert.doesNotMatch(c.renderVoiceAssessment({label:'偏平靜自然'},record(),false,{correction:true,targetEmotion:'放棄委屈',address:'self'}),/同學/);
-  assert.match(c.renderVoiceAssessment({label:'偏平靜自然'},record(),false,{correction:true,targetEmotion:'放棄委屈'}),/同學/);
+  assert.doesNotMatch(c.renderVoiceAssessment({label:'偏平靜自然'},record(),false,{correction:true,targetEmotion:'放棄委屈'}),/同學/);
   assert.match(html,/mountHeaderCloudUI\(\{address:"self"\}\)/);
 });
 
@@ -111,16 +112,13 @@ test('「再錄一句」實際 handler 回第 2 步、清空目標與錄音、�
 });
 
 test('校正「對」使用第 2 步目標，機器結果不同也不會帶入；保存 UID 與補送格式不變',()=>{
-  const {context:c}=coreHarness();const fit={value:'放棄委屈',focus(){}},different={value:'',focus(){}},status={};
-  const buttons=['fits','differs','unsure'].map(emotionFeedback=>({dataset:{emotionFeedback},setAttribute(){}}));
-  const elements={'[data-voice-correction]':{},'[data-fit-emotion]':fit,'[data-confirmed-emotion]':different,'[data-feedback-status]':status};
-  const root={querySelector:s=>elements[s]||buttons.find(b=>s===`[data-emotion-feedback="${b.dataset.emotionFeedback}"]`),querySelectorAll:()=>buttons};
+  const {context:c}=coreHarness();const {card:root,buttons,tones,status}=correctionDOM('放棄委屈');
   const r=record(),writes=[];
   c.bindVoiceAssessment(root,(value,confirmed)=>{r.emotionFeedback=value;r.confirmedEmotion=confirmed;writes.push({...r});},{address:'self'});
   buttons[0].onclick();assert.equal(r.confirmedEmotion,'放棄委屈');assert.equal(r.emotionFeedback,'fits');assert.equal(r.uid,'same-uid');
-  different.value='激動生氣';different.onchange();assert.equal(r.confirmedEmotion,'激動生氣');
+  buttons[1].onclick();tones.find(b=>b.dataset.correctionEmotion==='激動生氣').onclick();assert.equal(r.confirmedEmotion,'激動生氣');
   buttons[2].onclick();assert.equal(r.confirmedEmotion,'');assert.doesNotMatch(status.textContent,/同學/);
-  assert.match(extract('renderLabAssessment'),/fit.value = voiceTargetEmotion\(rec.selfIntent\)/);
+  assert.match(extract('renderLabAssessment'),/targetEmotion: voiceTargetEmotion\(rec.selfIntent\)/);
   assert.match(extract('renderLabAssessment'),/ClassroomCloud.uploadRecord\("prosody", rec\)/);
   assert(writes.every(w=>w.uid==='same-uid'));
 });

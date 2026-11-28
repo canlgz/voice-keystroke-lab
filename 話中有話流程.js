@@ -1,6 +1,7 @@
 /* 對話頁管理顯示階段與回覆對照；聲學、校正有效性與基準比較沿用共用來源。 */
 (function (root) {
   const flow = typeof module !== 'undefined' && module.exports ? require('./聲音校準流程.js') : root.CalibrationFlow;
+  const correctionUI = typeof module !== 'undefined' && module.exports ? require('./語音校正.js') : root.VoiceCorrection;
   const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const emotions = ['真心開心','平靜自然','冷淡嘲諷','激動生氣','放棄委屈'];
   const defaultReplies = {
@@ -10,11 +11,13 @@
     '真心開心': '謝謝你告訴我！這件事對你來說感覺如何？',
     '平靜自然': '好喔收到！聽起來進度滿穩的，有需要幫忙隨時跟我說一聲～'
   };
-  const replyForEmotion = (scene, emotion) => scene?.replies?.[emotion] || defaultReplies[emotion] || '我還不確定你的意思，可以多說一點嗎？';
+  // 對方把話當成稱讚／沒事時會說的話：三格共用同一句，去掉資料裡附帶的旁白括號。
+  const faceValueReply = scene => String(scene?.obliviousPositive || '').replace(/（[^）]*）\s*$/, '').trim();
+  const replyForEmotion = (scene, emotion) => scene?.replies?.[emotion]
+    || (['真心開心','平靜自然'].includes(emotion) && faceValueReply(scene))
+    || defaultReplies[emotion] || '我還不確定你的意思，可以多說一點嗎？';
   const literalReply = (scene, emotion, hasLexical) => !hasLexical
-    ? '還沒有文字，無法只看字面回覆'
-    : ['真心開心','平靜自然'].includes(emotion) && scene?.obliviousPositive
-      ? scene.obliviousPositive : replyForEmotion(scene, emotion);
+    ? '還沒有文字，無法只看字面回覆' : replyForEmotion(scene, emotion);
   function replyComparison(rec, scene, b) {
     const confirmed = rec.emotionFeedback === 'unsure' ? '' : rec.confirmedEmotion;
     const hasConfirmed = emotions.includes(confirmed);
@@ -56,20 +59,14 @@
       `<span class="vf-step ${current === i+1 ? 'active' : current > i+1 ? 'done' : ''}" ${current === i+1 ? 'aria-current="step"' : ''}><span aria-hidden="true">${['①','②','③','④','⑤'][i]}</span> ${label}<small>${current === i+1 ? '進行中' : current > i+1 ? (example ? '略過' : '已完成') : '待進行'}</small></span>`).join('<span class="vf-arr" aria-hidden="true">→</span>');
   }
   function correction(rec, b) {
-    const target = emotions.includes(rec.intendedEmo) ? rec.intendedEmo : '';
-    return `<section class="voice-assessment voice-correction" data-voice-correction data-awaiting-correction aria-label="④ 自己校正">
-      <h3>④ 自己校正</h3><p>機器判讀：${escape(b.available ? b.label : '線索不足，暫時說不準')}</p>
-      <div class="correction-choices" role="group" aria-label="三選一，校正自己的語氣">
-        <div><button type="button" data-emotion-feedback="fits" aria-pressed="false">對，我就是${escape(target || '＿＿')}</button><label hidden>自己選的語氣<select data-fit-emotion><option selected>${escape(target)}</option></select></label></div>
-        <div><button type="button" data-emotion-feedback="differs" aria-pressed="false">不對，我其實是＿＿</button><label>自己真正的語氣<select data-confirmed-emotion><option value="">請選一種語氣</option>${emotions.map(e=>`<option>${e}</option>`).join('')}</select></label></div>
-        <button type="button" data-emotion-feedback="unsure" aria-pressed="false">說不準</button>
-      </div><p data-feedback-status role="status">先選自己的感受，完成後才看對方回覆與分析。</p>
-    </section>`;
+    return correctionUI.render(b, rec, rec.intendedEmo);
   }
+
   function analysis(rec) {
     if (!canAnalyze(rec)) return '';
     return `<section class="chat-analysis" data-chat-analysis>
       <h3 tabindex="-1" data-analysis-title>⑤ 看分析</h3>
+      ${!flow.example(rec) ? '<button type="button" class="text-button" data-edit-correction>修改自己的校正</button>' : ''}
       ${flow.example(rec) ? '<p class="example-note">示範／上傳音檔，不需要校正，也不計入全班資料。</p>' : ''}
       <div class="chat-three" data-conclusion></div><p data-agreement></p>
       ${!rec.hasLexical || rec.lexicalText ? `<section class="chat-lexical" data-turn-lexical aria-label="補上自己說的話">${lexicalEditor(rec)}</section>` : ''}
@@ -77,14 +74,19 @@
         <section><h4>只看字面，對方會這樣回</h4><div class="bubble" data-literal-reply></div></section>
         <section><h4>照機器聽到的語氣，對方會這樣回</h4><div class="bubble aware" data-aware-reply></div></section>
         <section><h4>照自己校正的語氣，對方該這樣回</h4><div class="bubble confirmed" data-confirmed-reply></div></section>
-      </div><p data-conflict></p>
+      </div>
+      <section class="chat-mixer" aria-label="調調看">
+        <h4>調調看：機器多看字面，還是多聽語氣？</h4>
+        <div class="chat-mixer-labels"><span>只看字面</span><output data-weight-label></output><span>只聽語氣</span></div>
+        <input type="range" data-turn-range min="0" max="100" step="1" value="65" aria-label="聲音語調權重百分比" aria-valuetext="語氣 65%，字面 35%" ${!rec.hasLexical ? 'disabled' : ''}>
+        <p>只會改變中間那一格『照機器聽到的語氣』的回覆。你自己的校正不會變。</p>
+        <p data-weight-unavailable ${rec.hasLexical ? 'hidden' : ''}>補上你說的話，才能比較字面與語氣</p>
+      </section><p data-conflict></p>
 
       <h4>跟自己平常比</h4><div class="chat-three" data-baseline-comparison></div>
       <p data-community-eligibility role="status"></p><p data-voice-community-progress role="status">目前沒有連線，看不到全班進度</p>
-      <details class="more-fold chat-advanced"><summary>情緒線索占比、文字 × 語氣與判讀依據</summary>
+      <details class="more-fold chat-advanced"><summary>情緒線索占比與判讀依據</summary>
         <h4>情緒線索占比</h4><p>占比是線索，不是準確率，也不是心情的定論。</p><div class="mini-bars" data-mini-bars></div>
-        <h4>文字 × 語氣拉桿</h4><label>語氣權重 <span data-weight-label></span><input type="range" data-turn-range min="0" max="100" step="1" aria-label="聲音語調權重百分比"></label>
-        <div class="dm-presets" data-turn-pills>${[0,65,100].map(w=>`<button type="button" class="dm-pill" data-w="${w}">${w === 0 ? '純文字' : w === 100 ? '純語氣' : '起始'} ${w}%</button>`).join('')}</div>
         <h4>判讀依據</h4><div data-evidence></div>
       <div class="fit-bar" data-fit><span>聽語氣的回覆貼切嗎？</span>${[['good','貼切'],['mid','普通'],['miss','沒懂我']].map(([v,label])=>`<button type="button" class="fit-btn ${v}" data-v="${v}" aria-pressed="false">${label}</button>`).join('')}</div>
       </details>

@@ -1321,42 +1321,8 @@ function renderVoiceAssessment(b, feedback = "", compact = false, options = {}) 
 }
 
 function bindVoiceAssessment(root, onFeedback, options = {}) {
-  if (root.querySelector("[data-voice-correction]")) {
-    const fit = root.querySelector("[data-fit-emotion]");
-    const different = root.querySelector("[data-confirmed-emotion]");
-    const buttons = root.querySelectorAll("[data-emotion-feedback]");
-    const status = root.querySelector("[data-feedback-status]");
-    const commit = value => {
-      const confirmed = value === "fits" ? fit.value : value === "differs" ? different.value : "";
-      if (value !== "unsure" && !VOICE_EMOTIONS.includes(confirmed)) {
-        status.textContent = voiceAddress("同學先從五類選出自己的心情，再按這個選項。", options);
-        (value === "fits" ? fit : different).focus();
-        return;
-      }
-      if (value === "unsure") {
-        different.value = "";
-        root.querySelector('[data-emotion-feedback="differs"]').textContent = "不對，我其實是＿＿";
-      }
-      buttons.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.emotionFeedback === value)));
-      status.textContent = value === "unsure" ? "已記錄說不準，這筆不符合採用條件。" : "已記錄本人校正；符合採用條件仍須經過全班驗證。";
-      onFeedback(value, confirmed);
-    };
-    buttons.forEach(button => { button.onclick = () => commit(button.dataset.emotionFeedback); });
-    const clear = () => {
-      buttons.forEach(b => b.setAttribute("aria-pressed", "false"));
-      status.textContent = voiceAddress("已移除本人標註，請同學重新校正。", options);
-      onFeedback("", "");
-    };
-    fit.onchange = () => {
-      root.querySelector('[data-emotion-feedback="fits"]').textContent = `對，我就是${fit.value || "＿＿"}`;
-      if (fit.value) commit("fits"); else clear();
-    };
-    different.onchange = () => {
-      root.querySelector('[data-emotion-feedback="differs"]').textContent = `不對，我其實是${different.value || "＿＿"}`;
-      if (different.value) commit("differs"); else clear();
-    };
-    return;
-  }
+  const correction = root.matches?.("[data-voice-correction]") ? root : root.querySelector("[data-voice-correction]");
+  if (correction) return VoiceCorrection.bind(correction, onFeedback);
   const selfReport = root.querySelector("[data-confirmed-emotion]");
   if (selfReport) selfReport.onchange = () => {
     const selected = root.querySelector('[data-emotion-feedback][aria-pressed="true"]');
@@ -1408,25 +1374,9 @@ function requireVoiceCalibration(inputMode, who, errorEl, options = {}) {
   return false;
 }
 function renderVoiceCorrection(b, record, targetEmotion, wording = {}) {
-  // 目標只取錄音前的本人選擇；絕不從 b.label / topEmo 帶入。
-  const target = VOICE_EMOTIONS.includes(targetEmotion) ? targetEmotion : "";
-  const feedback = record.emotionFeedback || "";
-  const confirmed = record.confirmedEmotion || "";
-  const options = selected => '<option value="">請同學從五類選擇</option>' + VOICE_EMOTIONS.map(e => `<option value="${e}" ${e === selected ? 'selected' : ''}>${e}</option>`).join("");
-  return voiceAddress(`<section class="voice-assessment voice-correction" data-voice-correction aria-label="本人一鍵校正">
-    <div class="va-title"><b>③ 由同學親自校正</b><span>機器可能猜錯</span></div>
-    <p class="va-result">機器判讀：${esc(b.label)}<small>情緒比例是候選線索的占比，不是準確率。</small></p>
-    <div class="correction-choices" role="group" aria-label="三選一本人校正">
-      <div><button type="button" data-emotion-feedback="fits" aria-pressed="${feedback === 'fits'}">對，我就是${esc(feedback === 'fits' ? confirmed || target || '＿＿' : target || '＿＿')}</button><label>我的目標心情<select data-fit-emotion>${options(feedback === 'fits' ? confirmed : target)}</select></label></div>
-      <div><button type="button" data-emotion-feedback="differs" aria-pressed="${feedback === 'differs'}">不對，我其實是${esc(feedback === 'differs' ? confirmed || '＿＿' : '＿＿')}</button><label>改成我的心情<select data-confirmed-emotion>${options(feedback === 'differs' ? confirmed : '')}</select></label></div>
-      <button type="button" data-emotion-feedback="unsure" aria-pressed="${feedback === 'unsure'}">說不準</button>
-    </div>
-    <p data-feedback-status role="status">${feedback ? '已記錄本人校正。' : target ? '「對」已帶入錄音前選的心情，請同學確認。' : '沒有預選心情，請同學自己選；機器猜的結果不會自動填入。'}</p>
-    <p class="community-eligibility" data-community-eligibility role="status"></p>
-    <p class="community-note" data-voice-community-progress role="status">目前沒有連線，看不到全班進度</p>
-    <details class="va-method"><summary>查看這次如何判斷</summary><p>${esc(b.explain || '')}</p></details>
-  </section>`, wording);
+  return VoiceCorrection.render(b, record, targetEmotion);
 }
+
 async function updateVoiceContribution(root, record) {
   const eligibility = root.querySelector("[data-community-eligibility]");
   if (!eligibility) return;

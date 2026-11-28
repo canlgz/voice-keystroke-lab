@@ -4,13 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>話中有話實驗</title>
-<link rel="stylesheet" href="共用.css?v=4.15">
-<script src="雲端設定.js?v=4.15"></script>
-<script src="共同模型.js?v=4.15"></script>
-<script src="共用.js?v=4.15"></script>
-<script src="聲音校準流程.js?v=4.15"></script>
-<script src="話中有話流程.js?v=4.15"></script>
-<script src="音檔/預設音檔庫.js?v=4.15"></script>
+<link rel="stylesheet" href="共用.css?v=4.16">
+<script src="雲端設定.js?v=4.16"></script>
+<script src="共同模型.js?v=4.16"></script>
+<script src="語音校正.js?v=4.16"></script>
+<script src="共用.js?v=4.16"></script>
+<script src="聲音校準流程.js?v=4.16"></script>
+<script src="話中有話流程.js?v=4.16"></script>
+<script src="音檔/預設音檔庫.js?v=4.16"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -224,13 +225,13 @@
     .inline-ref { display:none; }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.15">
-<link rel="stylesheet" href="話中有話流程.css?v=4.15">
+<link rel="stylesheet" href="編排.css?v=4.16">
+<link rel="stylesheet" href="話中有話流程.css?v=4.16">
 </head>
 <body>
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">②</span><div class="page-heading-copy"><h1>話中有話實驗</h1><span class="page-subtitle">機器聽得出你的真心話嗎？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.15</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.16</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html"><i data-ic="wave"></i> ① 聲音校準室</a>
     <a href="index.html" aria-current="page"><i data-ic="mic"></i> ② 話中有話實驗</a>
@@ -649,7 +650,7 @@ const syncLocalFile = () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.15 · ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.16 · ${j.count} 筆`;
     }).catch(() => {});
   }
 };
@@ -1049,7 +1050,7 @@ function renderChatStepBar() {
 
 function focusChatStage(step, root) {
   const target = step === 1 ? $("calRecBtn") : step === 2 ? $("emoPickBar").querySelector("button") :
-    step === 3 ? $("micBtn") : step === 4 ? root?.querySelector('[data-emotion-feedback="fits"]') : root?.querySelector("[data-analysis-title]");
+    step === 3 ? $("micBtn") : step === 4 ? root?.querySelector('[data-emotion-feedback="fits"], [data-correction-emotion]') : root?.querySelector("[data-analysis-title]");
   target?.focus({preventScroll:true});
   if (root) {
     const feed = $("chatFeed");
@@ -1482,8 +1483,8 @@ function startNextChatLine(changeScene = false) {
 }
 
 function mountChatTurn(ecard, rec, sc) {
-  let analysisMounted = false, replied = false;
-  const applyTurnWeight = (w, syncGlobal = true, persistNow = false) => {
+  let analysisMounted = false, replied = false, editingCorrection = false;
+  const applyTurnWeight = (w, syncGlobal = true, persistNow = false, previewOnly = false) => {
     const clamped = Math.max(0, Math.min(100, Math.round(Number(w) || 0)));
     const b = getRecordBlended(rec, clamped);
     rec.vocalWeight = clamped;
@@ -1497,10 +1498,12 @@ function mountChatTurn(ecard, rec, sc) {
     rec.awareReply = ChatFlow.replyForEmotion(sc, b.vocTopEmo);
     if (ChatFlow.canAnalyze(rec)) rec.confirmedReply = replies.confirmedReply;
     rec.reply = b.aware ? rec.awareReply : rec.literalReply;
-    if (!ChatFlow.canAnalyze(rec)) {
+    if (editingCorrection || !ChatFlow.canAnalyze(rec)) {
       ecard.innerHTML = ChatFlow.correction(rec, b);
       const assessment = ecard.querySelector("[data-voice-correction]");
       bindVoiceAssessment(assessment, (value, confirmed) => {
+        editingCorrection = false;
+        analysisMounted = false;
         rec.emotionFeedback = value;
         // 「對」永遠採用錄音前的目標，不能被機器結果或選單改寫。
         rec.confirmedEmotion = value === "fits" ? rec.intendedEmo : confirmed;
@@ -1515,14 +1518,16 @@ function mountChatTurn(ecard, rec, sc) {
         ecard.innerHTML = ChatFlow.analysis(rec);
         analysisMounted = true;
         const rng = ecard.querySelector("[data-turn-range]");
-        rng.oninput = e => { rec.sliderMoves = (rec.sliderMoves || 0) + 1; applyTurnWeight(e.target.value); };
-        rng.onchange = e => { applyTurnWeight(e.target.value, true, true); ClassroomCloud.uploadRecord("voice", rec, {debounceMs:500}); };
-        ecard.querySelector("[data-turn-pills]").onclick = e => {
-          const btn = e.target.closest("button[data-w]");
-          if (!btn) return;
-          rec.sliderMoves = (rec.sliderMoves || 0) + 1;
-          applyTurnWeight(btn.dataset.w, true, true);
-          ClassroomCloud.uploadRecord("voice", rec, {debounceMs:500});
+        rng.oninput = e => { rec.sliderMoves = (rec.sliderMoves || 0) + 1; applyTurnWeight(e.target.value, true, false, true); };
+        rng.onchange = e => { applyTurnWeight(e.target.value, true, true, true); ClassroomCloud.uploadRecord("voice", rec, {debounceMs:500}); };
+        const editCorrection = ecard.querySelector("[data-edit-correction]");
+        if (editCorrection) editCorrection.onclick = () => {
+          editingCorrection = true;
+          pendingCorrections.set(rec.uid, rec);
+          promptsCollapsed = true;
+          renderPromptDock(); renderChatStepBar();
+          applyTurnWeight(rec.vocalWeight, false);
+          focusChatStage(4, ecard);
         };
         const lexical = ecard.querySelector("[data-turn-lexical]");
         if (lexical) {
@@ -1563,18 +1568,24 @@ function mountChatTurn(ecard, rec, sc) {
       }
       const heard = b.available ? b.topEmo : "說不準";
       const corrected = CalibrationFlow.example(rec) ? "不需校正" : rec.emotionFeedback === "unsure" ? "說不準" : rec.confirmedEmotion;
-      ecard.querySelector("[data-conclusion]").innerHTML = [["自己想表達的",rec.intendedEmo || "未設定"],["機器聽到的",heard],["自己的校正",corrected]].map(([label,value]) => `<div><span>${label}</span><b>${esc(value)}</b></div>`).join("");
-      ecard.querySelector("[data-agreement]").textContent = CalibrationFlow.example(rec) ? "示範／上傳僅供比較，不計入全班資料。" : corrected === "說不準" ? "這次說不準，暫時無法確認是否一致。" : rec.intendedEmo === heard && heard === corrected ? "三者一致。" : "三者不一致，可以重聽聲音找線索。";
-      ecard.querySelector("[data-literal-reply]").textContent = replies.literalReply;
+      if (!previewOnly) {
+        ecard.querySelector("[data-conclusion]").innerHTML = [["自己想表達的",rec.intendedEmo || "未設定"],["機器聽到的",heard],["自己的校正",corrected]].map(([label,value]) => `<div><span>${label}</span><b>${esc(value)}</b></div>`).join("");
+        ecard.querySelector("[data-agreement]").textContent = CalibrationFlow.example(rec) ? "示範／上傳僅供比較，不計入全班資料。" : corrected === "說不準" ? "這次說不準，暫時無法確認是否一致。" : rec.intendedEmo === heard && heard === corrected ? "三者一致。" : "三者不一致，可以重聽聲音找線索。";
+        ecard.querySelector("[data-literal-reply]").textContent = replies.literalReply;
+      }
       ecard.querySelector("[data-aware-reply]").innerHTML = `<small>文字線索 ${b.lexicalWeight}%／語氣線索 ${b.vocalWeight}%｜${esc(heard)}</small>${esc(replies.machineReply)}`;
-      ecard.querySelector("[data-confirmed-reply]").textContent = replies.confirmedReply;
+      if (!previewOnly) ecard.querySelector("[data-confirmed-reply]").textContent = replies.confirmedReply;
       ecard.querySelector("[data-conflict]").textContent = replies.conclusion;
-      ecard.querySelector("[data-baseline-comparison]").innerHTML = CalibrationFlow.comparison(rec.acoustics, rec.personalBaseline).map((value,i)=>`<div><span>${["音高","語速","起伏"][i]}</span><b>${esc(value)}</b></div>`).join("");
+      if (!previewOnly) ecard.querySelector("[data-baseline-comparison]").innerHTML = CalibrationFlow.comparison(rec.acoustics, rec.personalBaseline).map((value,i)=>`<div><span>${["音高","語速","起伏"][i]}</span><b>${esc(value)}</b></div>`).join("");
       const rng = ecard.querySelector("[data-turn-range]"); rng.value = clamped; rng.style.background = VoiceCore.rangeTrackStyle(clamped);
-      ecard.querySelector("[data-weight-label]").textContent = `${clamped}%（文字 ${b.lexicalWeight}%／語氣 ${b.vocalWeight}%）`;
-      ecard.querySelectorAll("[data-turn-pills] button").forEach(el => el.setAttribute("aria-pressed", String(Number(el.dataset.w) === clamped)));
-      ecard.querySelector("[data-mini-bars]").innerHTML = EMOS.slice().sort((a,c)=>b.probs[c]-b.probs[a]).map(e=>`<div class="mini-bar-row"><span>${e}</span><div class="mini-bar-track"><div class="mini-bar-fill" style="width:${b.probs[e]}%;background:${EMO_COLOR[e]}"></div></div><b>${b.probs[e]}%</b></div>`).join("");
-      ecard.querySelector("[data-evidence]").textContent = [b.explain, ...(b.evidence?.reasons || [])].filter(Boolean).join("；");
+      ecard.querySelector("[data-weight-label]").textContent = `字面 ${100-clamped}%／語氣 ${clamped}%`;
+      rng.disabled = !b.hasLexical;
+      rng.setAttribute("aria-valuetext", `語氣 ${clamped}%，字面 ${100-clamped}%`);
+      ecard.querySelector("[data-weight-unavailable]").hidden = b.hasLexical;
+      if (!previewOnly) {
+        ecard.querySelector("[data-mini-bars]").innerHTML = EMOS.slice().sort((a,c)=>b.probs[c]-b.probs[a]).map(e=>`<div class="mini-bar-row"><span>${e}</span><div class="mini-bar-track"><div class="mini-bar-fill" style="width:${b.probs[e]}%;background:${EMO_COLOR[e]}"></div></div><b>${b.probs[e]}%</b></div>`).join("");
+        ecard.querySelector("[data-evidence]").textContent = [b.explain, ...(b.evidence?.reasons || [])].filter(Boolean).join("；");
+      }
       if (!replied) { chatHistory.push({role:"assistant", text:rec.reply}); replied = true; }
     }
     if (syncGlobal) { vocalWeightPct = clamped; VoiceCore.saveDualWeight(clamped); renderSideWeightUI(clamped); }

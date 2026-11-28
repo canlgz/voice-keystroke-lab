@@ -547,3 +547,17 @@
 }
 
 .acting-dock.calibrating .cue-situation,.acting-dock.calibrating .cue-emotion,.acting-dock.calibrating .cue-performance { display:none; }
+
+/* ①②共享的按鈕式校正；選取同時用勾號與粗框呈現。 */
+.voice-correction .correction-choices { grid-template-columns:repeat(3,minmax(0,1fr)); grid-auto-rows:1fr; }
+.voice-correction .correction-choices button { text-align:center; height:100%; }
+.voice-correction .correction-emotions { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; }
+.voice-correction .correction-emotions button { min-width:0; min-height:44px; border:1px solid #94a3b8; border-radius:9px; background:white; color:var(--ink); padding:8px; font:inherit; font-weight:700; cursor:pointer; overflow-wrap:anywhere; }
+.voice-correction button[aria-pressed=true] { outline:2px solid var(--accent); outline-offset:-2px; }
+.voice-correction button[aria-pressed=true]::before { content:'✓ '; }
+.voice-correction .correction-choices[hidden], .voice-correction .correction-alternatives[hidden] { display:none; }
+.voice-correction .correction-alternatives p { margin:8px 0; }
+@media(max-width:600px) {
+  .voice-correction .correction-choices { grid-template-columns:minmax(0,1fr); }
+  .voice-correction .correction-emotions { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
