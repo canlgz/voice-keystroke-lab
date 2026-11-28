@@ -14,7 +14,7 @@ var CommunityModel = (() => {
     const result = {};
     for (const label of labels) {
       const users = {};
-      rows.filter(r=>r.label===label).forEach(r=>(users[r.user] ||= []).push(r.x));
+      rows.filter(r=>r.label===label).forEach(r=>(users[r.user] || (users[r.user] = [])).push(r.x));
       const means = Object.values(users).map(xs=>scale.map((_,i)=>xs.reduce((a,x)=>a+x[i],0)/xs.length));
       if (!means.length) return null;
       result[label] = scale.map((_,i)=>means.reduce((a,x)=>a+x[i],0)/means.length);
@@ -46,7 +46,7 @@ var CommunityModel = (() => {
       rows.push({user:r.participantId,label:r.confirmedEmotion,x,ac:r.acoustics,base:r.personalBaseline});
     }
     // 每人每一類最多保留最近 20 筆；不讓大量重複送件的單一使用者主導模型。
-    const groups={};rows.forEach(r=>(groups[r.user+":"+r.label] ||= []).push(r));
+    const groups={};rows.forEach(r=>(groups[r.user+":"+r.label] || (groups[r.user+":"+r.label] = [])).push(r));
     const sampled=Object.values(groups).flatMap(a=>a.slice(-20));
     const users=[...new Set(sampled.map(r=>r.user))];
     const counts=Object.fromEntries(labels.map(l=>[l,sampled.filter(r=>r.label===l).length]));
