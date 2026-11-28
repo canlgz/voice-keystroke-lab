@@ -140,6 +140,7 @@
     .ac-3 { grid-template-columns:repeat(3,1fr); }
   }
 </style>
+<link rel="stylesheet" href="編排.css">
 </head>
 <body>
 <header class="top">
@@ -151,6 +152,15 @@
     <a href="語調情緒解析室.html" aria-current="page"><i data-ic="wave"></i> 純語調解析室</a>
     <a href="情緒對話機器人.html"><i data-ic="bot"></i> 音感情緒對話機器人</a>
   </nav>
+  <details class="mobile-pages">
+    <summary>切換頁面</summary>
+    <nav class="mobile-links" aria-label="實驗四支線切換">
+      <a href="index.html"><i data-ic="mic"></i> 語音對話測試</a>
+      <a href="打字語氣測試.html"><i data-ic="kbd"></i> 打字節奏測試</a>
+      <a href="語調情緒解析室.html" aria-current="page"><i data-ic="wave"></i> 純語調解析室</a>
+      <a href="情緒對話機器人.html"><i data-ic="bot"></i> 音感情緒對話機器人</a>
+    </nav>
+  </details>
   <span class="branch-pill">支線三 · 純剖析無回應</span>
 </header>
 
@@ -158,7 +168,7 @@
   <!-- ===== 左側常駐精簡控制欄 ===== -->
   <aside class="side-rail" aria-label="語音輸入與模型設定">
     <section class="side-card">
-      <h2><span>1. 輸入聲音</span><span id="busyBadge" style="font-size:12px;color:var(--accent)">待命</span></h2>
+      <h2><span>測試設定</span><span id="busyBadge" style="font-size:12px;color:var(--accent)">待命</span></h2>
 
       <div style="display:flex;align-items:center;gap:4px;margin-bottom:6px">
         <input type="text" id="who" value="同學甲" maxlength="24" aria-label="受測者代稱" style="flex:1;min-width:0;font-size:13px;padding:3px 7px">
@@ -166,13 +176,7 @@
         <button type="button" class="btn btn-sm" id="labNextWho" style="min-height:26px;padding:2px 6px;font-size:11.5px;white-space:nowrap" title="共用電腦換下一位同學">換人</button>
         <span class="mini-stat" data-cloud-room-label style="font-size:11px;background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:2px 6px;white-space:nowrap">課堂實測</span>
       </div>
-      <div style="font-size:11.5px;color:#1e40af;font-weight:700;margin-bottom:6px">🎙️ 需收集聲音檔：錄音或上傳自動存入課堂雲端</div>
-
-      <div class="rec-acts">
-        <button type="button" class="btn-mic" id="micBtn"><span class="mic-ready-dot" id="micReadyDot" hidden></span><i data-ic="mic"></i> 直接錄音剖析</button>
-        <button type="button" class="btn-cancel-rec" id="cancelRecBtn" hidden>✕ 取消</button>
-      </div>
-      <canvas class="mini-wave" id="liveWave" width="240" height="34" aria-label="即時收音波紋" hidden></canvas>
+      <div style="font-size:11.5px;color:#1e40af;font-weight:700;margin-bottom:6px">錄音或上傳後，依雲端收集設定保存聲音與分析。</div>
 
       <div class="drop-zone" id="dropZone" role="button" tabindex="0" aria-label="點擊或拖放音訊檔案上傳">
         <b>點擊或拖放音訊檔上傳剖析</b>
@@ -223,11 +227,11 @@
         </div>
       </details>
 
-      <div id="errMsg" style="margin-top:6px;font-size:12px;color:var(--bad);font-weight:600;display:none"></div>
+
     </section>
 
     <section class="side-card">
-      <h2><span>2. 聽辨模型</span><span style="font-weight:500;font-size:11.5px">與對話頁共用</span></h2>
+      <h2><span>聽辨模型</span><span style="font-weight:500;font-size:11.5px">與對話頁共用</span></h2>
       <button type="button" class="engine-btn warn" id="engineBtn" aria-expanded="false">設定 AI 聽音金鑰</button>
 
       <div class="api-panel" id="apiPanel" hidden>
@@ -287,7 +291,19 @@
   </aside>
 
   <!-- ===== 右側主舞台：視覺化流程報告 ===== -->
-  <div class="main-stage">
+  <div class="main-stage sound-stage">
+    <section class="r-card layout-source">
+      <h2>聲音來源</h2>
+      <div class="rec-acts">
+        <button type="button" class="btn-mic" id="micBtn"><span class="mic-ready-dot" id="micReadyDot" hidden></span><i data-ic="mic"></i> 直接錄音剖析</button>
+        <button type="button" class="btn-cancel-rec" id="cancelRecBtn" hidden>✕ 取消</button>
+        <button type="button" class="btn" id="welcomeUploadBtn"><i data-ic="upload"></i> 上傳音檔</button>
+        <button type="button" class="btn" id="welcomeDemoBtn"><i data-ic="play"></i> 載入反諷範例</button>
+      </div>
+      <canvas class="mini-wave" id="liveWave" width="240" height="34" aria-label="即時收音波紋" hidden></canvas>
+
+      <div id="errMsg" style="margin-top:6px;font-size:12px;color:var(--bad);font-weight:600;display:none"></div>
+    </section>
     <section id="emptyState" class="empty-welcome">
       <h2>純語音情緒與語調深度解析室</h2>
       <p class="note" style="font-size:15.5px;max-width:740px;margin:0 0 18px;line-height:1.6">
@@ -316,10 +332,6 @@
         </div>
       </div>
 
-      <div style="display:flex;gap:10px;flex-wrap:wrap">
-        <button type="button" class="btn btn-primary" id="welcomeUploadBtn"><i data-ic="upload"></i> 上傳音訊檔案開始剖析</button>
-        <button type="button" class="btn" id="welcomeDemoBtn"><i data-ic="play"></i> 載入「反諷語調」範例看剖析流程 →</button>
-      </div>
     </section>
 
     <div id="reportStageWrap" class="stage-shell" hidden>
@@ -1030,6 +1042,7 @@ function refreshReportForWeight(rec) {
       ${intentPill}`;
   }
 
+  if ($("reportTranscript")) $("reportTranscript").textContent = "「" + (run.customLexText || run.transcript) + "」";
   if ($("stageLexLbl")) $("stageLexLbl").textContent = `文字內容 ${100 - vocalWeightPct}%`;
   if ($("stageVocLbl")) $("stageVocLbl").textContent = `聲音語調 ${vocalWeightPct}%`;
   const stRng = $("stageWeightRange");
@@ -1128,53 +1141,6 @@ function renderReport(rec) {
         <span style="font-size:12px;color:var(--mute);font-weight:600">${esc(rec.sourceName)} · ${esc(run.engineLabel)}</span>
       </div>
 
-      <div class="dual-mixer" aria-label="文字內容與聲音語調雙軌權重調配">
-        <div class="dm-head">
-          <span class="dm-title">${icon("sliders")} 雙軌權重調配（拖拉即時看情緒變化，免重跑模型）</span>
-          <div class="dm-presets" id="stageWeightPills">
-            <button type="button" class="dm-pill" data-w="0">純文字 0%</button>
-            <button type="button" class="dm-pill" data-w="50">對半 50%</button>
-            <button type="button" class="dm-pill" data-w="65">★ 推薦 65%</button>
-            <button type="button" class="dm-pill" data-w="100">純語調 100%</button>
-          </div>
-        </div>
-        <div class="dm-slider-row">
-          <span class="dm-side lex" id="stageLexLbl">文字內容 ${100 - vocalWeightPct}%</span>
-          <input type="range" class="dm-range" id="stageWeightRange" min="0" max="100" step="1" value="${vocalWeightPct}" aria-label="聲音語調權重百分比">
-          <span class="dm-side voc" id="stageVocLbl">聲音語調 ${vocalWeightPct}%</span>
-        </div>
-        <div class="dm-axis-hint">
-          <span>← 往左：只看說話字面內容</span>
-          <span>往右：只聽聲音高低氣息 →</span>
-        </div>
-
-        <div class="pipe-row" style="margin-top:8px" aria-label="雙軌到最終情緒匯流圖">
-          <div class="pipe-node">
-            <span class="p-kicker">軌道 A · 文字內容（<b id="lexNodeWeight">${100 - vocalWeightPct}%</b>）</span>
-            <div class="p-main" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-              <span id="lexNodeTag"></span>
-              <span id="lexNodeLine" style="font-size:12.5px;color:#334155">「${esc(run.customLexText || run.transcript)}」</span>
-            </div>
-            <input type="text" id="inlineLexInput" class="inline-lex-inp" value="${esc(run.customLexText || (run.hasLexical ? run.transcript : ""))}" placeholder="可補填或微調你剛說的句子（即時參與雙軌融合）">
-          </div>
-          <div class="pipe-arrow">＋</div>
-          <div class="pipe-node">
-            <span class="p-kicker">軌道 B · 聲音語調（<b id="vocNodeWeight">${vocalWeightPct}%</b>）</span>
-            <div class="p-main" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-              <span id="vocNodeTag"></span>
-              <span style="font-size:12.5px;color:#334155">${esc(run.cues.slice(0, 2).join(" · ") || run.vocalTone)}</span>
-            </div>
-          </div>
-          <div class="pipe-arrow">→</div>
-          <div class="pipe-node accent">
-            <span class="p-kicker">雙軌融合主判</span>
-            <div class="p-main" id="blendNodeTag"></div>
-          </div>
-        </div>
-
-        <div class="dm-explain is-${b.explainTone}" id="dualExplain">${esc(b.explain)}</div>
-      </div>
-
       <div class="audio-bar" id="repAudioBar">
         ${audioUrl
           ? `<audio id="repAudio" controls src="${audioUrl}"></audio>
@@ -1187,10 +1153,11 @@ function renderReport(rec) {
             ? `<span class="note" style="font-size:12.5px">正在從 Google Drive 載入同學原始錄音…</span>`
             : `<span class="note" style="font-size:12.5px">（重整後不留存原音檔，仍可拖曳上方拉桿模擬不同文字/語調權重。）</span>`}
       </div>
+      <p class="layout-transcript" id="reportTranscript">「${esc(run.customLexText || run.transcript)}」</p>
     </section>
 
     <!-- 層二：並排視覺核心（左：有效情緒光譜 ／ 右：物理聲譜圖） -->
-    <div class="core-grid">
+    <div class="core-grid layout-evidence">
       <section class="r-card" id="sec-emo">
         <h2><span>檢出情緒成分</span><span style="font-size:12px;color:var(--mute);font-weight:500">隨拉桿即時變動</span></h2>
         <div class="emo10-list" id="emo10List"></div>
@@ -1211,6 +1178,55 @@ function renderReport(rec) {
             </div>
           </div>
         </details>
+        <div class="dual-mixer" aria-label="文字內容與聲音語調雙軌權重調配">
+          <div class="dm-head">
+            <span class="dm-title">${icon("sliders")} 調整判讀依據</span>
+            <div class="dm-presets" id="stageWeightPills">
+              <button type="button" class="dm-pill" data-w="0">純文字 0%</button>
+              <button type="button" class="dm-pill" data-w="50">對半 50%</button>
+              <button type="button" class="dm-pill" data-w="65">★ 推薦 65%</button>
+              <button type="button" class="dm-pill" data-w="100">純語調 100%</button>
+            </div>
+          </div>
+          <div class="dm-slider-row">
+            <span class="dm-side lex" id="stageLexLbl">文字內容 ${100 - vocalWeightPct}%</span>
+            <input type="range" class="dm-range" id="stageWeightRange" min="0" max="100" step="1" value="${vocalWeightPct}" aria-label="聲音語調權重百分比">
+            <span class="dm-side voc" id="stageVocLbl">聲音語調 ${vocalWeightPct}%</span>
+          </div>
+          <div class="dm-axis-hint">
+            <span>← 往左：只看說話字面內容</span>
+            <span>往右：只聽聲音高低氣息 →</span>
+          </div>
+
+          <details class="layout-mix-details">
+            <summary>查看字面與語調各自的判讀</summary>
+            <div class="pipe-row" style="margin-top:8px" aria-label="雙軌到最終情緒匯流圖">
+              <div class="pipe-node">
+                <span class="p-kicker">軌道 A · 文字內容（<b id="lexNodeWeight">${100 - vocalWeightPct}%</b>）</span>
+                <div class="p-main" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                  <span id="lexNodeTag"></span>
+                  <span id="lexNodeLine" style="font-size:12.5px;color:#334155">「${esc(run.customLexText || run.transcript)}」</span>
+                </div>
+                <input type="text" id="inlineLexInput" class="inline-lex-inp" value="${esc(run.customLexText || (run.hasLexical ? run.transcript : ""))}" placeholder="可補填或微調你剛說的句子（即時參與雙軌融合）">
+              </div>
+              <div class="pipe-arrow">＋</div>
+              <div class="pipe-node">
+                <span class="p-kicker">軌道 B · 聲音語調（<b id="vocNodeWeight">${vocalWeightPct}%</b>）</span>
+                <div class="p-main" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                  <span id="vocNodeTag"></span>
+                  <span style="font-size:12.5px;color:#334155">${esc(run.cues.slice(0, 2).join(" · ") || run.vocalTone)}</span>
+                </div>
+              </div>
+              <div class="pipe-arrow">→</div>
+              <div class="pipe-node accent">
+                <span class="p-kicker">雙軌融合主判</span>
+                <div class="p-main" id="blendNodeTag"></div>
+              </div>
+            </div>
+
+            <div class="dm-explain is-${b.explainTone}" id="dualExplain">${esc(b.explain)}</div>
+          </details>
+        </div>
       </section>
 
       <section class="r-card">

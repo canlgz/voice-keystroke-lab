@@ -391,6 +391,7 @@
     .msg-row { max-width:94%; }
   }
 </style>
+<link rel="stylesheet" href="編排.css">
 </head>
 <body class="line-page">
 
@@ -403,6 +404,15 @@
     <a href="語調情緒解析室.html"><i data-ic="wave"></i> 純語調解析室</a>
     <a href="情緒對話機器人.html" aria-current="page"><i data-ic="bot"></i> 音感情緒對話機器人</a>
   </nav>
+  <details class="mobile-pages">
+    <summary>切換頁面</summary>
+    <nav class="mobile-links" aria-label="實驗四支線切換">
+      <a href="index.html"><i data-ic="mic"></i> 語音對話測試</a>
+      <a href="打字語氣測試.html"><i data-ic="kbd"></i> 打字節奏測試</a>
+      <a href="語調情緒解析室.html"><i data-ic="wave"></i> 純語調解析室</a>
+      <a href="情緒對話機器人.html" aria-current="page"><i data-ic="bot"></i> 音感情緒對話機器人</a>
+    </nav>
+  </details>
 </header>
 
 <main class="line-stage">
@@ -416,23 +426,26 @@
         </div>
         <div class="line-sub" id="botSubTitle">已載入語音＋打字節奏基準 · 說話或打字都能辨析情緒成分</div>
       </div>
-      <div class="line-hdr-acts">
+      <details class="line-menu">
+        <summary>更多</summary>
+        <div class="line-hdr-acts">
         <button type="button" class="line-ghost-btn" id="syncSheetModelBtn" title="從全班試算表更新語音與打字基準">☁️ 同步班級基準</button>
         <button type="button" class="line-ghost-btn" id="resetBotChatBtn">清空對話</button>
       </div>
+      </details>
     </div>
 
     <div class="line-feed" id="chatFeed" aria-live="polite"></div>
 
     <div class="line-dock">
       <div class="dock-row">
-        <button type="button" class="line-plus-btn" id="uploadBtn" title="上傳音檔實測">+</button>
+        <button type="button" class="line-plus-btn" id="uploadBtn" title="上傳音檔實測" aria-label="上傳音檔"><i data-ic="upload"></i></button>
         <input type="file" id="uploadInput" accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg" hidden>
-        <input type="text" id="manualTextInp" class="line-text-inp" placeholder="直接打字（偵測打字節奏）或按右邊說話…" aria-label="輸入對話文字並偵測打字節奏">
-        <button type="button" class="line-send-btn" id="sendTextBtn" hidden title="送出文字並分析打字節奏">送出</button>
+        <input type="text" id="manualTextInp" class="line-text-inp" placeholder="輸入訊息…" aria-label="輸入對話文字並偵測打字節奏">
+        <button type="button" class="line-send-btn" id="sendTextBtn" hidden title="送出文字並分析打字節奏"><i data-ic="send"></i> 送出</button>
         <canvas class="mini-wave" id="liveWave" width="110" height="34" aria-label="錄音即時波形" hidden></canvas>
         <button type="button" class="line-cancel-btn" id="cancelRecBtn" hidden>取消</button>
-        <button type="button" class="line-mic-btn" id="micBtn"><span class="mic-ready-dot" id="micReadyDot" hidden></span><i data-ic="mic"></i> 按一下開始說話</button>
+        <button type="button" class="line-mic-btn" id="micBtn" aria-label="開始或停止錄音" title="開始或停止錄音"><span class="mic-ready-dot" id="micReadyDot" hidden></span><i data-ic="mic"></i> <span class="mic-label">說話</span></button>
       </div>
       <div class="dock-err" id="dockErr"></div>
     </div>
@@ -1312,12 +1325,23 @@ function resetBotChat() {
       <div class="msg-col">
         <div class="bubble-line-wrap">
           <div class="bubble">
-            嗨！我是<b>小聆</b> 👋 直接按下「按一下開始說話」或打字跟我聊聊都行——說話會依<b>語音聲調</b>、打字會依你的<b>打字節奏（按鍵停留・停頓・刪改）</b>，先回應你的內容，下一行再列出情緒成分！
+            嗨！我是<b>小聆</b> 👋 直接按下「說話」或打字跟我聊聊都行——說話會依<b>語音聲調</b>、打字會依你的<b>打字節奏（按鍵停留・停頓・刪改）</b>，先回應你的內容，下一行再列出情緒成分！
           </div>
           <div class="msg-meta"><span>${timeNow()}</span></div>
         </div>
       </div>
     </div>`);
+}
+
+function compactComposition(probs) {
+  const topEmotions = EMOS.slice().sort((a, b) => probs[b] - probs[a]).slice(0, 2);
+  const rows = topEmotions.map(emo => `
+    <div class="layout-score-row">
+      <span>${emo}</span>
+      <span class="layout-score-track"><i style="width:${probs[emo]}%;background:${EMO_META[emo].color}"></i></span>
+      <b>${probs[emo]}%</b>
+    </div>`).join("");
+  return `<div class="layout-composition">${rows}</div>`;
 }
 
 function renderTurnEmoAndReply(turn) {
@@ -1343,12 +1367,16 @@ function renderTurnEmoAndReply(turn) {
   ).join("");
 
   cardEl.innerHTML = `
+    ${compactComposition(blended.probs)}
+    ${blended.mismatch ? `<span class="emo-conflict-pill">⚡ 語氣與字面反差</span>` : ""}
+    <details class="layout-turn">
+      <summary>${icon("wave")} 查看語音線索</summary>
     <div class="emo-card-head">
       <span class="emo-card-title">語音情緒成分</span>
-      ${blended.mismatch ? `<span class="emo-conflict-pill">⚡ 語氣與字面反差</span>` : ""}
     </div>
     <div class="comp-stack-bar">${segsHtml}</div>
-    <div class="comp-legend">${legHtml}</div>`;
+    <div class="comp-legend">${legHtml}</div>
+      </details>`;
 
   const localRep = generateLocalChatbotReply(blended, rec.transcript, { isVoice: true });
   replyEl.className = `msg-row ${localRep.aware ? "aware" : "bot"}`;
@@ -1586,13 +1614,17 @@ function renderTypedTurnEmoAndReply(turn) {
     : (isShort ? `<div class="emo-short-hint">字數較短（${m.keyCount} 次擊鍵），多打幾個字或直接說話會更準</div>` : "");
 
   cardEl.innerHTML = `
+    ${compactComposition(blended.probs)}
+    ${blended.mismatch ? rightHeadHtml : ""}
+    <details class="layout-turn">
+      <summary>${icon("kbd")} 查看打字線索</summary>
     <div class="emo-card-head">
       <span class="emo-card-title">打字節奏情緒成分</span>
-      ${rightHeadHtml}
+      ${blended.mismatch ? "" : rightHeadHtml}
     </div>
     <div class="comp-stack-bar">${segsHtml}</div>
     <div class="comp-legend">${legHtml}</div>
-    ${hintHtml}`;
+    </details>${hintHtml}`;
 
   const typingInfo = {
     isPasted, isShort, keyCount: m.keyCount, pauseCount: m.pauseCount,
@@ -1683,7 +1715,7 @@ function resetMicButtonUI() {
   const btn = $("micBtn");
   btn.disabled = false;
   btn.classList.remove("rec");
-  btn.innerHTML = `<span class="mic-ready-dot" id="micReadyDot" ${VoiceCore.hasLiveWarmStream() ? "" : "hidden"}></span>${icon("mic")} 按一下開始說話`;
+  btn.innerHTML = `<span class="mic-ready-dot" id="micReadyDot" ${VoiceCore.hasLiveWarmStream() ? "" : "hidden"}></span>${icon("mic")} <span class="mic-label">說話</span>`;
   $("cancelRecBtn").hidden = true;
 }
 function stopWave() {
@@ -1757,7 +1789,7 @@ async function toggleMic() {
     $("cancelRecBtn").hidden = false; startWave(recStream);
   } catch (e) {
     micPending = false; stopWave(); VoiceCore.pauseWarmMic(); resetMicButtonUI();
-    $("dockErr").textContent = e.message || "無法開啟麥克風權限，可按左側 + 上傳音檔測試。";
+    $("dockErr").textContent = e.message || "無法開啟麥克風權限，可按左側上傳鍵選取音檔測試。";
     $("dockErr").style.display = "block";
   }
 }

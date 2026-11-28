@@ -239,6 +239,7 @@
     .flow-preview, .mini-highlights { grid-template-columns:1fr; }
   }
 </style>
+<link rel="stylesheet" href="編排.css">
 </head>
 <body>
 <header class="top">
@@ -250,6 +251,15 @@
     <a href="語調情緒解析室.html"><i data-ic="wave"></i> 純語調解析室</a>
     <a href="情緒對話機器人.html"><i data-ic="bot"></i> 音感情緒對話機器人</a>
   </nav>
+  <details class="mobile-pages">
+    <summary>切換頁面</summary>
+    <nav class="mobile-links" aria-label="實驗四支線切換">
+      <a href="index.html"><i data-ic="mic"></i> 語音對話測試</a>
+      <a href="打字語氣測試.html" aria-current="page"><i data-ic="kbd"></i> 打字節奏測試</a>
+      <a href="語調情緒解析室.html"><i data-ic="wave"></i> 純語調解析室</a>
+      <a href="情緒對話機器人.html"><i data-ic="bot"></i> 音感情緒對話機器人</a>
+    </nav>
+  </details>
   <div class="role-bar">
     <span class="role-pill" id="rolePill">受試者視圖</span>
     <button type="button" class="admin-btn" id="toggleRoleBtn">
@@ -262,7 +272,7 @@
 <main id="view-sim" class="test-workspace">
   <aside class="side-rail" aria-label="受測者設定與對話章節進度">
     <!-- 左卡 1：常駐受測者資料 -->
-    <section class="side-card">
+    <section class="side-card" id="typingSettings">
       <h2>
         <span>受測者資料</span>
         <span style="display:inline-flex;gap:4px">
@@ -330,10 +340,20 @@
     <section id="simSetup" class="setup-card">
       <h2>校園日常訊息打字模擬</h2>
       <p class="lead">
-        左欄確認代稱與輸入法後即可開始，系統會在背景安靜記錄毫秒級擊鍵節奏。
+        讀一則校園訊息，依提示回覆。系統會記錄這句話的打字節奏。
       </p>
 
-      <div class="pipe-row" style="width:100%;max-width:680px;margin-bottom:14px" aria-label="每回合操作流程">
+      <div class="setup-actions">
+        <button class="btn btn-primary btn-lg" id="startSimBtn"><i data-ic="kbd"></i> 開始打字</button>
+        <span id="layoutRoundCount" class="layout-sub"></span>
+      </div>
+      <div class="layout-sample">
+        <small id="layoutPreviewLabel">對話預覽 · 日常聯絡</small>
+        <p id="layoutPreviewText"></p>
+      </div>
+      <details class="layout-details">
+        <summary>查看題目與操作方式</summary>
+        <div class="pipe-row" style="width:100%;max-width:680px;margin-bottom:14px" aria-label="每回合操作流程">
         <div class="pipe-node">
           <span class="p-kicker">① 讀訊息</span>
           <div class="p-main">看同學傳來的校園互動情境</div>
@@ -357,9 +377,7 @@
         <div class="flow-step"><b>④ 求助與分心對照（2 回合）</b><span>委屈無奈 vs. 邊心算干擾</span></div>
       </div>
 
-      <div class="setup-actions">
-        <button class="btn btn-primary btn-lg" id="startSimBtn">開始對話模擬 →</button>
-      </div>
+      </details>
     </section>
 
     <!-- 階段 2：全高沉浸式對話歷程視窗（獨立捲動） -->
@@ -942,6 +960,20 @@ function buildSimQueue(pick) {
 }
 
 function renderSideSimState() {
+  const settings = $("typingSettings");
+  const setup = $("simSetup");
+  const rail = document.querySelector("#view-sim > .side-rail");
+  const showSetup = !setup.hidden;
+  const destination = showSetup ? setup : rail;
+  settings.classList.toggle("layout-personal", showSetup);
+  if (settings.parentElement !== destination) {
+    destination.insertBefore(settings, showSetup ? setup.querySelector(".setup-actions") : rail.firstChild);
+  }
+  const pick = $("scriptPickSel").value;
+  $("layoutRoundCount").textContent = (pick === "full" ? "完整測試 · 10" : "本段 · " + SCRIPTS[pick].turns.length) + " 回合";
+  const script = SCRIPTS[pick === "full" ? "S1" : pick];
+  $("layoutPreviewLabel").textContent = "對話預覽 · " + script.name;
+  $("layoutPreviewText").textContent = script.partner + "：「" + script.turns[0].incoming[0] + "」";
   const me = whoNow();
   const baseRows = realRows.filter(r => r.who === me && r.emo === "平靜基準" && r.msPerChar > 0);
   const bp = $("baseStatusPill");
@@ -1094,7 +1126,7 @@ function openReplyInput(turn, sc) {
     </div>
     <div class="chat-input-row">
       <input id="chatInp" type="text" autocomplete="off" spellcheck="false" aria-label="輸入回覆訊息" placeholder="輸入上方句子，按 Enter 送出…">
-      <button class="btn btn-primary" id="chatSend">送出</button>
+      <button class="btn btn-primary" id="chatSend">${icon("send")} 送出</button>
     </div>
     <div class="paste-warn" id="pasteWarn">為了收集真實的打字節奏，請親自輸入，不能貼上喔！</div>
     <div class="quiet-bar">
@@ -2126,8 +2158,7 @@ $("cloudPullBtn").onclick = async () => {
   }
 };
 $("scriptPickSel").onchange = () => {
-  const txt = $("scriptPickSel").selectedOptions[0]?.textContent || "完整 4 段對話";
-  $("startSimBtn").textContent = `開始對話模擬（${txt.split("｜")[1] || "10 回合"}）→`;
+  renderSideSimState();
   if (!$("simChat").hidden) startSimulation();
 };
 
