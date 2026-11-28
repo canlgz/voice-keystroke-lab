@@ -22,8 +22,13 @@ const ICON_PATHS = {
 const icon = name => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON_PATHS[name] || ""}</svg>`;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
-document.addEventListener("DOMContentLoaded", () =>
-  document.querySelectorAll("[data-ic]").forEach(el => el.outerHTML = icon(el.dataset.ic)));
+document.addEventListener("DOMContentLoaded", () => {
+  document.querySelectorAll("[data-ic]").forEach(el => el.outerHTML = icon(el.dataset.ic));
+  const header = document.querySelector("header.top");
+  if (header && typeof ResizeObserver !== "undefined") {
+    new ResizeObserver(() => document.documentElement.style.setProperty("--workspace-header-height", `${header.offsetHeight}px`)).observe(header);
+  }
+});
 
 // ===== 共用語音核心：常駐免重複授權麥克風 ＋ 專業音訊前處理 ＋ 個人音準基準 =====
 (function () {
@@ -1158,13 +1163,17 @@ document.addEventListener("DOMContentLoaded", () =>
     return { participantId, sessionId, personalBaseline, analysisVersion: "voice-evidence-v2" };
   }
 
+  function hasPersonalVoiceBaseline(base) {
+    return Boolean(base && base.featureVersion === "prosody-v2" && base.meanF0 > 50 && base.sylPerSec > 0);
+  }
+
   // 僅判斷單筆是否符合條件；去重、每人上限與實際發布仍由雲端 build 決定。
   function communityEligibility(record) {
     const r = record || {};
     const reject = reason => ({ eligible: false, reason });
     if (r.isPreset || r.inputMode !== "microphone") return reject("不是現場錄音（示範／上傳）");
     const base = r.personalBaseline;
-    if (!base || base.featureVersion !== "prosody-v2" || !(base.meanF0 > 50) || !(base.sylPerSec > 0)) return reject("還沒做個人校準");
+    if (!hasPersonalVoiceBaseline(base)) return reject("還沒做個人校準");
     if (!CommunityModel.features(r.acoustics, base)) return reject("錄音品質不足");
     if (!CommunityModel.labels.includes(r.confirmedEmotion)) return reject("還沒標註自己的感受");
     if (r.emotionFeedback === "unsure") return reject("標了「說不準」");
@@ -1208,6 +1217,7 @@ document.addEventListener("DOMContentLoaded", () =>
   }
 
   window.VoiceCore = {
+    hasPersonalVoiceBaseline,
     communityEligibility,
     communityProgress,
     communityComparison,
@@ -1244,10 +1254,11 @@ document.addEventListener("DOMContentLoaded", () =>
 })();
 
 // 共用的判讀依據卡：文字與圖示一起呈現，不以顏色或百分比暗示準確率。
-function renderVoiceAssessment(b, feedback = "", compact = false) {
+function renderVoiceAssessment(b, feedback = "", compact = false, options = {}) {
   const feedbackRecord = typeof feedback === "object" && feedback ? feedback : {emotionFeedback: feedback};
   const confirmedEmotion = feedbackRecord.confirmedEmotion || "";
   feedback = feedbackRecord.emotionFeedback || "";
+  if (options.correction) return renderVoiceCorrection(b, feedbackRecord, options.targetEmotion);
   const e = b.evidence;
   const sound = !e ? "未提供品質量測" : e.valid ? "可用語音" : "需要重錄";
   const base = b.isExample ? "AI 示範，非個人錄音" : !e ? "未提供基準資訊" : e.calibrated ? "已比對個人基準" : "尚未校準";
@@ -1272,13 +1283,49 @@ function renderVoiceAssessment(b, feedback = "", compact = false) {
       <div>${icon("sliders")}<span>判讀來源<strong>${text}</strong></span></div>
     </div>
     <p class="va-result">${esc(b.label)}<small>情緒比例是候選線索的占比，不是準確率，也不是心情的定論。</small></p>
-    <p class="va-next">${next}${e && !e.calibrated && b.available && !b.isExample ? ' <a href="語調情緒解析室.html#calBar">查看校準入口 ↗</a>' : ""}</p>
+    <p class="va-next">${next}${e && !e.calibrated && b.available && !b.isExample ? ' <a href="語調情緒解析室.html#calBar">前往聲音校準室</a>' : ""}</p>
     <details class="va-method"><summary>查看這次如何判斷</summary><p>${esc(b.explain)}</p>${e?.reasons?.length ? `<p>${e.reasons.map(esc).join("；")}。</p>` : ""}</details>
     <div class="va-feedback"><span>${b.isExample ? "判讀符合你聽到的語氣嗎？" : "情緒判讀符合你的感受嗎？"}</span><div role="group" aria-label="情緒判讀回饋">${[["fits","符合"],["differs","不太符合"],["unsure","說不準"]].map(([v,label]) => `<button type="button" data-emotion-feedback="${v}" aria-pressed="${feedback===v}">${label}</button>`).join("")}</div><label class="va-self-report">${b.isExample ? "你聽到的語氣（選填）" : "你當時的感受（選填）"}<select data-confirmed-emotion><option value="">尚未標註／說不準</option>${["真心開心","平靜自然","冷淡嘲諷","激動生氣","放棄委屈"].map(label=>`<option value="${label}" ${confirmedEmotion===label?"selected":""}>${label}</option>`).join("")}</select></label><small data-feedback-status role="status">${feedback ? "已記錄你的回饋" : "這是你的感受回饋，不會直接改寫判讀結果。"}</small></div>
   </section>`;
 }
 
 function bindVoiceAssessment(root, onFeedback) {
+  if (root.querySelector("[data-voice-correction]")) {
+    const fit = root.querySelector("[data-fit-emotion]");
+    const different = root.querySelector("[data-confirmed-emotion]");
+    const buttons = root.querySelectorAll("[data-emotion-feedback]");
+    const status = root.querySelector("[data-feedback-status]");
+    const commit = value => {
+      const confirmed = value === "fits" ? fit.value : value === "differs" ? different.value : "";
+      if (value !== "unsure" && !VOICE_EMOTIONS.includes(confirmed)) {
+        status.textContent = "同學先從五類選出自己的心情，再按這個選項。";
+        (value === "fits" ? fit : different).focus();
+        return;
+      }
+      if (value === "unsure") {
+        different.value = "";
+        root.querySelector('[data-emotion-feedback="differs"]').textContent = "不對，我其實是＿＿";
+      }
+      buttons.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.emotionFeedback === value)));
+      status.textContent = value === "unsure" ? "已記錄說不準，這筆不符合採用條件。" : "已記錄本人校正；符合採用條件仍須經過全班驗證。";
+      onFeedback(value, confirmed);
+    };
+    buttons.forEach(button => { button.onclick = () => commit(button.dataset.emotionFeedback); });
+    const clear = () => {
+      buttons.forEach(b => b.setAttribute("aria-pressed", "false"));
+      status.textContent = "已移除本人標註，請同學重新校正。";
+      onFeedback("", "");
+    };
+    fit.onchange = () => {
+      root.querySelector('[data-emotion-feedback="fits"]').textContent = `對，我就是${fit.value || "＿＿"}`;
+      if (fit.value) commit("fits"); else clear();
+    };
+    different.onchange = () => {
+      root.querySelector('[data-emotion-feedback="differs"]').textContent = `不對，我其實是${different.value || "＿＿"}`;
+      if (different.value) commit("differs"); else clear();
+    };
+    return;
+  }
   const selfReport = root.querySelector("[data-confirmed-emotion]");
   if (selfReport) selfReport.onchange = () => {
     const selected = root.querySelector('[data-emotion-feedback][aria-pressed="true"]');
@@ -1298,6 +1345,70 @@ function bindVoiceAssessment(root, onFeedback) {
   });
 }
 
+
+// v4.11：只整理收音與本人校正流程；既有聲音規則和紀錄欄位不變。
+const VOICE_EMOTIONS = ["真心開心", "平靜自然", "冷淡嘲諷", "激動生氣", "放棄委屈"];
+function voiceTargetEmotion(target) {
+  if (VOICE_EMOTIONS.includes(target)) return target;
+  return ({喜悅興奮:"真心開心", 真誠溫暖:"真心開心", 平靜中性:"平靜自然", 冷淡敷衍:"冷淡嘲諷", 反諷嘲弄:"冷淡嘲諷", 憤怒激動:"激動生氣", 壓抑不滿:"激動生氣", 委屈難過:"放棄委屈", 疲倦無奈:"放棄委屈"})[target] || "";
+}
+function renderVoiceJourney(bar, stage, calibrated) {
+  if (!bar) return;
+  const current = calibrated ? Math.max(2, stage) : 1;
+  bar.innerHTML = ["校準", "錄音", "校正"].map((label, i) => {
+    const tag = i === 0 ? "button" : "span";
+    return `${i ? '<span class="vf-arr">→</span>' : ''}<${tag} ${i === 0 ? 'type="button" data-journey-cal' : ''} class="vf-step ${current === i + 1 ? 'active' : current > i + 1 ? 'done' : ''}" ${current === i + 1 ? 'aria-current="step"' : ''}><span class="vf-n">${i + 1}</span>${label}</${tag}>`;
+  }).join("");
+  const entry = bar.querySelector("[data-journey-cal]");
+  if (entry) entry.onclick = () => {
+    document.getElementById("calBar")?.scrollIntoView({behavior:"smooth", block:"center"});
+    document.getElementById("calRecBtn")?.focus({preventScroll:true});
+  };
+}
+
+function requireVoiceCalibration(inputMode, who, errorEl) {
+  if (inputMode !== "microphone" || VoiceCore.hasPersonalVoiceBaseline(VoiceCore.getVoiceBaseline(who))) return true;
+  errorEl.textContent = "同學，這個代稱還沒有合格的個人平靜基準。請先在校準列按「6秒校準」，再開始錄音。";
+  errorEl.style.display = "block";
+  const cal = document.getElementById("calBar");
+  cal?.scrollIntoView({behavior:"smooth", block:"center"});
+  document.getElementById("calRecBtn")?.focus({preventScroll:true});
+  return false;
+}
+function renderVoiceCorrection(b, record, targetEmotion) {
+  // 目標只取錄音前的本人選擇；絕不從 b.label / topEmo 帶入。
+  const target = VOICE_EMOTIONS.includes(targetEmotion) ? targetEmotion : "";
+  const feedback = record.emotionFeedback || "";
+  const confirmed = record.confirmedEmotion || "";
+  const options = selected => '<option value="">請同學從五類選擇</option>' + VOICE_EMOTIONS.map(e => `<option value="${e}" ${e === selected ? 'selected' : ''}>${e}</option>`).join("");
+  return `<section class="voice-assessment voice-correction" data-voice-correction aria-label="本人一鍵校正">
+    <div class="va-title"><b>③ 由同學親自校正</b><span>機器可能猜錯</span></div>
+    <p class="va-result">機器判讀：${esc(b.label)}<small>情緒比例是候選線索的占比，不是準確率。</small></p>
+    <div class="correction-choices" role="group" aria-label="三選一本人校正">
+      <div><button type="button" data-emotion-feedback="fits" aria-pressed="${feedback === 'fits'}">對，我就是${esc(feedback === 'fits' ? confirmed || target || '＿＿' : target || '＿＿')}</button><label>我的目標心情<select data-fit-emotion>${options(feedback === 'fits' ? confirmed : target)}</select></label></div>
+      <div><button type="button" data-emotion-feedback="differs" aria-pressed="${feedback === 'differs'}">不對，我其實是${esc(feedback === 'differs' ? confirmed || '＿＿' : '＿＿')}</button><label>改成我的心情<select data-confirmed-emotion>${options(feedback === 'differs' ? confirmed : '')}</select></label></div>
+      <button type="button" data-emotion-feedback="unsure" aria-pressed="${feedback === 'unsure'}">說不準</button>
+    </div>
+    <p data-feedback-status role="status">${feedback ? '已記錄本人校正。' : target ? '「對」已帶入錄音前選的心情，請同學確認。' : '沒有預選心情，請同學自己選；機器猜的結果不會自動填入。'}</p>
+    <p class="community-eligibility" data-community-eligibility role="status"></p>
+    <p class="community-note" data-voice-community-progress role="status">目前沒有連線，看不到全班進度</p>
+    <details class="va-method"><summary>查看這次如何判斷</summary><p>${esc(b.explain || '')}</p></details>
+  </section>`;
+}
+async function updateVoiceContribution(root, record) {
+  const eligibility = root.querySelector("[data-community-eligibility]");
+  if (!eligibility) return;
+  const result = VoiceCore.communityEligibility(record);
+  eligibility.textContent = result.eligible ? "✓ 符合採用條件（仍須全班驗證）" : `✗ ${result.reason}`;
+  const line = root.querySelector("[data-voice-community-progress]");
+  if (!line) return;
+  line.textContent = VoiceCore.communityProgress(null, null, false).summary;
+  try {
+    const data = await ClassroomCloud.fetchCommunityModel();
+    const progress = VoiceCore.communityProgress(data.status, data.model, Boolean(data.ok) && navigator.onLine !== false);
+    line.textContent = progress.summary;
+  } catch (e) { line.textContent = VoiceCore.communityProgress(null, null, false).summary; }
+}
 
 // ===== 課堂雲端收集器（Google 試算表 ＋ Google 雲端硬碟資料夾 + 老師後台通行碼） =====
 (function () {

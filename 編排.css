@@ -481,3 +481,47 @@
     font-size:16px;
   }
 }
+
+/* v4.11：課堂主線，頁籤桌面單列，工作台高度隨頁首調整。 */
+.page-heading { min-width:0; }
+.page-subtitle { display:block; font-size:13px; color:var(--mute); }
+.top .tabs { flex-wrap:nowrap; flex-shrink:0; }
+.correction-choices { display:grid; gap:9px; }
+.correction-choices>div { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; align-items:center; }
+.correction-choices button { min-width:0; white-space:normal; overflow-wrap:anywhere; text-align:left; border:1px solid #94a3b8; background:#fff; color:var(--ink); padding:9px 12px; border-radius:9px; font:inherit; font-weight:700; cursor:pointer; }
+.correction-choices button[aria-pressed=true] { background:var(--accent); color:#fff; border-color:var(--accent); }
+.correction-choices label { display:flex; flex-direction:column; min-width:0; font-size:13px; }
+.correction-choices select { width:100%; min-width:0; font:inherit; font-size:14px; padding:6px; }
+.voice-correction p { margin:9px 0; }
+.voice-correction [data-feedback-status] { font-size:14px; }
+.voice-advanced { min-width:0; }
+.voice-advanced .side-card { padding:10px 0; border:0; box-shadow:none; }
+.voice-advanced .engine-btn { margin:8px 0; }
+.voice-journey { border:1px solid var(--line); border-radius:10px; }
+.vflow-bar .vf-step { white-space:nowrap; }
+.vflow-bar button.vf-step { cursor:pointer; font-family:inherit; }
+#calBar:focus-within { outline:3px solid #2563eb; outline-offset:3px; }
+#voiceReportAdvanced { flex:none; }
+#voiceReportAdvanced[open] { display:flex; flex-direction:column; gap:12px; }
+#voiceReportAdvanced>.core-grid { display:grid; }
+@media(min-width:861px) {
+  .test-workspace { height:calc(100dvh - var(--workspace-header-height,74px)); }
+  .ana-cols { height:calc(100dvh - var(--workspace-header-height,74px)); }
+  .line-stage { height:calc(100dvh - var(--workspace-header-height,74px)); }
+}
+@media(max-width:1100px) and (min-width:861px) {
+  .top .tabs a { padding:5px 7px; font-size:13px; }
+  .top .tabs .ic { width:15px; height:15px; }
+}
+@media(max-width:860px) {
+  .page-heading { max-width:100%; }
+  .page-subtitle { font-size:12px; }
+  .voice-dock { padding:8px; }
+  .correction-choices>div { grid-template-columns:minmax(0,1fr); }
+  .voice-correction { padding:10px; }
+  .chat-feed { padding:12px 8px; }
+  .msg-row { max-width:100%; }
+  .emo-card { min-width:0; }
+  .vflow-bar { padding:6px; gap:4px; }
+  .vflow-bar .vf-step { padding:3px 6px; }
+}

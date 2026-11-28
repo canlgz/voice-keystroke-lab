@@ -3,10 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>聽得出真心話嗎？ · 校園語音情緒實測</title>
-<link rel="stylesheet" href="共用.css?v=4.8">
+<title>心情錄音站</title>
+<link rel="stylesheet" href="共用.css?v=4.11">
 <script src="雲端設定.js"></script>
-<script src="共用.js?v=4.10"></script>
+<script src="共同模型.js?v=4.11"></script>
+<script src="共用.js?v=4.11"></script>
 <script src="音檔/預設音檔庫.js?v=natural-20261128"></script>
 <style>
   [hidden] { display:none !important; }
@@ -210,17 +211,24 @@
     .inline-ref { display:none; }
   }
 </style>
+<link rel="stylesheet" href="編排.css?v=4.11">
 </head>
 <body>
 <header class="top">
-  <h1>聽得出真心話嗎？</h1>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.9</span>
+  <div class="page-heading"><h1>心情錄音站</h1><span class="page-subtitle">機器聽得出你的真心話嗎？</span></div>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.11</span>
   <nav class="tabs" aria-label="實驗四支線切換">
-    <a href="index.html" aria-current="page"><i data-ic="mic"></i> 語音對話測試</a>
-    <a href="打字語氣測試.html"><i data-ic="kbd"></i> 打字節奏測試</a>
-    <a href="語調情緒解析室.html"><i data-ic="wave"></i> 純語調解析室</a>
-    <a href="情緒對話機器人.html"><i data-ic="bot"></i> 音感情緒對話機器人</a>
+    <a href="語調情緒解析室.html"><i data-ic="wave"></i> ① 聲音校準室</a>
+    <a href="index.html" aria-current="page"><i data-ic="mic"></i> ② 心情錄音站</a>
+    <a href="打字語氣測試.html"><i data-ic="kbd"></i> ② 打字節奏站</a>
+    <a href="情緒對話機器人.html"><i data-ic="bot"></i> ③ 小聆</a>
   </nav>
+  <details class="mobile-pages"><summary>切換頁面</summary><nav class="mobile-links" aria-label="手機切頁">
+    <a href="語調情緒解析室.html"><i data-ic="wave"></i> ① 聲音校準室</a>
+    <a href="index.html" aria-current="page"><i data-ic="mic"></i> ② 心情錄音站</a>
+    <a href="打字語氣測試.html"><i data-ic="kbd"></i> ② 打字節奏站</a>
+    <a href="情緒對話機器人.html"><i data-ic="bot"></i> ③ 小聆</a>
+</nav></details>
   <div class="role-bar">
     <span class="role-pill" id="rolePill">受試者對話</span>
     <button type="button" class="admin-btn" id="toggleRoleBtn">
@@ -235,7 +243,7 @@
     <!-- 左卡 1：受測者代稱 ＋ AI 模型 ＋ 個人平靜音準 -->
     <section class="side-card">
       <h2>
-        <span>受測者與 AI 模型</span>
+        <span>同學代稱與個人校準</span>
         <span class="mini-stat" id="sideStat">尚未測試</span>
       </h2>
       <div class="who-row">
@@ -248,11 +256,11 @@
         <span style="color:#1e40af;font-weight:700">🎙️ 收集聲音檔＋數據</span>
       </div>
 
-      <button type="button" class="engine-btn warn" id="engineBtn" aria-expanded="false">設定 AI 聽音金鑰</button>
+
 
       <div class="cal-bar" id="calBar">
         <div class="cal-top">
-          <span class="cal-txt" id="calTxt">音準：未校準（建議先校準）</span>
+          <span class="cal-txt" id="calTxt">① 請先完成個人平靜校準</span>
           <span class="cal-acts">
             <button type="button" class="cal-btn" id="calRecBtn" title="用平常音量唸完整句子，約 6 秒建立個人基準；換裝置後請重新校準">6秒校準</button>
             <button type="button" class="cal-btn" id="calResetBtn" hidden>重設</button>
@@ -261,7 +269,22 @@
         <div class="cal-script" id="calScriptHint">平靜照唸：<b>「今天下午三點，我們在教室門口集合。」</b></div>
       </div>
 
-      <div class="api-panel" id="apiPanel" hidden>
+
+    </section>
+
+    <!-- 左卡 2：常駐校園對話頻道清單 -->
+    <section class="side-card">
+      <h2><span>校園對話對象</span><span style="font-weight:500;font-size:12px">點選切換</span></h2>
+      <div class="scene-grid" id="sceneGrid" role="tablist" aria-label="選擇校園對話情境"></div>
+    </section>
+
+    <!-- 左卡 3：預設收合的現成語氣音檔庫與演法提示 -->
+    <details class="side-fold" id="presetDrawer">
+      <summary>示範與進階（不計入全班資料）</summary>
+      <div class="side-fold-body">
+        <p class="note">示範與上傳可自由試聽；這些音檔不符合全班資料的採用條件。進階拉桿只供比較。</p>
+<button type="button" class="engine-btn warn" id="engineBtn" aria-expanded="false">設定 AI 聽音金鑰</button>
+<div class="api-panel" id="apiPanel" hidden>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
           <b style="font-size:12.5px">選擇聽音模型</b>
           <button type="button" class="btn btn-sm" id="closeApiBtn" style="min-height:24px;padding:1px 8px;font-size:12px">收起</button>
@@ -300,19 +323,11 @@
         </div>
         <div class="api-msg" id="apiMsg"></div>
       </div>
-    </section>
-
-    <!-- 左卡 2：常駐校園對話頻道清單 -->
-    <section class="side-card">
-      <h2><span>校園對話對象</span><span style="font-weight:500;font-size:12px">點選切換</span></h2>
-      <div class="scene-grid" id="sceneGrid" role="tablist" aria-label="選擇校園對話情境"></div>
-    </section>
-
-    <!-- 左卡 3：預設收合的現成語氣音檔庫與演法提示 -->
-    <details class="side-fold" id="presetDrawer">
-      <summary>現成 5 種語氣音檔試聽 ＆ 演法小抄</summary>
-      <div class="side-fold-body">
-        <div class="preset-list" id="presetList"></div>
+<button type="button" class="btn-preset-go" id="sampleBtn"><i data-ic="play"></i> 播現成音檔測試</button>
+<button type="button" class="btn btn-sm" id="previewBtn" title="先聽這段預錄音檔的語氣">試聽</button>
+<button type="button" class="btn btn-sm" id="uploadBtn"><i data-ic="upload"></i> 上傳</button>
+<input type="file" id="uploadInput" accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg" hidden>
+<div class="preset-list" id="presetList"></div>
         <div class="acting-how" id="actingTip"></div>
       </div>
     </details>
@@ -331,14 +346,14 @@
       </div>
 
       <!-- 頂部簡潔 3 步視覺化操作流程導引 -->
-      <div class="vflow-bar" id="chatStepBar" aria-label="語音對話測試流程"></div>
+      <div class="vflow-bar" id="chatStepBar" aria-label="心情錄音站流程"></div>
 
       <div class="chat-feed" id="chatFeed" aria-live="polite"></div>
 
       <div class="voice-dock">
         <div class="step-box">
-          <span class="step-num">1</span>
-          <span class="step-lbl">想演心情（對答案用）：</span>
+          <span class="step-num">2</span>
+          <span class="step-lbl">想演的心情：</span>
           <div id="emoPickBar" style="display:flex;gap:5px;flex-wrap:wrap">
             <button type="button" class="emo-pick" data-emo="真心開心" aria-pressed="false">真心開心</button>
             <button type="button" class="emo-pick" data-emo="平靜自然" aria-pressed="false">平靜自然</button>
@@ -362,12 +377,12 @@
           <button type="button" class="btn-mic" id="micBtn"><span class="mic-ready-dot" id="micReadyDot" hidden></span><i data-ic="mic"></i> 直接說話錄音</button>
           <button type="button" class="btn btn-sm btn-cancel-rec" id="cancelRecBtn" hidden>✕ 取消</button>
           <canvas class="mini-wave" id="liveWave" width="240" height="36" aria-label="錄音即時波形" hidden></canvas>
-          <button type="button" class="btn-preset-go" id="sampleBtn"><i data-ic="play"></i> 播現成音檔測試</button>
-          <button type="button" class="btn btn-sm" id="previewBtn" title="先聽這段預錄音檔的語氣">試聽</button>
-          <button type="button" class="btn btn-sm" id="uploadBtn"><i data-ic="upload"></i> 上傳</button>
-          <input type="file" id="uploadInput" accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg" hidden>
+
+
+
+
         </div>
-        <div class="note" id="dockStatus" style="font-size:12px">🎙️ 課堂實測需收集聲音檔：請優先按藍色「直接說話錄音」或「上傳」錄下本人聲音（自動同步雲端），或按綠色播範例測試！</div>
+        <div class="note" id="dockStatus" style="font-size:12px">同學先校準，再錄下完整句子，最後親自校正。合格的現場錄音與本人校正，會一起成為小聆的判斷準則。</div>
         <div class="dock-err" id="dockErr"></div>
       </div>
     </section>
@@ -586,7 +601,7 @@ const syncLocalFile = () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.9 · ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.11 · ${j.count} 筆`;
     }).catch(() => {});
   }
 };
@@ -986,18 +1001,8 @@ function renderPresetList() {
   }).join("");
 }
 
-function renderChatStepBar(stage = 1) {
-  const bar = $("chatStepBar");
-  if (!bar) return;
-  const s1Cls = stage === 1 ? "active" : "done";
-  const s2Cls = stage === 2 ? "active" : stage > 2 ? "done" : "";
-  const s3Cls = stage >= 3 ? "active" : "";
-  bar.innerHTML = `
-    <span class="vf-step ${s1Cls}"><span class="vf-n">1</span> 挑心情（${esc(pickedEmo)}）</span>
-    <span class="vf-arr">→</span>
-    <span class="vf-step ${s2Cls}"><span class="vf-n">2</span> 錄音說話或播音檔</span>
-    <span class="vf-arr">→</span>
-    <span class="vf-step ${s3Cls}"><span class="vf-n">3</span> 聲音線索 → 情緒判定 → AI 同學回應</span>`;
+function renderChatStepBar(stage = 2) {
+  renderVoiceJourney($("chatStepBar"), stage, VoiceCore.hasPersonalVoiceBaseline(VoiceCore.getVoiceBaseline(whoNow())));
 }
 
 function updateActingTip() {
@@ -1015,10 +1020,10 @@ function updateActingTip() {
   if ($("cueSub")) $("cueSub").textContent = `💡 演法提示：${EMO_TIPS[pickedEmo] || ""}（看著這句直接按下方藍色按鈕錄音；也可自由換詞講）`;
   if ($("sampleBtn")) $("sampleBtn").innerHTML = `${icon("play")} 播「${pickedEmo}」範例`;
   if (!mediaRecorder || mediaRecorder.state !== "recording") {
-    $("dockStatus").textContent = "🎙️ 課堂實測需收集聲音檔：看著上方提詞卡按藍色「直接說話錄音」（自動同步雲端），或按綠色播範例測試！";
+    $("dockStatus").textContent = "同學先校準，再錄下完整句子，最後親自校正；大家的資料會共同教出小聆。";
   }
   renderPresetList();
-  renderChatStepBar(1);
+  renderChatStepBar(2);
 }
 
 function setPickedEmo(emo) {
@@ -1035,7 +1040,8 @@ function renderCalUI() {
   const calLine = VoiceCore.CAL_SCRIPT_LINE || "今天下午三點，我們在教室門口集合。";
   bar.classList.remove("rec-active");
   const base = VoiceCore.getVoiceBaseline(whoNow());
-  if (base && base.meanF0) {
+  renderVoiceJourney($("chatStepBar"), 2, VoiceCore.hasPersonalVoiceBaseline(base));
+  if (VoiceCore.hasPersonalVoiceBaseline(base)) {
     bar.className = "cal-bar ok";
     txt.textContent = `✓ 已校準 (${base.meanF0}Hz / ${Math.round(base.rawMeanDb)}dB)`;
     if (btn) btn.textContent = "重測";
@@ -1043,7 +1049,7 @@ function renderCalUI() {
     rst.hidden = false;
   } else {
     bar.className = "cal-bar";
-    txt.textContent = "音準：未校準（建議先校準）";
+    txt.textContent = "① 請先完成個人平靜校準";
     if (btn) btn.textContent = "6秒校準";
     if (hint) hint.innerHTML = `平靜照唸：<b>「${esc(calLine)}」</b>`;
     rst.hidden = true;
@@ -1115,7 +1121,7 @@ function appendChatHtml(html) {
   return el;
 }
 
-const IDLE_STATUS = "選好心情後直接按藍色「直接說話錄音」（首次允許後免再重複授權），或按綠色播現成音檔測試！";
+const IDLE_STATUS = "同學先完成個人校準，再選心情錄音；判讀出來後，請親自校正。";
 
 function syncWaveCanvas(c) {
   const dpr = window.devicePixelRatio || 1;
@@ -1173,7 +1179,7 @@ function abortActiveRecording(customMsg) {
   stopStreamTracks();
   micPending = false;
   resetMicButtonUI();
-  renderChatStepBar(1);
+  renderChatStepBar(2);
   $("dockStatus").textContent = customMsg || IDLE_STATUS;
 }
 
@@ -1216,13 +1222,15 @@ function startWave(stream) {
 }
 
 async function toggleMic() {
-  if (busy || micPending) return;
+  if (busy || calBusy || micPending) return;
   $("dockErr").style.display = "none";
   if (mediaRecorder && mediaRecorder.state === "recording") {
     recCancelled = false;
     mediaRecorder.stop();
     return;
   }
+  if (!requireVoiceCalibration("microphone", whoNow(), $("dockErr"))) return;
+  const recordingTarget = pickedEmo;
   stopWave();
   micPending = true;
   recCancelled = false;
@@ -1256,18 +1264,18 @@ async function toggleMic() {
       resetMicButtonUI();
       if (wasCancelled) {
         speechSess.abort();
-        renderChatStepBar(1);
+        renderChatStepBar(2);
         $("dockStatus").textContent = "已取消剛才的錄音，尚未送出。";
         return;
       }
       const browserSttText = await speechSess.finish();
       const blob = new Blob(chunks, { type: mime });
       if (durSec < 0.35 || blob.size < 400) {
-        renderChatStepBar(1);
+        renderChatStepBar(2);
         $("dockStatus").textContent = "同學，這段錄音太短或未收到足夠的聲音資料，請重新錄製一句完整的話。這次不會新增紀錄或上傳。";
         return;
       }
-      await handleUserAudio(blob, "麥克風語音", { isPreset: false, inputMode: "microphone", browserSttText });
+      await handleUserAudio(blob, "麥克風語音", { isPreset: false, inputMode: "microphone", intendedEmo: recordingTarget, browserSttText });
     };
     recStart = performance.now();
     speechSess.start();
@@ -1356,7 +1364,7 @@ async function handleUserAudio(blob, sourceLabel, opts = {}) {
   renderChatStepBar(2);
   $("dockErr").style.display = "none";
   const sc = SCENES.find(s => s.id === curSceneId) || SCENES[0];
-  const intendedEmo = pickedEmo;
+  const intendedEmo = opts.intendedEmo || pickedEmo;
   const audioUrl = URL.createObjectURL(blob);
 
   const userRow = appendChatHtml(`
@@ -1398,7 +1406,7 @@ async function handleUserAudio(blob, sourceLabel, opts = {}) {
         $("dockErr").textContent = advice.message;
         $("dockErr").style.display = "block";
         $("dockStatus").textContent = advice.message;
-        renderChatStepBar(1);
+        renderChatStepBar(2);
         return;
       }
     }
@@ -1470,6 +1478,7 @@ async function handleUserAudio(blob, sourceLabel, opts = {}) {
     const ecard = userRow.querySelector("[data-ecard]");
     ecard.innerHTML = `
       <div data-voice-assessment></div>
+      <details class="more-fold voice-advanced"><summary>示範與進階（不計入全班資料）</summary><div class="fold-body">
       <div class="verdict-row" data-verdict-row style="margin-bottom:5px">
         <div data-verdict-left style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"></div>
         <div class="dm-presets" data-turn-pills>
@@ -1501,7 +1510,7 @@ async function handleUserAudio(blob, sourceLabel, opts = {}) {
           <div style="font-size:12px;color:var(--mute);margin-bottom:6px" data-track-compare></div>
           <div class="mini-bars" data-mini-bars></div>
         </div>
-      </details>`;
+      </details></div></details>`;
 
     botTyping.remove();
     audioUrlMap.set(uid, audioUrl);
@@ -1543,8 +1552,9 @@ async function handleUserAudio(blob, sourceLabel, opts = {}) {
 
       b.isExample = Boolean(rec.isPreset);
       const assessment = ecard.querySelector("[data-voice-assessment]");
-      assessment.innerHTML = renderVoiceAssessment(b, rec);
-      bindVoiceAssessment(assessment, (value, confirmed) => { rec.emotionFeedback = value; rec.confirmedEmotion = confirmed; saveRecords(); ClassroomCloud.uploadRecord("voice", rec); });
+      assessment.innerHTML = renderVoiceAssessment(b, rec, false, { correction: rec.inputMode === "microphone", targetEmotion: rec.intendedEmo });
+      updateVoiceContribution(assessment, rec);
+      bindVoiceAssessment(assessment, (value, confirmed) => { rec.emotionFeedback = value; rec.confirmedEmotion = confirmed; saveRecords(); ClassroomCloud.uploadRecord("voice", rec); updateVoiceContribution(assessment, rec); renderChatStepBar(3); });
       const isExactMatch = b.topEmo === intendedEmo;
       const isDirMatch = negGroup.has(intendedEmo) === negGroup.has(b.topEmo);
       ecard.querySelector("[data-verdict-left]").innerHTML = `<span style="font-size:12px;color:var(--mute)">原先設定：<b>${intendedEmo}</b> · 判讀是否吻合請見上方</span>`;
@@ -1658,13 +1668,14 @@ async function handleUserAudio(blob, sourceLabel, opts = {}) {
     };
 
     renderChatStepBar(3);
-    $("dockStatus").textContent = "可繼續說下一句，或點別的心情再講同一句比比看！";
+    $("dockStatus").textContent = "③ 機器判讀出來了，請同學先在結果卡選「對／不對／說不準」完成本人校正。";
+    if (rec.inputMode === "microphone") ecard.scrollIntoView({block:"start", behavior:"smooth"});
   } catch (err) {
     botTyping.remove();
     userRow.querySelector("[data-ecard]").innerHTML = `<div style="color:var(--bad);font-weight:600">分析失敗：${esc(err.message)}</div>`;
     $("dockErr").textContent = `呼叫失敗：${err.message}`;
     $("dockErr").style.display = "block";
-    renderChatStepBar(1);
+    renderChatStepBar(2);
   } finally {
     actx.close().catch(() => {});
     busy = false;
