@@ -1381,7 +1381,7 @@ async function updateVoiceContribution(root, record) {
   const eligibility = root.querySelector("[data-community-eligibility]");
   if (!eligibility) return;
   const result = VoiceCore.communityEligibility(record);
-  eligibility.textContent = result.eligible ? "✓ 符合採用條件（仍須全班驗證）" : `✗ ${result.reason}`;
+  eligibility.textContent = result.eligible ? "✓ 符合採用條件（資料夠多、通過檢查後才會用上）" : `✗ ${result.reason}`;
   const line = root.querySelector("[data-voice-community-progress]");
   if (!line) return;
   line.textContent = VoiceCore.communityProgress(null, null, false).summary;
@@ -1729,9 +1729,9 @@ window.TypingCommunityUI = (() => {
       if(pendingSamples.size){clearTimeout(queueTimer);queueTimer=setTimeout(flushSampleQueue,60000);}
     }
   }
-  // 示範音檔／示範資料只留在自己的瀏覽器，不送到老師的試算表。
+  // 示範音檔／示範資料只留在自己的瀏覽器，不送到雲端。
   const isDemoRecord = rec => Boolean(rec && (rec.isPreset || rec.inputMode === "preset" || rec.isDemo));
-  const demoNote = rec => isDemoRecord(rec) ? " 示範音檔只留在這台裝置，不送到老師的試算表。" : "";
+  const demoNote = rec => isDemoRecord(rec) ? " 示範音檔只留在這台裝置，不送到雲端。" : "";
   async function uploadRecord(branch,rec,opts={}) {
     if(isDemoRecord(rec))return {skipped:true,demo:true};
     if(!isCloudEnabled()||!rec?.uid){

@@ -1299,7 +1299,7 @@ function updateTypingEligibilityLines() {
   for (const el of document.querySelectorAll("[data-typing-eligibility]")) {
     const record = realRows.find(r => r.uid === el.dataset.typingEligibility);
     const result = TypingCommunityModel.eligibility(record, realRows);
-    el.textContent = result.eligible ? "✓ 這筆符合全班準則的採用條件"
+    el.textContent = result.eligible ? "✓ 這筆符合採用條件，可用來建立全班準則"
       : record?.g === "B" && result.reason === "還沒有平靜基準" ? "校準中"
       : `✗ 這筆不會被採用：${result.reason}`;
   }

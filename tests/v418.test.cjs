@@ -192,7 +192,7 @@ test('v4.18 ① 完成後收合的第 4 步摘要仍顯示存檔與採用條件�
   assert.equal($('stepBody4').hidden,true);assert.equal($('stepSummary4').hidden,false);
   assert.match($('stepSummary4').innerHTML,/已記錄：真心開心。<p data-save-status="r"/);
   assert($('stepSummary4').innerHTML.includes(texts.local));
-  assert.equal($('stepSummary4').adoption.textContent,'✓ 符合採用條件（仍須全班驗證）');
+  assert.equal($('stepSummary4').adoption.textContent,'✓ 符合採用條件（資料夠多、通過檢查後才會用上）');
   for(const inputMode of ['preset','upload']){
     c.labState.record={...rec,inputMode};$('stepSummary4').innerHTML='';c.renderLabFlow();
     assert.doesNotMatch($('stepSummary4').innerHTML,/data-save-status/);
@@ -219,7 +219,7 @@ test('示範音檔與示範資料不送到試算表，也不進待送佇列；�
   for (const rec of [{uid:'d1',isPreset:true},{uid:'d2',inputMode:'preset'},{uid:'d3',isDemo:true}]) {
     assert.deepEqual(copy(await h.cloud.uploadRecord('prosody', rec)), {skipped:true, demo:true});
     assert(!h.disk.has(rec.uid));
-    assert.match(h.cloud.demoNote(rec), /只留在這台裝置，不送到老師的試算表/);
+    assert.match(h.cloud.demoNote(rec), /只留在這台裝置，不送到雲端/);
   }
   assert.equal(h.posts.length, 0);
   assert.equal(h.cloud.demoNote({uid:'u1',inputMode:'upload'}), '');

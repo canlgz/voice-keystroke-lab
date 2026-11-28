@@ -91,7 +91,7 @@ try {
   assert.equal(await ev('botTurns[0].cardEl.querySelector(".community-comparison").open'), false);
   assert.match(await ev('botTurns[0].cardEl.querySelector("[data-community-comparison]").textContent'), /全班資料還不夠/);
   await ev(`const card=botTurns[0].cardEl;card.querySelector('[data-confirmed-emotion]').value='放棄委屈';card.querySelector('[data-confirmed-emotion]').dispatchEvent(new Event('change'))`);
-  assert.equal(await ev('botTurns[0].cardEl.querySelector("[data-community-eligibility]").textContent'), '✓ 這筆符合全班準則的採用條件');
+  assert.equal(await ev('botTurns[0].cardEl.querySelector("[data-community-eligibility]").textContent'), '✓ 這筆符合採用條件，可用來建立全班準則');
   await ev(`botTurns[0].cardEl.querySelector('[data-emotion-feedback=unsure]').click()`);
   assert.match(await ev('botTurns[0].cardEl.querySelector("[data-community-eligibility]").textContent'), /標了「說不準」/);
   await ev(`botTurns[0].cardEl.querySelector('[data-emotion-feedback=fits]').click()`);

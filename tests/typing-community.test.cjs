@@ -258,7 +258,7 @@ test('③ 實際送出與校正：未選先不送出，評完顯示狀態並等�
  h.submit({id:'B-2',g:'B',emo:'平靜基準',target:'同學我們明天見'});
  assert.equal(h.uploads.length,0);assert.equal(ctx.realRows.length,1);assert.equal(ctx.simSessionRecords.length,0);
  h.key('1');
- assert.match(h.lines[0].textContent,/✓ 這筆符合全班準則的採用條件/);
+ assert.match(h.lines[0].textContent,/✓ 這筆符合採用條件，可用來建立全班準則/);
  assert.equal(ctx.simIndex,0);assert(!ctx.continued);
  assert.equal(h.uploads.length,1);assert.equal(h.uploads[0].immersion,3);
  $('typingContinueBtn').onclick();assert.equal(ctx.simIndex,1);assert(ctx.continued);

@@ -1136,7 +1136,7 @@ function resetBotChat() {
       <div class="msg-col">
         <div class="bubble-line-wrap">
           <div class="bubble">
-            嗨！我是<b>小聆</b> 👋 直接按下「說話」或打字跟我聊聊都行——說話會依<b>語音聲調</b>、打字會依你的<b>打字節奏（按鍵停留・停頓・刪改）</b>，先回應你的內容，下一行再列出候選線索。雲端收集開啟時，錄音、文字、節奏與回饋會保存供改善判讀。
+            嗨！我是<b>小聆</b> 👋 直接按下「說話」或打字跟我聊聊都行——說話會依<b>語音聲調</b>、打字會依你的<b>打字節奏（按鍵停留・停頓・刪改）</b>，先回應你的內容，下一行再列出候選線索。雲端收集開啟時，錄音、文字、節奏與回饋會送到老師的雲端，供改善判讀。
           </div>
           <div class="msg-meta"><span>${timeNow()}</span></div>
         </div>
@@ -1185,7 +1185,7 @@ function updateCommunityEligibility(turn, record = { ...turn.rec.identity, ...tu
     el.textContent = result.eligible ? "✓ 這筆符合採用條件" : `✗ ${result.reason}`;
   } else {
     const result = VoiceCore.communityEligibility(record);
-    el.textContent = result.eligible ? "✓ 這筆符合全班準則的採用條件" : `✗ 這筆不會被採用：${result.reason}`;
+    el.textContent = result.eligible ? "✓ 這筆符合採用條件，可用來建立全班準則" : `✗ 這筆不會被採用：${result.reason}`;
   }
 }
 

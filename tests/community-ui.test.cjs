@@ -155,7 +155,7 @@ test('畫面流程：補標註／說不準即時更新採用狀態，沿用同�
   assert.match(h.cardEl.innerHTML, /手寫規則 vs\. 全班資料/);
   assert.match(h.eligibility.textContent, /還沒標註自己的感受/);
   h.selfReport.value = '平靜自然'; h.selfReport.onchange();
-  assert.equal(h.eligibility.textContent, '✓ 這筆符合全班準則的採用條件');
+  assert.equal(h.eligibility.textContent, '✓ 這筆符合採用條件，可用來建立全班準則');
   h.buttons[2].onclick(); assert.match(h.eligibility.textContent, /標了「說不準」/);
   h.buttons[0].onclick(); assert.match(h.eligibility.textContent, /✓/);
   const saved = JSON.parse(h.storage.get('bot-measurements-v1'));
