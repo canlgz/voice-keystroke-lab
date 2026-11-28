@@ -1,11 +1,13 @@
 /**
  * 「聽得出真心話嗎？ × 打字藏著心情嗎？ × 純語調解析室」課堂雲端收集轉接器
  *
- * 【v4.13 更新既有服務（由老師操作）】
+ * 【v4.17 更新既有服務（由老師操作）】
  * 在原 Apps Script 專案貼上本檔全部內容並儲存（含兩個 GENERATED 區塊）。
  * 「部署」→「管理部署作業」→ 編輯原網頁應用程式 → 版本選「新版本」→「部署」。
  * 沿用「以老師身分執行／所有人可存取」與原 /exec 網址；沿用原通行碼。
  * 更新網站檔案後，重新整理④ 小聆並按「更新共同模型狀態」。首次讀取會整理既有打字表；
+ * 若已有舊打字統計，先在指令碼屬性刪除 TYPING_COMMUNITY_STATUS（保留 ACTIVE／PREVIOUS），讓下一次讀取重算。
+ * 新增的 emotionFeedback／confirmedEmotion 會保存在原 JSON 欄；不用加試算表欄或更改通行碼。
  * 若剛重建過，沿用 30 秒間隔後再按更新。未達發布門檻時只顯示累積進度並保留舊版。
  *
  * 【老師 1 分鐘一次性部署步驟】
@@ -517,7 +519,8 @@ var TypingCommunityModel = (() => {
   const MIN_MATCH_RATIO = 0.8; // 劇本至少吻合 80%；自由對話沒有指定台詞，不檢查此項。
   const metrics = r => r?.metrics || r;
   const isStation = r => typeof r?.g === "string";
-  const labelOf = r => isStation(r) ? EMO_MAP[r.emo] : r?.confirmedEmotion;
+  const hasFeedback = r => r?.emotionFeedback != null && r.emotionFeedback !== "";
+  const labelOf = r => isStation(r) && !hasFeedback(r) ? EMO_MAP[r.emo] : r?.confirmedEmotion;
   function validMetrics(m) {
     return m && metricKeys.every(k => Number.isFinite(m[k]) && m[k] >= 0) && m.msPerChar > 0 && m.meanDwell > 0;
   }
@@ -537,8 +540,14 @@ var TypingCommunityModel = (() => {
       if (r.g === "N") return "干擾題";
       if (r.distracted) return "有分心";
       if (!(r.matchRatio >= MIN_MATCH_RATIO && r.matchRatio <= 1)) return "和台詞差太多";
-      if (r.immersion === 1) return "純照打";
-      if (!(r.immersion >= 2)) return "還沒自評";
+      if (hasFeedback(r)) {
+        if (r.emotionFeedback === "unsure") return "標了說不準";
+        if (r.g === "B" && r.emotionFeedback === "differs") return "校準不像平常";
+        if (!["fits", "differs"].includes(r.emotionFeedback)) return "還沒自己校正";
+      } else {
+        if (r.immersion === 1) return "純照打";
+        if (!(r.immersion >= 2)) return "還沒自評";
+      }
     }
     if (!labels.includes(labelOf(r))) return "還沒標註";
     if (!isStation(r) && r.emotionFeedback === "unsure") return "標了說不準";

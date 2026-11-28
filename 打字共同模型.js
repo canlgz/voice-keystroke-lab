@@ -10,7 +10,8 @@ var TypingCommunityModel = (() => {
   const MIN_MATCH_RATIO = 0.8; // 劇本至少吻合 80%；自由對話沒有指定台詞，不檢查此項。
   const metrics = r => r?.metrics || r;
   const isStation = r => typeof r?.g === "string";
-  const labelOf = r => isStation(r) ? EMO_MAP[r.emo] : r?.confirmedEmotion;
+  const hasFeedback = r => r?.emotionFeedback != null && r.emotionFeedback !== "";
+  const labelOf = r => isStation(r) && !hasFeedback(r) ? EMO_MAP[r.emo] : r?.confirmedEmotion;
   function validMetrics(m) {
     return m && metricKeys.every(k => Number.isFinite(m[k]) && m[k] >= 0) && m.msPerChar > 0 && m.meanDwell > 0;
   }
@@ -30,8 +31,14 @@ var TypingCommunityModel = (() => {
       if (r.g === "N") return "干擾題";
       if (r.distracted) return "有分心";
       if (!(r.matchRatio >= MIN_MATCH_RATIO && r.matchRatio <= 1)) return "和台詞差太多";
-      if (r.immersion === 1) return "純照打";
-      if (!(r.immersion >= 2)) return "還沒自評";
+      if (hasFeedback(r)) {
+        if (r.emotionFeedback === "unsure") return "標了說不準";
+        if (r.g === "B" && r.emotionFeedback === "differs") return "校準不像平常";
+        if (!["fits", "differs"].includes(r.emotionFeedback)) return "還沒自己校正";
+      } else {
+        if (r.immersion === 1) return "純照打";
+        if (!(r.immersion >= 2)) return "還沒自評";
+      }
     }
     if (!labels.includes(labelOf(r))) return "還沒標註";
     if (!isStation(r) && r.emotionFeedback === "unsure") return "標了說不準";

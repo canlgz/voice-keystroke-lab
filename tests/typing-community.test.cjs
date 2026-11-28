@@ -6,7 +6,7 @@ const model=require('../打字共同模型.js');
 const metric={keyCount:20,charCount:10,msPerChar:300,meanDwell:90,rhythmCV:25,pausePer10:0.2,delRatio:2};
 const base={...metric,uid:'base',participantId:'anonymous',g:'B',emo:'平靜基準',matchRatio:1,immersion:2};
 const bot={...metric,uid:'bot',participantId:'anonymous',inputMode:'typing',confirmedEmotion:'真心開心',emotionFeedback:'fits'};
-const station={...bot,g:'R',emo:'開心',matchRatio:1,immersion:2};
+const station={...bot,emotionFeedback:undefined,g:'R',emo:'開心',matchRatio:1,immersion:2};
 const plain=x=>JSON.parse(JSON.stringify(x));
 function syntheticUsers(n=10){
  const rows=[];
@@ -196,10 +196,10 @@ test('打字並排右欄：缺模型或基準顯示原因，合格則五類比�
  turn.rec.metrics={...metric,pasted:true};assert.equal(ctx.typingCommunityComparison(turn).right,null);
 });
 test('③ 完成頁只顯示進度文字；舊服務不補數字',async()=>{
- const scope={document:{querySelectorAll:()=>[]},$:()=>el,ClassroomCloud:{fetchCommunityModel:async()=>({ok:true})}},el={textContent:''};
+ const scope={TypingCommunityModel:model,renderTypingAnalysis(){},document:{querySelectorAll:()=>[]},$:()=>el,ClassroomCloud:{fetchCommunityModel:async()=>({ok:true})}},el={textContent:''};
  const ui=uiHarness().ctx.TypingCommunityUI;scope.TypingCommunityUI=ui;
  const html=read('打字語氣測試.html');vm.createContext(scope);
- vm.runInContext(html.slice(html.indexOf('async function updateTypingClassProgress('),html.indexOf('function finishSimulation(')),scope);
+ vm.runInContext(html.slice(html.indexOf('async function updateTypingClassProgress('),html.indexOf('function typingRoundComplete(')),scope);
  await scope.updateTypingClassProgress();assert.match(el.textContent,/尚未更新/);assert.doesNotMatch(el.textContent,/\d/);
  const finish=html.slice(html.indexOf('function finishSimulation('),html.indexOf('// =====',html.indexOf('function finishSimulation(')));
  assert.match(finish,/這一輪.*筆符合採用條件/);assert.doesNotMatch(finish,/<progress|<canvas|<svg/);
@@ -251,26 +251,17 @@ test('小聆打字輪次：實際 render 選用共同模型，補標註與說不
  storage.delete('keystroke-emotion-lab-v2');ctx.renderTypedTurnEmoAndReply(turn);
  assert.deepEqual(plain(turn.analysis.rhythmProbs),rules);assert.match(line.textContent,/還沒有平靜基準/);
 });
-test('③ 實際送出與自評：未評分先不送出，評完顯示狀態並等待下一步；小結按最終基準計數',()=>{
- const html=read('打字語氣測試.html'),elements=new Map(),lines=[],uploads=[];
- const $=id=>{if(!elements.has(id))elements.set(id,{value:'',innerHTML:'',hidden:false,focus(){}});return elements.get(id);};
- const ctx={$,document:{querySelectorAll:()=>lines},TypingCommunityModel:model,
-  activeTrial:{turn:{id:'B-1',g:'B',emo:'平靜基準',target:'同學我們明天見'},sc:{name:'基準'},keys:[{}],snaps:[]},
-  extractMetrics:()=>({...metric,matchRatio:1}),uidGen:()=> 'new-base',whoNow:()=> '同學甲',
-  VoiceCore:{sampleIdentity:()=>({participantId:'anonymous'})},ClassroomCloud:{getClassCode:()=> 'offline',uploadRecord:(kind,r)=>uploads.push({...r})},
-  realRows:[base],simSessionRecords:[],simIndex:0,simQueue:[{}],simTimers:[],
-  saveReal(){},updateNavBadge(){},runCurrentTurn(){ctx.continued=true;},icon:()=>'',esc:x=>x,
-  appendChatEl(html){const uid=/data-typing-eligibility="([^"]+)"/.exec(html)?.[1];if(uid)lines.push({dataset:{typingEligibility:uid},textContent:''});},
-  clearSimTimers(){},saveBridge(){},allRows:()=>ctx.realRows,renderSideSimState(){},updateTypingClassProgress(){},setMode(){},exportJson(){},
-  window:{removeEventListener(){},addEventListener(){}}};
- $('chatInp').value='同學我們明天見';vm.createContext(ctx);
- vm.runInContext(html.slice(html.indexOf('function submitReply('),html.indexOf('async function updateTypingClassProgress(')),ctx);
- ctx.submitReply();assert.equal(uploads.length,0);assert.equal(ctx.realRows.length,1);assert.equal(ctx.simSessionRecords.length,0);
- $('quickRate').onclick({target:{closest:()=>({dataset:{val:'2'}})}});
- assert.match(lines[0].textContent,/✓ 這筆符合全班準則的採用條件/);assert.equal(ctx.simIndex,0);assert(!ctx.continued);
- assert.equal(uploads.length,1);assert.equal(uploads[0].uid,'new-base');assert.equal(uploads[0].immersion,2);
+test('③ 實際送出與校正：未選先不送出，評完顯示狀態並等待下一步；小結按最終基準計數',()=>{
+ const {stationHarness}=require('./typing-station-dom.cjs');
+ const h=stationHarness(),{ctx,$}=h;
+ ctx.realRows.push({...base,id:'B-1'});
+ h.submit({id:'B-2',g:'B',emo:'平靜基準',target:'同學我們明天見'});
+ assert.equal(h.uploads.length,0);assert.equal(ctx.realRows.length,1);assert.equal(ctx.simSessionRecords.length,0);
+ h.key('1');
+ assert.match(h.lines[0].textContent,/✓ 這筆符合全班準則的採用條件/);
+ assert.equal(ctx.simIndex,0);assert(!ctx.continued);
+ assert.equal(h.uploads.length,1);assert.equal(h.uploads[0].immersion,3);
  $('typingContinueBtn').onclick();assert.equal(ctx.simIndex,1);assert(ctx.continued);
- vm.runInContext(html.slice(html.indexOf('function finishSimulation('),html.indexOf('// =====',html.indexOf('function finishSimulation('))),ctx);
  ctx.finishSimulation();assert.match($('simDone').innerHTML,/這一輪 1 筆符合採用條件/);
  assert.doesNotMatch($('simDone').innerHTML,/<progress|<canvas/);
 });

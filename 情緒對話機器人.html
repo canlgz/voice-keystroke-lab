@@ -4,11 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>全班教出來的小聆</title>
-<link rel="stylesheet" href="共用.css?v=4.16">
-<script src="雲端設定.js?v=4.16"></script>
-<script src="打字共同模型.js?v=4.16"></script>
-<script src="共用.js?v=4.16"></script>
-<script src="共同模型.js?v=4.16"></script>
+<link rel="stylesheet" href="共用.css?v=4.17">
+<script src="雲端設定.js?v=4.17"></script>
+<script src="打字共同模型.js?v=4.17"></script>
+<script src="共用.js?v=4.17"></script>
+<script src="打字判讀.js?v=4.17"></script>
+<script src="共同模型.js?v=4.17"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -393,13 +394,13 @@
     .msg-row { max-width:94%; }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.16">
+<link rel="stylesheet" href="編排.css?v=4.17">
 </head>
 <body class="line-page">
 
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">④</span><div class="page-heading-copy"><h1>全班教出來的小聆</h1><span class="page-subtitle">大家的資料，教會了它什麼？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.16</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.17</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html"><i data-ic="wave"></i> ① 聲音校準室</a>
     <a href="index.html"><i data-ic="mic"></i> ② 話中有話實驗</a>
@@ -789,223 +790,7 @@ const ClassCalibrationEngine = (() => {
 window.ClassCalibrationEngine = ClassCalibrationEngine;
 
 // ===== 1B. 全班打字節奏相對校準引擎（接軌第 2 分頁打字實測 ＋ 離群排除 ＋ 核密度軟組成） =====
-const TypingCalibrationEngine = (() => {
-  const EMO_MAP = {
-    "平靜基準": "平靜自然",
-    "開心": "真心開心",
-    "生氣": "激動生氣",
-    "嘲諷": "冷淡嘲諷",
-    "敷衍": "冷淡嘲諷",
-    "猶豫無奈": "放棄委屈",
-    "焦慮": "放棄委屈"
-  };
 
-  const TYPING_SEED_BANK = [
-    // 真心開心 (4)
-    { emo: "真心開心", relSpd: 0.82, relDw: 0.90, cv: 26, delPct: 2,  pause10: 0.1 },
-    { emo: "真心開心", relSpd: 0.78, relDw: 0.88, cv: 24, delPct: 0,  pause10: 0.0 },
-    { emo: "真心開心", relSpd: 0.87, relDw: 0.94, cv: 29, delPct: 4,  pause10: 0.2 },
-    { emo: "真心開心", relSpd: 0.84, relDw: 0.91, cv: 27, delPct: 2,  pause10: 0.0 },
-    // 平靜自然 (4)
-    { emo: "平靜自然", relSpd: 1.00, relDw: 1.00, cv: 25, delPct: 2,  pause10: 0.2 },
-    { emo: "平靜自然", relSpd: 0.96, relDw: 0.98, cv: 22, delPct: 0,  pause10: 0.0 },
-    { emo: "平靜自然", relSpd: 1.05, relDw: 1.02, cv: 28, delPct: 4,  pause10: 0.3 },
-    { emo: "平靜自然", relSpd: 0.99, relDw: 1.00, cv: 24, delPct: 2,  pause10: 0.1 },
-    // 激動生氣 (4)
-    { emo: "激動生氣", relSpd: 0.84, relDw: 1.25, cv: 46, delPct: 11, pause10: 0.4 },
-    { emo: "激動生氣", relSpd: 0.78, relDw: 1.32, cv: 50, delPct: 14, pause10: 0.2 },
-    { emo: "激動生氣", relSpd: 0.94, relDw: 1.20, cv: 43, delPct: 9,  pause10: 0.5 },
-    { emo: "激動生氣", relSpd: 0.88, relDw: 1.28, cv: 52, delPct: 15, pause10: 0.3 },
-    // 冷淡嘲諷 (4)
-    { emo: "冷淡嘲諷", relSpd: 0.91, relDw: 0.81, cv: 20, delPct: 0,  pause10: 0.1 },
-    { emo: "冷淡嘲諷", relSpd: 1.18, relDw: 1.05, cv: 42, delPct: 6,  pause10: 1.2 },
-    { emo: "冷淡嘲諷", relSpd: 1.25, relDw: 1.08, cv: 46, delPct: 7,  pause10: 1.5 },
-    { emo: "冷淡嘲諷", relSpd: 1.04, relDw: 0.95, cv: 36, delPct: 5,  pause10: 0.8 },
-    // 放棄委屈 (4)
-    { emo: "放棄委屈", relSpd: 1.36, relDw: 1.10, cv: 50, delPct: 12, pause10: 1.6 },
-    { emo: "放棄委屈", relSpd: 1.48, relDw: 1.14, cv: 54, delPct: 18, pause10: 2.2 },
-    { emo: "放棄委屈", relSpd: 1.22, relDw: 0.92, cv: 56, delPct: 22, pause10: 1.5 },
-    { emo: "放棄委屈", relSpd: 1.32, relDw: 1.06, cv: 49, delPct: 15, pause10: 1.9 }
-  ];
-
-  const avg = arr => arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0;
-  const pct = (sorted, p) => sorted.length ? sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor((sorted.length - 1) * p)))] : 0;
-
-  function computeSeedCentroids() {
-    const out = {};
-    for (const emo of EMOS) {
-      const sub = TYPING_SEED_BANK.filter(s => s.emo === emo);
-      out[emo] = {
-        n: 0,
-        rSpd: +avg(sub.map(x => x.relSpd)).toFixed(2),
-        rDw: +avg(sub.map(x => x.relDw)).toFixed(2),
-        cv: +avg(sub.map(x => x.cv)).toFixed(1),
-        del: +avg(sub.map(x => x.delPct)).toFixed(1),
-        p10: +avg(sub.map(x => x.pause10)).toFixed(2)
-      };
-    }
-    return out;
-  }
-
-  function buildTypingModel(rawTypingRecords, opts = {}) {
-    const rawList = Array.isArray(rawTypingRecords) ? rawTypingRecords : [];
-    const realNonDemo = rawList.filter(r => r && !r.isDemo);
-    let filteredNoiseCount = 0;
-    const valid = [];
-
-    for (const r of realNonDemo) {
-      const mapped = EMO_MAP[String(r.emo || "").trim()];
-      if (!mapped || r.emo === "干擾" || r.distracted || r.g === "N") {
-        filteredNoiseCount++;
-        continue;
-      }
-      if ((Number(r.keyCount) || 0) < 3 || !Number.isFinite(Number(r.msPerChar)) || Number(r.msPerChar) <= 0 || Number(r.selfRating) === 1) {
-        filteredNoiseCount++;
-        continue;
-      }
-      valid.push({ r, mapped });
-    }
-
-    const bySpeaker = new Map();
-    for (const item of valid) {
-      const spk = String(item.r.who || "同學").trim().replace(/#R\d+$/i, "").trim() || "同學";
-      if (!bySpeaker.has(spk)) bySpeaker.set(spk, []);
-      bySpeaker.get(spk).push(item);
-    }
-
-    const speakerBaselines = {};
-    const cleanSamples = [];
-
-    for (const [spk, list] of bySpeaker.entries()) {
-      const calms = list.filter(x => x.r.g === "B" || x.r.emo === "平靜基準");
-      const spds = list.map(x => Number(x.r.msPerChar)).sort((a, b) => a - b);
-      const dwList = (calms.length ? calms : list).map(x => Number(x.r.meanDwell)).filter(v => Number.isFinite(v) && v >= 15);
-      const refSpd = Math.max(80, calms.length ? avg(calms.map(x => Number(x.r.msPerChar))) : pct(spds, 0.40));
-      const refDw = dwList.length ? Math.max(25, avg(dwList)) : 92;
-      speakerBaselines[spk] = { refSpd: +refSpd.toFixed(1), refDw: +refDw.toFixed(1) };
-
-      for (const { r, mapped } of list) {
-        const relSpd = +(Math.max(40, Number(r.msPerChar)) / refSpd).toFixed(2);
-        const relDw = (r.meanDwell != null && Number(r.meanDwell) >= 15) ? +(Number(r.meanDwell) / refDw).toFixed(2) : 1.0;
-        const cv = Number(r.rhythmCV || 25);
-        const delPct = Number(r.delRatio || 0);
-        const pause10 = Number(r.pausePer10 || 0);
-        cleanSamples.push({ emo: mapped, relSpd, relDw, cv, delPct, pause10, spk });
-      }
-    }
-
-    const seedCentroids = computeSeedCentroids();
-    const centroids = {};
-    const k = cleanSamples.length;
-    const priorWeightPct = Math.round((10 / (10 + k)) * 100);
-
-    for (const emo of EMOS) {
-      const grp = cleanSamples.filter(s => s.emo === emo);
-      const n = grp.length;
-      const wCls = n / (3 + n);
-      const sd = seedCentroids[emo];
-      centroids[emo] = {
-        n,
-        rSpd: +(sd.rSpd * (1 - wCls) + (n ? avg(grp.map(x => x.relSpd)) : 0) * wCls).toFixed(2),
-        rDw: +(sd.rDw * (1 - wCls) + (n ? avg(grp.map(x => x.relDw)) : 0) * wCls).toFixed(2),
-        cv: +(sd.cv * (1 - wCls) + (n ? avg(grp.map(x => x.cv)) : 0) * wCls).toFixed(1),
-        del: +(sd.del * (1 - wCls) + (n ? avg(grp.map(x => x.delPct)) : 0) * wCls).toFixed(1),
-        p10: +(sd.p10 * (1 - wCls) + (n ? avg(grp.map(x => x.pause10)) : 0) * wCls).toFixed(2)
-      };
-    }
-
-    return {
-      sourceType: k > 0 ? "class" : "seed",
-      room: opts.room || "課堂實測",
-      speakerCount: bySpeaker.size,
-      cleanCount: k,
-      filteredNoiseCount,
-      priorWeightPct,
-      speakerBaselines,
-      cleanSamples,
-      centroids,
-      updatedAt: new Date().toISOString()
-    };
-  }
-
-  function analyzeTypingWithClassModel(metrics, opts, typingModelState) {
-    const baseWho = String(opts.who || "同學").trim().replace(/#R\d+$/i, "").trim() || "同學";
-    const text = String(opts.text || "");
-    const hasCjk = /[\u4e00-\u9fff]/.test(text);
-    const defaultSpd = hasCjk ? 320 : 190;
-    const defaultDw = 92;
-
-    let refSpd = defaultSpd;
-    let refDw = defaultDw;
-    const spkBase = typingModelState?.speakerBaselines?.[baseWho];
-    if (spkBase && spkBase.refSpd > 0) {
-      refSpd = spkBase.refSpd;
-      refDw = spkBase.refDw || defaultDw;
-    } else if (Array.isArray(opts.sessionRefs) && opts.sessionRefs.length >= 1) {
-      const medSpds = opts.sessionRefs.map(x => x.msPerChar).filter(v => v > 40).sort((a, b) => a - b);
-      const medDws = opts.sessionRefs.map(x => x.meanDwell).filter(v => v != null && v >= 15).sort((a, b) => a - b);
-      if (medSpds.length) refSpd = 0.65 * defaultSpd + 0.35 * pct(medSpds, 0.5);
-      if (medDws.length) refDw = 0.65 * defaultDw + 0.35 * pct(medDws, 0.5);
-    }
-
-    const hasValidDwell = metrics.meanDwell != null && metrics.meanDwell >= 15;
-    const relDw = hasValidDwell ? +(metrics.meanDwell / refDw).toFixed(2) : 1.0;
-    const relSpd = +(Math.max(40, metrics.msPerChar || refSpd) / refSpd).toFixed(2);
-    const cv = Number(metrics.rhythmCV || 25);
-    const delPct = Number(metrics.delRatio || 0);
-    const pause10 = Number(metrics.pausePer10 || 0);
-    const x = { relSpd, relDw, cv, delPct, pause10, hasValidDwell };
-
-    const kernelDistSq = (a, b) => (
-      ((a.relSpd - b.relSpd) / 0.22) ** 2 +
-      (hasValidDwell ? ((a.relDw - b.relDw) / 0.14) ** 2 : 0) +
-      ((a.cv - b.cv) / 14) ** 2 +
-      ((a.delPct - b.delPct) / 7.5) ** 2 +
-      ((a.pause10 - b.pause10) / 0.65) ** 2
-    );
-
-    const kCount = typingModelState?.cleanCount || 0;
-    const priorW = 10 / (10 + kCount);
-    const clsW = 1 - priorW;
-    const rawProto = {};
-
-    for (const emo of EMOS) {
-      const seeds = TYPING_SEED_BANK.filter(s => s.emo === emo);
-      const seedKern = avg(seeds.map(s => Math.exp(-0.5 * kernelDistSq(x, s))));
-      const clsGrp = (typingModelState?.cleanSamples || []).filter(s => s.emo === emo);
-      const clsKern = clsGrp.length
-        ? avg(clsGrp.map(s => Math.exp(-0.5 * kernelDistSq(x, s))))
-        : seedKern;
-      const comb = clsGrp.length ? clsKern : 0;
-      rawProto[emo] = Math.round(comb * 1000);
-    }
-
-    // 連續行為特徵加成：防止高特徵區被鄰近核過度稀釋
-    if (hasValidDwell && relDw >= 1.18) {
-      rawProto["激動生氣"] += Math.round(450 * (relDw - 1.08)) + ((relSpd <= 1.05 || delPct >= 8) ? 220 : 0);
-    }
-    if ((pause10 >= 0.9 && delPct >= 10) || (relSpd >= 1.28 && (pause10 >= 0.8 || delPct >= 10))) {
-      rawProto["放棄委屈"] += Math.round(420 + pause10 * 70 + delPct * 9);
-      rawProto["冷淡嘲諷"] += 120;
-    } else if (pause10 >= 0.9 && delPct < 8 && relSpd >= 1.05) {
-      rawProto["冷淡嘲諷"] += Math.round(380 + pause10 * 60);
-    }
-    if (relSpd <= 0.86 && delPct <= 4 && pause10 <= 0.25 && (!hasValidDwell || relDw <= 1.05)) {
-      rawProto["真心開心"] += Math.round(380 + (0.90 - relSpd) * 500);
-    }
-
-    const rhythmProbs = VoiceCore.normalizeProbMap(rawProto, EMOS, "平靜自然");
-    return { rel: x, rhythmProbs };
-  }
-
-  return {
-    EMO_MAP,
-    TYPING_SEED_BANK,
-    buildTypingModel,
-    analyzeTypingWithClassModel
-  };
-})();
-window.TypingCalibrationEngine = TypingCalibrationEngine;
 
 // ===== 2. 靜默基準狀態與共用設定讀取 =====
 const CFG_KEY = "voice-ai-provider-v3";

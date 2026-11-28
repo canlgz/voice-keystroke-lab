@@ -1,0 +1,556 @@
+{
+  "source": "v4.16 TypingCalibrationEngine，抽檔前產生的固定輸入／完整輸出快照。",
+  "trainingRecords": [
+    {
+      "msPerChar": 320,
+      "meanDwell": 92,
+      "rhythmCV": 25,
+      "delRatio": 2,
+      "pausePer10": 0.2,
+      "uid": "fixture-0",
+      "who": "同學甲",
+      "emo": "平靜基準",
+      "g": "B",
+      "keyCount": 20,
+      "selfRating": 3
+    },
+    {
+      "msPerChar": 240,
+      "meanDwell": 80,
+      "rhythmCV": 22,
+      "delRatio": 0,
+      "pausePer10": 0.1,
+      "uid": "fixture-1",
+      "who": "同學甲",
+      "emo": "開心",
+      "g": "R",
+      "keyCount": 20,
+      "selfRating": 3
+    },
+    {
+      "msPerChar": 270,
+      "meanDwell": 125,
+      "rhythmCV": 50,
+      "delRatio": 14,
+      "pausePer10": 0.2,
+      "uid": "fixture-2",
+      "who": "同學甲",
+      "emo": "生氣",
+      "g": "R",
+      "keyCount": 20,
+      "selfRating": 3
+    },
+    {
+      "msPerChar": 440,
+      "meanDwell": 100,
+      "rhythmCV": 50,
+      "delRatio": 18,
+      "pausePer10": 2,
+      "uid": "fixture-3",
+      "who": "同學甲",
+      "emo": "焦慮",
+      "g": "R",
+      "keyCount": 20,
+      "selfRating": 3
+    },
+    {
+      "msPerChar": 370,
+      "meanDwell": 100,
+      "rhythmCV": 40,
+      "delRatio": 4,
+      "pausePer10": 1.5,
+      "uid": "fixture-4",
+      "who": "同學甲",
+      "emo": "嘲諷",
+      "g": "R",
+      "keyCount": 20,
+      "selfRating": 3
+    },
+    {
+      "msPerChar": 140,
+      "meanDwell": null,
+      "rhythmCV": 20,
+      "delRatio": 0,
+      "pausePer10": 0,
+      "uid": "fixture-5",
+      "who": "同學甲",
+      "emo": "敷衍",
+      "g": "R",
+      "keyCount": 20,
+      "selfRating": 3
+    },
+    {
+      "msPerChar": 0,
+      "meanDwell": 5,
+      "rhythmCV": 0,
+      "delRatio": 0,
+      "pausePer10": 0,
+      "uid": "fixture-6",
+      "who": "同學甲",
+      "emo": "干擾",
+      "g": "R",
+      "keyCount": 20,
+      "selfRating": 3
+    }
+  ],
+  "cases": [
+    {
+      "metrics": {
+        "msPerChar": 320,
+        "meanDwell": 92,
+        "rhythmCV": 25,
+        "delRatio": 2,
+        "pausePer10": 0.2
+      },
+      "opts": {
+        "who": "同學甲#R2",
+        "text": "明天下午三點見",
+        "sessionRefs": []
+      },
+      "expected": {
+        "rel": {
+          "relSpd": 1,
+          "relDw": 1,
+          "cv": 25,
+          "delPct": 2,
+          "pause10": 0.2,
+          "hasValidDwell": true
+        },
+        "rhythmProbs": {
+          "真心開心": 0,
+          "平靜自然": 100,
+          "冷淡嘲諷": 0,
+          "激動生氣": 0,
+          "放棄委屈": 0
+        }
+      },
+      "trained": false
+    },
+    {
+      "metrics": {
+        "msPerChar": 240,
+        "meanDwell": 80,
+        "rhythmCV": 22,
+        "delRatio": 0,
+        "pausePer10": 0.1
+      },
+      "opts": {
+        "who": "同學甲#R2",
+        "text": "明天下午三點見",
+        "sessionRefs": []
+      },
+      "expected": {
+        "rel": {
+          "relSpd": 0.75,
+          "relDw": 0.87,
+          "cv": 22,
+          "delPct": 0,
+          "pause10": 0.1,
+          "hasValidDwell": true
+        },
+        "rhythmProbs": {
+          "真心開心": 100,
+          "平靜自然": 0,
+          "冷淡嘲諷": 0,
+          "激動生氣": 0,
+          "放棄委屈": 0
+        }
+      },
+      "trained": false
+    },
+    {
+      "metrics": {
+        "msPerChar": 270,
+        "meanDwell": 125,
+        "rhythmCV": 50,
+        "delRatio": 14,
+        "pausePer10": 0.2
+      },
+      "opts": {
+        "who": "同學甲#R2",
+        "text": "明天下午三點見",
+        "sessionRefs": []
+      },
+      "expected": {
+        "rel": {
+          "relSpd": 0.84,
+          "relDw": 1.36,
+          "cv": 50,
+          "delPct": 14,
+          "pause10": 0.2,
+          "hasValidDwell": true
+        },
+        "rhythmProbs": {
+          "真心開心": 0,
+          "平靜自然": 0,
+          "冷淡嘲諷": 0,
+          "激動生氣": 100,
+          "放棄委屈": 0
+        }
+      },
+      "trained": false
+    },
+    {
+      "metrics": {
+        "msPerChar": 440,
+        "meanDwell": 100,
+        "rhythmCV": 50,
+        "delRatio": 18,
+        "pausePer10": 2
+      },
+      "opts": {
+        "who": "同學甲#R2",
+        "text": "明天下午三點見",
+        "sessionRefs": []
+      },
+      "expected": {
+        "rel": {
+          "relSpd": 1.38,
+          "relDw": 1.09,
+          "cv": 50,
+          "delPct": 18,
+          "pause10": 2,
+          "hasValidDwell": true
+        },
+        "rhythmProbs": {
+          "真心開心": 0,
+          "平靜自然": 0,
+          "冷淡嘲諷": 14,
+          "激動生氣": 0,
+          "放棄委屈": 86
+        }
+      },
+      "trained": false
+    },
+    {
+      "metrics": {
+        "msPerChar": 370,
+        "meanDwell": 100,
+        "rhythmCV": 40,
+        "delRatio": 4,
+        "pausePer10": 1.5
+      },
+      "opts": {
+        "who": "同學甲#R2",
+        "text": "明天下午三點見",
+        "sessionRefs": []
+      },
+      "expected": {
+        "rel": {
+          "relSpd": 1.16,
+          "relDw": 1.09,
+          "cv": 40,
+          "delPct": 4,
+          "pause10": 1.5,
+          "hasValidDwell": true
+        },
+        "rhythmProbs": {
+          "真心開心": 0,
+          "平靜自然": 0,
+          "冷淡嘲諷": 100,
+          "激動生氣": 0,
+          "放棄委屈": 0
+        }
+      },
+      "trained": false
+    },
+    {
+      "metrics": {
+        "msPerChar": 140,
+        "meanDwell": null,
+        "rhythmCV": 20,
+        "delRatio": 0,
+        "pausePer10": 0
+      },
+      "opts": {
+        "who": "同學甲#R2",
+        "text": "hello there",
+        "sessionRefs": []
+      },
+      "expected": {
+        "rel": {
+          "relSpd": 0.74,
+          "relDw": 1,
+          "cv": 20,
+          "delPct": 0,
+          "pause10": 0,
+          "hasValidDwell": false
+        },
+        "rhythmProbs": {
+          "真心開心": 100,
+          "平靜自然": 0,
+          "冷淡嘲諷": 0,
+          "激動生氣": 0,
+          "放棄委屈": 0
+        }
+      },
+      "trained": false
+    },
+    {
+      "metrics": {
+        "msPerChar": 0,
+        "meanDwell": 5,
+        "rhythmCV": 0,
+        "delRatio": 0,
+        "pausePer10": 0
+      },
+      "opts": {
+        "who": "另一人",
+        "text": "明天下午三點見",
+        "sessionRefs": [
+          {
+            "msPerChar": 450,
+            "meanDwell": 100
+          }
+        ]
+      },
+      "expected": {
+        "rel": {
+          "relSpd": 1,
+          "relDw": 1,
+          "cv": 25,
+          "delPct": 0,
+          "pause10": 0,
+          "hasValidDwell": false
+        },
+        "rhythmProbs": {
+          "真心開心": 0,
+          "平靜自然": 100,
+          "冷淡嘲諷": 0,
+          "激動生氣": 0,
+          "放棄委屈": 0
+        }
+      },
+      "trained": false
+    },
+    {
+      "metrics": {
+        "msPerChar": 320,
+        "meanDwell": 92,
+        "rhythmCV": 25,
+        "delRatio": 2,
+        "pausePer10": 0.2
+      },
+      "opts": {
+        "who": "同學甲#R2",
+        "text": "明天下午三點見",
+        "sessionRefs": []
+      },
+      "expected": {
+        "rel": {
+          "relSpd": 1,
+          "relDw": 1,
+          "cv": 25,
+          "delPct": 2,
+          "pause10": 0.2,
+          "hasValidDwell": true
+        },
+        "rhythmProbs": {
+          "真心開心": 23,
+          "平靜自然": 74,
+          "冷淡嘲諷": 3,
+          "激動生氣": 0,
+          "放棄委屈": 0
+        }
+      },
+      "trained": true
+    },
+    {
+      "metrics": {
+        "msPerChar": 240,
+        "meanDwell": 80,
+        "rhythmCV": 22,
+        "delRatio": 0,
+        "pausePer10": 0.1
+      },
+      "opts": {
+        "who": "同學甲#R2",
+        "text": "明天下午三點見",
+        "sessionRefs": []
+      },
+      "expected": {
+        "rel": {
+          "relSpd": 0.75,
+          "relDw": 0.87,
+          "cv": 22,
+          "delPct": 0,
+          "pause10": 0.1,
+          "hasValidDwell": true
+        },
+        "rhythmProbs": {
+          "真心開心": 77,
+          "平靜自然": 17,
+          "冷淡嘲諷": 6,
+          "激動生氣": 0,
+          "放棄委屈": 0
+        }
+      },
+      "trained": true
+    },
+    {
+      "metrics": {
+        "msPerChar": 270,
+        "meanDwell": 125,
+        "rhythmCV": 50,
+        "delRatio": 14,
+        "pausePer10": 0.2
+      },
+      "opts": {
+        "who": "同學甲#R2",
+        "text": "明天下午三點見",
+        "sessionRefs": []
+      },
+      "expected": {
+        "rel": {
+          "relSpd": 0.84,
+          "relDw": 1.36,
+          "cv": 50,
+          "delPct": 14,
+          "pause10": 0.2,
+          "hasValidDwell": true
+        },
+        "rhythmProbs": {
+          "真心開心": 0,
+          "平靜自然": 0,
+          "冷淡嘲諷": 0,
+          "激動生氣": 100,
+          "放棄委屈": 0
+        }
+      },
+      "trained": true
+    },
+    {
+      "metrics": {
+        "msPerChar": 440,
+        "meanDwell": 100,
+        "rhythmCV": 50,
+        "delRatio": 18,
+        "pausePer10": 2
+      },
+      "opts": {
+        "who": "同學甲#R2",
+        "text": "明天下午三點見",
+        "sessionRefs": []
+      },
+      "expected": {
+        "rel": {
+          "relSpd": 1.38,
+          "relDw": 1.09,
+          "cv": 50,
+          "delPct": 18,
+          "pause10": 2,
+          "hasValidDwell": true
+        },
+        "rhythmProbs": {
+          "真心開心": 0,
+          "平靜自然": 0,
+          "冷淡嘲諷": 8,
+          "激動生氣": 0,
+          "放棄委屈": 92
+        }
+      },
+      "trained": true
+    },
+    {
+      "metrics": {
+        "msPerChar": 370,
+        "meanDwell": 100,
+        "rhythmCV": 40,
+        "delRatio": 4,
+        "pausePer10": 1.5
+      },
+      "opts": {
+        "who": "同學甲#R2",
+        "text": "明天下午三點見",
+        "sessionRefs": []
+      },
+      "expected": {
+        "rel": {
+          "relSpd": 1.16,
+          "relDw": 1.09,
+          "cv": 40,
+          "delPct": 4,
+          "pause10": 1.5,
+          "hasValidDwell": true
+        },
+        "rhythmProbs": {
+          "真心開心": 0,
+          "平靜自然": 4,
+          "冷淡嘲諷": 90,
+          "激動生氣": 0,
+          "放棄委屈": 6
+        }
+      },
+      "trained": true
+    },
+    {
+      "metrics": {
+        "msPerChar": 140,
+        "meanDwell": null,
+        "rhythmCV": 20,
+        "delRatio": 0,
+        "pausePer10": 0
+      },
+      "opts": {
+        "who": "同學甲#R2",
+        "text": "hello there",
+        "sessionRefs": []
+      },
+      "expected": {
+        "rel": {
+          "relSpd": 0.44,
+          "relDw": 1,
+          "cv": 20,
+          "delPct": 0,
+          "pause10": 0,
+          "hasValidDwell": false
+        },
+        "rhythmProbs": {
+          "真心開心": 65,
+          "平靜自然": 2,
+          "冷淡嘲諷": 33,
+          "激動生氣": 0,
+          "放棄委屈": 0
+        }
+      },
+      "trained": true
+    },
+    {
+      "metrics": {
+        "msPerChar": 0,
+        "meanDwell": 5,
+        "rhythmCV": 0,
+        "delRatio": 0,
+        "pausePer10": 0
+      },
+      "opts": {
+        "who": "另一人",
+        "text": "明天下午三點見",
+        "sessionRefs": [
+          {
+            "msPerChar": 450,
+            "meanDwell": 100
+          }
+        ]
+      },
+      "expected": {
+        "rel": {
+          "relSpd": 1,
+          "relDw": 1,
+          "cv": 25,
+          "delPct": 0,
+          "pause10": 0,
+          "hasValidDwell": false
+        },
+        "rhythmProbs": {
+          "真心開心": 34,
+          "平靜自然": 62,
+          "冷淡嘲諷": 2,
+          "激動生氣": 2,
+          "放棄委屈": 0
+        }
+      },
+      "trained": true
+    }
+  ]
+}

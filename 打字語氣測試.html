@@ -4,10 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>打字節奏站</title>
-<link rel="stylesheet" href="共用.css?v=4.16">
-<script src="雲端設定.js?v=4.16"></script>
-<script src="打字共同模型.js?v=4.16"></script>
-<script src="共用.js?v=4.16"></script>
+<link rel="stylesheet" href="共用.css?v=4.17">
+<script src="雲端設定.js?v=4.17"></script>
+<script src="打字共同模型.js?v=4.17"></script>
+<script src="共用.js?v=4.17"></script>
+<script src="語音校正.js?v=4.17"></script>
+<script src="打字判讀.js?v=4.17"></script>
+<script src="打字流程.js?v=4.17"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -240,12 +243,13 @@
     .flow-preview, .mini-highlights { grid-template-columns:1fr; }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.16">
+<link rel="stylesheet" href="編排.css?v=4.17">
+<link rel="stylesheet" href="打字流程.css?v=4.17">
 </head>
 <body>
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">③</span><div class="page-heading-copy"><h1>打字節奏站</h1><span class="page-subtitle">打字藏得住心情嗎？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.16</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.17</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html"><i data-ic="wave"></i> ① 聲音校準室</a>
     <a href="index.html"><i data-ic="mic"></i> ② 話中有話實驗</a>
@@ -275,7 +279,7 @@
         <span>受測者資料</span>
         <span style="display:inline-flex;gap:4px">
           <button type="button" class="btn btn-sm" id="sideNextRound" style="min-height:24px;padding:1px 7px;font-size:12px" title="同一人測第 2 輪（自動加上 #R2 標記）">＋第2輪</button>
-          <button type="button" class="btn btn-sm" id="sideNextWho" style="min-height:24px;padding:1px 8px;font-size:12px" title="共用電腦換下一位同學">換人</button>
+          <button type="button" class="btn btn-sm" id="sideNextWho" style="min-height:24px;padding:1px 8px;font-size:12px" title="共用電腦換下一位使用者">換人</button>
         </span>
       </h2>
       <div class="side-form">
@@ -327,7 +331,7 @@
         </div>
         <div class="note" style="font-size:12px;line-height:1.5">
           1. 打完提示句按 <b>Enter</b> 送出（注音選字不會誤送）。<br>
-          2. 接著按數字鍵 <b>3 / 2 / 1</b> 免滑鼠直跳下一題。
+          2. 自己校正：<b>1</b>＝對、<b>2</b>＝不對（再按 <b>1–4</b> 選語氣）、<b>3</b>＝說不準，完成後按 <b>Enter</b> 下一回合。
         </div>
       </div>
     </details>
@@ -354,7 +358,7 @@
         <div class="pipe-row" style="width:100%;max-width:680px;margin-bottom:14px" aria-label="每回合操作流程">
         <div class="pipe-node">
           <span class="p-kicker">① 讀訊息</span>
-          <div class="p-main">看同學傳來的校園互動情境</div>
+          <div class="p-main">看對方傳來的校園互動情境</div>
         </div>
         <div class="pipe-arrow">→</div>
         <div class="pipe-node">
@@ -363,8 +367,8 @@
         </div>
         <div class="pipe-arrow">→</div>
         <div class="pipe-node accent">
-          <span class="p-kicker">③ 秒評下一題</span>
-          <div class="p-main">按數字鍵 <b>3 / 2 / 1</b> 自動接下題</div>
+          <span class="p-kicker">③ 自己校正</span>
+          <div class="p-main">按 <b>1／2／3</b> 校正，再按 <b>Enter</b> 繼續</div>
         </div>
       </div>
 
@@ -389,6 +393,8 @@
         <button type="button" class="quit-btn" id="quitSimBtn">結束模擬</button>
       </div>
       <div class="thin-prog"><i id="chatProgBar" style="width:0%"></i></div>
+      <nav class="vflow-bar" id="typingStepBar" aria-label="打字五步流程"></nav>
+      <p id="typingCalibrationLine" role="status" hidden></p>
 
       <div class="chat-feed" id="chatFeed" aria-live="polite"></div>
 
@@ -657,6 +663,7 @@ let simIndex = 0;
 let simSessionRecords = []; // 本輪剛收集到的紀錄
 let simTimers = [];
 let activeTrial = null;
+let typingActiveModel = null;
 
 try {
   const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
@@ -695,10 +702,10 @@ const fmt = (v, d = 1) => (v == null || Number.isNaN(v)) ? "—" : Number(v).toF
 const uidGen = () => "t_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
 
 function getBaseline(who, isDemo = false, pool = allRows()) {
-  let b = pool.filter(r => r.who === who && Boolean(r.isDemo) === Boolean(isDemo) && r.g === "B");
+  let b = pool.filter(r => r.who === who && Boolean(r.isDemo) === Boolean(isDemo) && r.g === "B" && (!r.emotionFeedback || (r.emotionFeedback === "fits" && r.confirmedEmotion === "平靜自然")));
   if (!b.length && /#R\d+$/i.test(String(who || ""))) {
     const baseWho = String(who).replace(/#R\d+$/i, "").trim();
-    b = pool.filter(r => String(r.who || "").replace(/#R\d+$/i, "").trim() === baseWho && Boolean(r.isDemo) === Boolean(isDemo) && r.g === "B");
+    b = pool.filter(r => String(r.who || "").replace(/#R\d+$/i, "").trim() === baseWho && Boolean(r.isDemo) === Boolean(isDemo) && r.g === "B" && (!r.emotionFeedback || (r.emotionFeedback === "fits" && r.confirmedEmotion === "平靜自然")));
   }
   if (!b.length) return null;
   const dwells = b.map(r => r.meanDwell).filter(v => v != null && v > 0);
@@ -973,14 +980,14 @@ function renderSideSimState() {
   $("layoutPreviewLabel").textContent = "對話預覽 · " + script.name;
   $("layoutPreviewText").textContent = script.partner + "：「" + script.turns[0].incoming[0] + "」";
   const me = whoNow();
-  const baseRows = realRows.filter(r => r.who === me && r.emo === "平靜基準" && r.msPerChar > 0);
+  const personalBase = TypingJourney.baseline(realRows, VoiceCore.sampleIdentity(me).participantId);
   const bp = $("baseStatusPill");
   if (bp) {
-    if (baseRows.length) {
-      const sp = Math.round(mean(baseRows.map(r => r.msPerChar)));
-      const dw = Math.round(mean(baseRows.map(r => r.meanDwell).filter(Boolean)) || 0);
+    if (personalBase) {
+      const sp = Math.round(personalBase.msPerChar);
+      const dw = Math.round(personalBase.meanDwell);
       bp.className = "base-pill ok";
-      bp.textContent = `✓ ${me}平靜基準：${sp} ms/字 · 停留 ${dw} ms`;
+      bp.textContent = `✓ 自己的平靜基準：${sp} ms/字 · 停留 ${dw} ms`;
     } else {
       bp.className = "base-pill";
       bp.textContent = "個人平靜基準：尚未建立（第 1 段自動建立）";
@@ -1022,6 +1029,15 @@ function renderSideSimState() {
         </div>`;
     }).join("");
   }
+}
+
+function updateTypingJourney(step) {
+  const labels = ['① 校準平常的打字', '② 看這回合的心情', '③ 打字', '④ 自己校正', '⑤ 打完看分析'];
+  const calibrated = TypingJourney.calibrationText(realRows, VoiceCore.sampleIdentity(whoNow()).participantId);
+  $("typingCalibrationLine").textContent = calibrated;
+  $("typingCalibrationLine").hidden = !calibrated;
+  $("typingStepBar").dataset.step = String(step);
+  $("typingStepBar").innerHTML = labels.map((label, i) => `<span class="vf-step ${i + 1 === step ? 'active' : ''}" ${i + 1 === step ? 'aria-current="step"' : ''}>${label}${i + 1 === step ? '<small>（目前）</small>' : i === 0 && calibrated ? '<small>✓</small>' : ''}</span>${i < 4 ? '<span class="vf-arr" aria-hidden="true">→</span>' : ''}`).join('');
 }
 
 function startSimulation() {
@@ -1075,6 +1091,7 @@ function runCurrentTurn() {
   $("chatProgress").textContent = `回合 ${simIndex + 1} / ${simQueue.length} · ${sc.name}`;
   $("chatProgBar").style.width = `${Math.round((simIndex / simQueue.length) * 100)}%`;
   renderSideSimState();
+  updateTypingJourney(turn.g === "B" ? 1 : 2);
 
   $("replyDock").innerHTML = `<div class="note" style="text-align:center;padding:12px 0">對方正在傳訊息…</div>`;
 
@@ -1114,7 +1131,9 @@ function renderCueHighlight(target, typed) {
 }
 
 function openReplyInput(turn, sc) {
+  updateTypingJourney(turn.g === "B" ? 1 : 2);
   $("replyDock").innerHTML = `
+    ${turn.g === "B" ? '<p class="typing-calibration-hint">這兩句是校準：像平常回訊息一樣打，不用演。之後每一回合都跟它比。</p>' : ""}
     <div class="target-cue">
       <div class="cue-head">
         <span class="tag ${turn.emo}">${EMO_META[turn.emo].short}</span>
@@ -1197,6 +1216,7 @@ function openReplyInput(turn, sc) {
     if (!activeTrial) return;
     activeTrial.snaps.push({ t: Math.round(now()), v: inp.value });
     if ($("cueText")) $("cueText").innerHTML = renderCueHighlight(turn.target, inp.value);
+    if (turn.g !== "B" && $("typingStepBar").dataset.step !== "3") updateTypingJourney(3);
   });
 
   $("chatSend").onclick = submitReply;
@@ -1218,10 +1238,10 @@ function submitReply() {
     who: whoNow(), ime: $("imeType").value, style: $("styleType").value, hand: $("styleType").value,
     id: turn.id, trialId: turn.id, scriptName: sc.name, g: turn.g, emo: turn.emo,
     target: turn.target, typed, typedText: typed,
-    immersion: 2, selfRating: 2, distracted: turn.g === "N", ...m, longPauses: m.pauseCount, keys, snaps
+    distracted: turn.g === "N", ...m, longPauses: m.pauseCount, keys, snaps
   };
 
-  // 自評後才保存與送出，避免把尚未選的預設值當成同學的心情標註。
+  // 自己校正後才保存與送出，不把劇本心情直接當成本人的標註。
   activeTrial = null;
 
   // 在對話窗顯示自己剛送出的訊息泡泡
@@ -1238,46 +1258,40 @@ function submitReply() {
     }, 320));
   }
 
-  // 換成超輕量 1 秒自評列（支援鍵盤按 3 / 2 / 1 秒選，雙手不必離開鍵盤！）
-  $("replyDock").innerHTML = `
-    <div class="rate-dock">
-      <span class="q">剛才回這句時，心情有帶入嗎？（可直接按數字鍵 3／2／1）</span>
-      <div class="rate-choices" id="quickRate">
-        <button type="button" class="btn btn-primary" data-val="3"><span class="kbd-hint" style="background:rgba(255,255,255,.22)">3</span>很入戲</button>
-        <button type="button" class="btn" data-val="2"><span class="kbd-hint">2</span>有一點</button>
-        <button type="button" class="btn" data-val="1"><span class="kbd-hint">1</span>純照打</button>
-      </div>
-      <label style="font-size:14px;color:var(--mute);cursor:pointer;margin-left:auto">
-        <input type="checkbox" id="quickDist" ${record.distracted ? "checked" : ""}> 剛才有分心／選字卡住
-      </label>
-    </div>`;
+  // 等對方接話完成，再開啟共用校正介面。
+  $("replyDock").innerHTML = '<p class="note">對方正在回應…</p>';
+  simTimers.push(setTimeout(() => showTypingCorrection(record, turn, sc), turn.after ? 360 : 0));
+}
 
-  const chooseRate = val => {
-    window.removeEventListener("keydown", onRateKey);
-    record.immersion = Number(val);
-    record.selfRating = Number(val);
+function showTypingCorrection(record, turn, sc) {
+  updateTypingJourney(4);
+  const correction = VoiceCorrection.render({}, record, TypingJourney.targetEmotion(record), {mode:"typing"});
+  $("replyDock").innerHTML = `<div id="quickRate">${correction.replace('</section>', `<label class="typing-distracted"><input type="checkbox" id="quickDist" ${record.distracted ? "checked" : ""}> 剛才有分心／選字卡住</label></section>`)}</div>`;
+  const card = $("quickRate").querySelector('[data-voice-correction]');
+  VoiceCorrection.bind(card, (value, confirmed) => {
+    if (!TypingJourney.feedback(record, value, confirmed)) return;
     record.distracted = Boolean($("quickDist")?.checked);
     realRows.push(record);
-    simSessionRecords.push(record);
+    // 重打只替換本輪這一列；原先不合格的校準仍留作紀錄，但不採用。
+    simSessionRecords[simIndex] = record;
     saveReal();
     updateNavBadge();
     ClassroomCloud.uploadRecord("typing", record);
-    appendChatEl(`<p class="community-eligibility" data-typing-eligibility="${esc(record.uid)}" role="status"></p>`);
+    updateTypingJourney(4);
+    const base = TypingJourney.baseline(realRows, record.participantId);
+    const comparison = TypingJourney.comparison(record, base);
+    const retry = turn.g === "B" && !TypingCommunityModel.baselineFor([record], record.participantId);
+    $("replyDock").innerHTML = `
+      <p data-typing-comparison>跟自己平常比：${esc(comparison)}</p>
+      <p class="community-eligibility" data-typing-eligibility="${esc(record.uid)}" role="status"></p>
+      ${retry ? '<p>這一回合不像平常，建議重打一次校準</p><button type="button" class="btn" id="typingRetryBtn">重打這一回合校準</button>' : ''}
+      <button type="button" class="btn btn-primary" id="typingContinueBtn">${simIndex + 1 >= simQueue.length ? "⑤ 看分析" : "下一回合"}（Enter）</button>`;
     updateTypingEligibilityLines();
-    $("replyDock").innerHTML = `<button type="button" class="btn btn-primary" id="typingContinueBtn">${simIndex + 1 >= simQueue.length ? "看這一輪小結" : "下一回合"}</button>`;
+    if (retry) $("typingRetryBtn").onclick = () => openReplyInput(turn, sc);
     $("typingContinueBtn").onclick = () => { simIndex++; runCurrentTurn(); };
     $("typingContinueBtn").focus();
-  };
-  const onRateKey = ev => {
-    if (!$("quickRate")) { window.removeEventListener("keydown", onRateKey); return; }
-    if (["1", "2", "3"].includes(ev.key)) { ev.preventDefault(); chooseRate(ev.key); }
-  };
-  window.addEventListener("keydown", onRateKey);
-
-  $("quickRate").onclick = e => {
-    const btn = e.target.closest("button[data-val]");
-    if (btn) chooseRate(btn.dataset.val);
-  };
+  }, {keyboard:true, once:true});
+  card.querySelector('[data-emotion-feedback="fits"]').focus();
 }
 
 function updateTypingEligibilityLines() {
@@ -1285,7 +1299,7 @@ function updateTypingEligibilityLines() {
     const record = realRows.find(r => r.uid === el.dataset.typingEligibility);
     const result = TypingCommunityModel.eligibility(record, realRows);
     el.textContent = result.eligible ? "✓ 這筆符合全班準則的採用條件"
-      : record?.g === "B" && result.reason === "還沒有平靜基準" ? "這一回合是同學的平靜基準；再打一回合基準後，它也會算成一筆平靜樣本。"
+      : record?.g === "B" && result.reason === "還沒有平靜基準" ? "校準中"
       : `✗ 這筆不會被採用：${result.reason}`;
   }
 }
@@ -1296,9 +1310,30 @@ async function updateTypingClassProgress() {
   try {
     const data = await ClassroomCloud.fetchCommunityModel();
     if (el !== $("typingClassProgress")) return;
+    if (data.ok && TypingCommunityModel.accepts(data.typing?.model)) typingActiveModel = data.typing.model;
+    renderTypingAnalysis();
     const progress = TypingCommunityUI.progress(data.typing, data.typing?.model, Boolean(data.ok));
     el.textContent = `${progress.summary}${progress.online ? `｜${progress.text}` : ""}`;
   } catch(e) { el.textContent = "目前沒有連線，看不到全班打字進度"; }
+}
+
+function typingRoundComplete() {
+  return simQueue.length > 0 && simSessionRecords.length === simQueue.length && simSessionRecords.every(Boolean);
+}
+
+function renderTypingAnalysis() {
+  const el = $("typingAnalysis");
+  if (!el || !typingRoundComplete()) return;
+  const rows = simSessionRecords.map((record, index) => ({record, index, analysis:TypingJourney.analyze(record, realRows, typingActiveModel)}));
+  const count = rows.filter(r => r.analysis.agrees).length;
+  el.innerHTML = `<p>這一輪「劇本心情／機器讀到的／我的校正」三者一致的有 <b>${count}／${rows.length} 回合</b>。</p>
+    <div class="typing-analysis-scroll" role="region" aria-label="每回合分析表，可左右捲動" tabindex="0">
+    <table><thead><tr><th scope="col">回合</th><th scope="col">對方說的話（短）</th><th scope="col">劇本心情</th><th scope="col">機器讀到的</th><th scope="col">我的校正</th><th scope="col">跟平常比（三個數字）</th></tr></thead>
+    <tbody>${rows.map(({record, index, analysis:a}) => {
+      const incoming = TURN_MAP.get(record.id)?.incoming?.join(' ') || '';
+      return `<tr><th scope="row">${index + 1}${a.agrees ? '' : '<small class="typing-mismatch">三者不一致</small>'}</th><td title="${esc(incoming)}">${esc(incoming.slice(0, 24))}${incoming.length > 24 ? '…' : ''}</td><td>${esc(record.emo)}<small>${esc(a.target)}</small></td><td>${esc(a.machine)}<small>${a.source}</small></td><td>${esc(a.correction)}</td><td>${esc(a.comparison)}</td></tr>`;
+    }).join('')}</tbody></table></div>
+    <p class="note">長停頓依這句字數換算平常次數；刪改顯示比例差（百分點）。</p>`;
 }
 
 function finishSimulation() {
@@ -1308,27 +1343,29 @@ function finishSimulation() {
   $("simChat").hidden = true;
   $("simDone").hidden = false;
   renderSideSimState();
+  updateTypingJourney(5);
 
   const recs = simSessionRecords;
-  const totalKeys = recs.reduce((s, r) => s + r.keyCount, 0);
-
+  const completed = typingRoundComplete();
   $("simDone").innerHTML = `
-    <h2>${icon("check")} 謝謝 ${esc(whoNow())}！本次情境對話模擬已完成</h2>
-    <p class="note" style="font-size:16px;margin:0 0 18px;line-height:1.6">
-      系統已安全保存你剛才 <b>${recs.length} 段對話回覆</b>（共 ${totalKeys} 次按鍵）的打字節奏資料。<br>
-      如果你是在自己的電腦作答，請匯出紀錄檔交給老師彙整；如果是共用電腦，可直接換下一位同學開始。
-    </p>
+    <h2>${completed ? '⑤ 看分析' : '本輪已結束'}</h2>
+    ${completed ? '' : `<p>已保存自己校正完成的 ${recs.length} 回合；打完本輪才看分析。</p>`}
+    <div id="typingAnalysis" ${completed ? '' : 'hidden'}></div>
     <p class="community-eligibility" role="status">這一輪 ${recs.filter(r => TypingCommunityModel.eligibility(r, realRows).eligible).length} 筆符合採用條件。</p>
     <p class="note" id="typingClassProgress" role="status">正在讀取全班打字進度…</p>
     <div class="setup-actions">
-      <button class="btn btn-primary btn-lg" id="doneExport">匯出我的紀錄檔（JSON 交給管理者）</button>
-      <button class="btn btn-lg" id="doneNextUser">下一位受試者開始</button>
+      <button class="btn btn-primary" id="doneRestart">再打一輪（保留校準）</button>
+      <a class="btn btn-primary" href="情緒對話機器人.html">接著到 ④ 小聆</a>
+      <button class="btn" id="doneExport">匯出我的紀錄檔（JSON 交給管理者）</button>
+      <button class="btn" id="doneNextUser">下一位受試者開始</button>
     </div>
     <div class="admin-footer-link">
       <span>管理者檢視：分析打字節奏、各情緒分布與數據科學模型</span>
       <button class="btn btn-sm" id="doneToAna">進入管理者後台 →</button>
     </div>`;
 
+  renderTypingAnalysis();
+  $("doneRestart").onclick = startSimulation;
   updateTypingClassProgress();
   $("doneToAna").onclick = () => {
     if (recs.length) inspectedUid = recs[recs.length - 1].uid;
@@ -2253,7 +2290,7 @@ $("log").onclick = e => {
 
 initFeatureSelects();
 updateNavBadge();
-ClassroomCloud.mountHeaderCloudUI();
+ClassroomCloud.mountHeaderCloudUI({address:"self"});
 renderSideSimState();
 if (realRows.length) syncTypingFile();
 </script>
