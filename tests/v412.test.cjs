@@ -28,8 +28,8 @@ test('四頁共用三句中性台詞，單一 h1、步驟徽章、副標及統�
     assert.equal((html.match(/<h1(?:\s|>)/g)||[]).length,1,file);
     assert.match(html,new RegExp(`<span class="page-step-badge" aria-hidden="true">${['①','②','③','④'][i]}</span>`));
     assert.match(html,/<span class="page-subtitle">[^<]+？<\/span>/);
-    assert(html.includes('共用.js?v=4.14'));
-    for(const m of html.matchAll(/(?:src|href)="[^"?]+\.(?:js|css)\?v=([^"]+)"/g)) assert.equal(m[1],'4.14');
+    assert(html.includes('共用.js?v=4.15'));
+    for(const m of html.matchAll(/(?:src|href)="[^"?]+\.(?:js|css)\?v=([^"]+)"/g)) assert.equal(m[1],'4.15');
     for(const line of lines) assert(!html.includes(line),'台詞不可在各頁複製一份');
     assert(!html.includes(['心情','錄音站'].join('')));
     assert.doesNotMatch(html,/6\s*秒|六秒/);
@@ -69,7 +69,7 @@ test('既存六秒基準沿用原格式，無需重錄，仍可通過麥克風�
 test('話中有話實驗：四段提詞依序顯示，情境只留名稱與對方台詞',()=>{
   const html=read('index.html');
   const dock=html.slice(html.indexOf('<div class="voice-dock acting-dock">'),html.indexOf('<!-- ===== 視圖二'));
-  assert.deepEqual([...dock.matchAll(/<h2 class="cue-label"[^>]*>([^<]+)<\/h2>/g)].map(m=>m[1]),['情境','這次要演的心情','台詞','演法提示']);
+  assert.deepEqual([...dock.matchAll(/<h2 class="cue-label"[^>]*>([^<]+)<\/h2>/g)].map(m=>m[1]),['② 選情境與語氣','這次要用的語氣','台詞','演法提示']);
   assert.doesNotMatch(dock,/class="step-num"|想演的心情/);
   assert.match(html,/\$\("cueContext"\)\.textContent = sc\.name/);
   assert.match(html,/\$\("cueOpening"\)\.textContent = `「\$\{sc\.opening\}」`/);
@@ -93,8 +93,8 @@ for(const file of pages.slice(0,2)) test(`${file}：執行實際校準 handler�
     async close(){counts.closed++;}
   }
   const ac={...JSON.parse(read('tests/voice-fixtures.json'))[0].ac,totalDur:10,speechSpanSec:8};
-  Object.assign(scope,{busy:false,calBusy:false,micPending:false,Blob,MediaRecorder,AudioContext,
-    labLocked:()=>false,labWho:()=> '同學甲',labText:String,dispatchLab(){},focusLabStep(){},labState:{current:2},whoNow:()=> '同學甲',updateMicReadyUI(){},updateActingTip(){},renderPromptDock(){},pendingCorrections:new Map(),
+  Object.assign(scope,{busy:false,calBusy:false,micPending:false,mediaRecorder:null,Blob,MediaRecorder,AudioContext,
+    labLocked:()=>false,labWho:()=> '同學甲',labText:String,dispatchLab(){},focusLabStep(){},labState:{current:2},whoNow:()=> '同學甲',updateMicReadyUI(){},updateActingTip(){},renderPromptDock(){},renderChatStepBar(){},pendingCorrections:new Map(),
     measureAudioAcoustics:()=>ac,analyzePhysicalAcoustics:()=>({metrics:ac}),
     setTimeout(cb,ms){assert.equal(ms,1000);ticks.push(get('calTxt').textContent);cb();}});
   v.getWarmMicStream=async()=>({});

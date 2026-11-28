@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>聲音校準室</title>
-<link rel="stylesheet" href="共用.css?v=4.14">
-<script src="雲端設定.js?v=4.14"></script>
-<script src="共同模型.js?v=4.14"></script>
-<script src="共用.js?v=4.14"></script>
-<script src="音檔/預設音檔庫.js?v=4.14"></script>
+<link rel="stylesheet" href="共用.css?v=4.15">
+<script src="雲端設定.js?v=4.15"></script>
+<script src="共同模型.js?v=4.15"></script>
+<script src="共用.js?v=4.15"></script>
+<script src="音檔/預設音檔庫.js?v=4.15"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -141,14 +141,14 @@
     .ac-3 { grid-template-columns:repeat(3,1fr); }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.14">
-<link rel="stylesheet" href="聲音校準流程.css?v=4.14">
-<script src="聲音校準流程.js?v=4.14"></script>
+<link rel="stylesheet" href="編排.css?v=4.15">
+<link rel="stylesheet" href="聲音校準流程.css?v=4.15">
+<script src="聲音校準流程.js?v=4.15"></script>
 </head>
 <body class="calibration-page">
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">①</span><div class="page-heading-copy"><h1>聲音校準室</h1><span class="page-subtitle">機器認得你平常的聲音嗎？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.14</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.15</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html" aria-current="page"><i data-ic="wave"></i> ① 聲音校準室</a>
     <a href="index.html"><i data-ic="mic"></i> ② 話中有話實驗</a>
@@ -365,7 +365,7 @@ let mediaRecorder = null, recStream = null, recChunks = [], liveCtx = null, live
 let micPending = false, waveGen = 0, recCancelled = false;
 let specPlayRaf = null;
 
-// ===== v4.14 five-step orchestration (no changes to saved record schema) =====
+// ===== v4.15 five-step orchestration (no changes to saved record schema) =====
 let labState = CalibrationFlow.initial();
 let labWhoKey = "";
 let labAudioUrl = null;
@@ -557,7 +557,7 @@ function syncProsodyServer() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.14 · ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.15 · ${j.count} 筆`;
     }).catch(() => {});
   }
 }

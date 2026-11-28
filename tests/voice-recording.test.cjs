@@ -68,7 +68,7 @@ for(const page of pages){
   ]){
    for(const prior of [false,true]){
     const result = await runHandler(page,{...ac,...change},{inputMode:'microphone'},prior);
-    assert.match(result.error.textContent,page.handler==='processAudioBlob'?/你.*請.*重新錄製/:/同學.*請.*重新錄製/);
+    assert.match(result.error.textContent,page.file!=='情緒對話機器人.html'?/你.*請.*重新錄製/:/同學.*請.*重新錄製/);
     assert.equal(result.error.style.display,'block');
     assert.equal(result.ctx.busy,false);
     assert.equal(result.effects.closed,1);

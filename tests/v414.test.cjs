@@ -162,5 +162,6 @@ test('五張卡、來源欄位、鎖定提示與頁面專用樣式；其他頁�
   assert.match(extract('renderLabFlow'),/\.inert = state !== "active"/);
   assert.match(extract('focusLabStep'),/scrollIntoView/);assert.match(extract('focusLabStep'),/\.focus/);
   assert.match(read('聲音校準流程.css'),/prefers-reduced-motion:reduce/);
-  for(const f of ['index.html','打字語氣測試.html','情緒對話機器人.html']) assert.doesNotMatch(read(f),/聲音校準流程\.(js|css)/);
+  assert.doesNotMatch(read('index.html'),/聲音校準流程\.css/);
+  for(const f of ['打字語氣測試.html','情緒對話機器人.html']) assert.doesNotMatch(read(f),/聲音校準流程\.(js|css)/);
 });

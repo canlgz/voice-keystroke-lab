@@ -4,11 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>話中有話實驗</title>
-<link rel="stylesheet" href="共用.css?v=4.14">
-<script src="雲端設定.js?v=4.14"></script>
-<script src="共同模型.js?v=4.14"></script>
-<script src="共用.js?v=4.14"></script>
-<script src="音檔/預設音檔庫.js?v=4.14"></script>
+<link rel="stylesheet" href="共用.css?v=4.15">
+<script src="雲端設定.js?v=4.15"></script>
+<script src="共同模型.js?v=4.15"></script>
+<script src="共用.js?v=4.15"></script>
+<script src="聲音校準流程.js?v=4.15"></script>
+<script src="話中有話流程.js?v=4.15"></script>
+<script src="音檔/預設音檔庫.js?v=4.15"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -222,12 +224,13 @@
     .inline-ref { display:none; }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.14">
+<link rel="stylesheet" href="編排.css?v=4.15">
+<link rel="stylesheet" href="話中有話流程.css?v=4.15">
 </head>
 <body>
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">②</span><div class="page-heading-copy"><h1>話中有話實驗</h1><span class="page-subtitle">機器聽得出你的真心話嗎？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.14</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.15</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html"><i data-ic="wave"></i> ① 聲音校準室</a>
     <a href="index.html" aria-current="page"><i data-ic="mic"></i> ② 話中有話實驗</a>
@@ -254,36 +257,18 @@
     <!-- 左卡 1：受測者代稱 ＋ AI 模型 ＋ 個人平靜音準 -->
     <section class="side-card">
       <h2>
-        <span>同學代稱與個人校準</span>
+        <span>你的代稱</span>
         <span class="mini-stat" id="sideStat">尚未測試</span>
       </h2>
       <div class="who-row">
         <input type="text" id="who" value="同學甲" maxlength="24" aria-label="受測者代稱">
         <button type="button" class="btn btn-sm" id="nextRoundBtn" title="同一人測第 2 輪（保留你的平靜音準，自動標記 #R2 方便對照）">＋第2輪</button>
-        <button type="button" class="btn btn-sm" id="nextWho" title="同一台共用電腦換下一位同學並產生新代號">換人</button>
+        <button type="button" class="btn btn-sm" id="nextWho" title="同一台共用電腦換下一位使用者並產生新代號">換人</button>
       </div>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11.5px;color:var(--mute);margin-bottom:6px">
         <span>課堂：<b data-cloud-room-label style="color:var(--ink)">課堂實測</b></span>
-        <span style="color:#1e40af;font-weight:700">🎙️ 收集聲音檔＋數據</span>
+        <span style="color:#1e40af;font-weight:700">收集聲音檔＋數據</span>
       </div>
-
-
-
-      <div class="cal-bar" id="calBar">
-        <div class="cal-top">
-          <span class="cal-txt" id="calTxt">① 請先完成個人平靜校準</span>
-          <span class="cal-acts">
-            <button type="button" class="cal-btn" id="calRecBtn" title="用平常聲音連續念完下面三句，約 10 秒建立個人基準；換裝置後請重新校準">10秒校準</button>
-            <button type="button" class="cal-btn" id="calResetBtn" hidden>重設</button>
-          </span>
-        </div>
-        <details class="cal-script-fold" id="calScriptFold" open>
-          <summary>看校準台詞</summary>
-          <div class="cal-script" id="calScriptHint" data-calibration-script></div>
-        </details>
-      </div>
-
-
     </section>
 
     <!-- 左卡 2：常駐校園對話頻道清單 -->
@@ -359,8 +344,21 @@
         <button type="button" class="reset-btn" id="resetChatBtn">重開對話</button>
       </div>
 
-      <!-- 頂部簡潔 3 步視覺化操作流程導引 -->
+      <!-- 五步導引保留聊天主舞台，校準在對話上方。 -->
       <div class="vflow-bar" id="chatStepBar" aria-label="話中有話實驗流程"></div>
+      <div class="cal-bar" id="calBar">
+        <div class="cal-top">
+          <span class="cal-txt" id="calTxt">① 請先完成個人平靜校準</span>
+          <span class="cal-acts">
+            <button type="button" class="cal-btn" id="calRecBtn" title="用平常聲音連續念完下面三句，約 10 秒建立個人基準；換裝置後請重新校準">開始 10 秒校準</button>
+            <button type="button" class="cal-btn" id="calResetBtn" hidden>重設</button>
+          </span>
+        </div>
+        <details class="cal-script-fold" id="calScriptFold" open>
+          <summary>看校準台詞</summary>
+          <div class="cal-script" id="calScriptHint" data-calibration-script></div>
+        </details>
+      </div>
 
       <div class="chat-feed" id="chatFeed" aria-live="polite"></div>
 
@@ -370,17 +368,17 @@
           <button type="button" class="btn btn-sm" id="promptToggleBtn" aria-expanded="true" aria-controls="cueSituation cueEmotion scriptCueBox cuePerformance">收合提詞</button>
         </div>
         <section class="cue-section cue-situation" id="cueSituation" aria-labelledby="cueSituationLabel">
-          <h2 class="cue-label" id="cueSituationLabel">情境</h2>
+          <h2 class="cue-label" id="cueSituationLabel">② 選情境與語氣</h2>
           <p id="cueContext"></p>
           <p class="cue-opening"><b>對方剛說：</b><span id="cueOpening"></span></p>
         </section>
         <section class="cue-section cue-emotion" id="cueEmotion" aria-labelledby="cueEmotionLabel">
-          <h2 class="cue-label" id="cueEmotionLabel">這次要演的心情</h2>
+          <h2 class="cue-label" id="cueEmotionLabel">這次要用的語氣</h2>
           <div class="step-box">
           <div id="emoPickBar" style="display:flex;gap:5px;flex-wrap:wrap">
             <button type="button" class="emo-pick" data-emo="真心開心" aria-pressed="false">真心開心</button>
             <button type="button" class="emo-pick" data-emo="平靜自然" aria-pressed="false">平靜自然</button>
-            <button type="button" class="emo-pick" data-emo="冷淡嘲諷" aria-pressed="true">冷淡嘲諷</button>
+            <button type="button" class="emo-pick" data-emo="冷淡嘲諷" aria-pressed="false">冷淡嘲諷</button>
             <button type="button" class="emo-pick" data-emo="激動生氣" aria-pressed="false">激動生氣</button>
             <button type="button" class="emo-pick" data-emo="放棄委屈" aria-pressed="false">放棄委屈</button>
           </div>
@@ -409,7 +407,7 @@
 
 
         </div>
-        <div class="note" id="dockStatus" style="font-size:12px">同學先校準，再錄下完整句子，最後親自校正。合格的現場錄音與本人校正，會一起成為小聆的判斷準則。</div>
+        <div class="note" id="dockStatus" style="font-size:12px">你先校準，再錄下完整句子，最後親自校正。合格的現場錄音與本人校正，會一起成為小聆的判斷準則。</div>
         <div class="dock-err" id="dockErr"></div>
       </div>
     </section>
@@ -430,7 +428,7 @@
 
     <div class="tiles kpi-row" id="kpiRow"></div>
 
-    <h3>同學自認表達心情 vs. AI 主判情緒（混淆矩陣）</h3>
+    <h3>自己想表達的心情 vs. AI 主判情緒（混淆矩陣）</h3>
     <div id="cmBox"></div>
 
     <div class="io-row">
@@ -473,6 +471,11 @@ const SCENES = [
     defaultEmo: "冷淡嘲諷",
     refLine: "哇，你這次真的幫了超大的忙耶。",
     obliviousPositive: "「哈哈不客氣啦！我就說我超罩的吧，明天交給你講囉 😎」（只看字面稱讚，完全沒聽出你在酸他）",
+    replies: {
+      "冷淡嘲諷": "抱歉，你是在酸我都沒幫上忙吧？我現在把簡報重做。",
+      "激動生氣": "對不起，是我拖累大家，我馬上補好簡報，也一起上台講。",
+      "放棄委屈": "抱歉，讓你一個人扛到沒力了，剩下的簡報我來做。"
+    },
     samples: {
       "真心開心": "音檔/學生S1-真心.m4a",
       "平靜自然": "音檔/學生S1-平靜.m4a",
@@ -493,6 +496,11 @@ const SCENES = [
     defaultEmo: "激動生氣",
     refLine: "太誇張了吧，怎麼又是我們這組改時間！（或反話：好棒喔，又改一次。）",
     obliviousPositive: "「耶～看大家這麼配合真是太好了，那我們下週見囉 😊」（只看字面，完全沒察覺社員火大）",
+    replies: {
+      "冷淡嘲諷": "你是在酸我又改期吧？抱歉，我先把場地和時間確認好。",
+      "激動生氣": "抱歉，又改期打亂大家練習，我馬上確認場地再跟你商量。",
+      "放棄委屈": "練這麼久又改期，難怪你很累，抱歉，我來協調時間。"
+    },
     samples: {
       "真心開心": "音檔/學生S2-真心.m4a",
       "平靜自然": "音檔/學生S2-平靜.m4a",
@@ -513,6 +521,11 @@ const SCENES = [
     defaultEmo: "放棄委屈",
     refLine: "沒關係啦，剩下的我自己弄完就好。",
     obliviousPositive: "「好喔謝啦！我就知道你人最好，那我自己去買飲料慢慢逛囉 👋」（只聽字面『沒關係』就真走了）",
+    replies: {
+      "冷淡嘲諷": "你是在酸我只顧買飲料吧？抱歉，我留下來一起畫。",
+      "激動生氣": "對不起，不該把海報都丟給你，背景我現在來畫。",
+      "放棄委屈": "抱歉，你已經畫到沒力了，先休息，剩下的我來。"
+    },
     samples: {
       "真心開心": "音檔/學生S3-真心.m4a",
       "平靜自然": "音檔/學生S3-平靜.m4a",
@@ -533,6 +546,11 @@ const SCENES = [
     defaultEmo: "平靜自然",
     refLine: "自由講任何一句話，或試試微妙語氣：「嗯…應該還可以吧。」",
     obliviousPositive: "「聽起來你準備得很穩耶！那我不用擔心你了～」（只看字面『還可以』，沒聽出背後的猶豫或崩潰）",
+    replies: {
+      "冷淡嘲諷": "你是在反諷公式多到讀不完吧？要不要一起挑重點？",
+      "激動生氣": "公式多到很煩對吧？先喘口氣，我陪你拆開來看。",
+      "放棄委屈": "是不是讀到很無力了？休息一下，我陪你從一題開始。"
+    },
     samples: {
       "真心開心": "音檔/學生S4-真心.m4a",
       "平靜自然": "音檔/學生S4-平靜.m4a",
@@ -567,7 +585,7 @@ const LEGACY_OAI_KEY = "voice-oai-cfg-v1";
 let records = [];
 const audioUrlMap = new Map();
 let curSceneId = "S1";
-let pickedEmo = "冷淡嘲諷";
+let pickedEmo = "";
 let chatHistory = [];
 let currentView = "chat";
 let inspectedUid = null;
@@ -631,7 +649,7 @@ const syncLocalFile = () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.14 · ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.15 · ${j.count} 筆`;
     }).catch(() => {});
   }
 };
@@ -653,7 +671,7 @@ function measureAudioAcoustics(samples, sr, rawMetrics) {
 // 校園情境對話式情緒聽辨提示詞（支援雙音檔基準對照＋證據優先＋保留不確定性）
 function buildCampusPrompt(scene, ac, baseline, useDualAudio) {
   const histText = chatHistory.slice(-6).map(m =>
-    m.role === "assistant" ? `${scene.partner}：${m.text}` : `同學（前一句）：${m.text}`
+    m.role === "assistant" ? `${scene.partner}：${m.text}` : `你（前一句）：${m.text}`
   ).join("\n");
   const delta = baseline ? VoiceCore.formatBaselineDelta(ac, baseline) : null;
 
@@ -918,28 +936,15 @@ function localFallbackAnalyze(ac, scene, baseline, presetLine, isPreset = false,
   });
   const probs = scored.emo5;
   const neg = probs["冷淡嘲諷"] + probs["激動生氣"] + probs["放棄委屈"];
-  const replyMap = {
-    "冷淡嘲諷": "你是對這件事有些不滿，還是在開玩笑呢？可以多說一點嗎？",
-    "激動生氣": "你提到的安排似乎讓你很困擾。最希望先改哪一件事？",
-    "放棄委屈": "你說的事情聽起來不輕鬆。需要一起想想怎麼分擔嗎？",
-    "真心開心": "謝謝你告訴我！這件事對你來說感覺如何？",
-    "平靜自然": "好喔收到！聽起來進度滿穩的，有需要幫忙隨時跟我說一聲～"
-  };
   const top = EMOS.slice().sort((a, b) => probs[b] - probs[a])[0];
-  const negTop = ["冷淡嘲諷", "激動生氣", "放棄委屈"].sort((a, b) => probs[b] - probs[a])[0];
   const cleanStt = (sttText || "").trim();
-  const freeFormLocal = !isPreset && scene.id === "S4" && !presetLine && !cleanStt;
   const rawTranscript = presetLine
     || cleanStt
     || "（尚未取得實際逐字稿；可補填剛說的話）";
   const lexRes = VoiceCore.analyzeChineseLexical(presetLine || cleanStt, "emo5");
   const lexTop = EMOS.slice().sort((a, b) => lexRes.probs[b] - lexRes.probs[a])[0];
-  const literalReply = (neg >= 45 && (lexTop === "真心開心" || lexTop === "平靜自然"))
-    ? scene.obliviousPositive
-    : replyMap[lexTop];
   const engLabel = (cleanStt && !isPreset) ? "本機 Whisper＋聲學（v4.9）" : "內建聲學＋音高（DSP v4.9）";
   const hasConflict = lexRes.hasLexical && !["真心開心", "平靜自然"].includes(top) && neg >= 48 && (lexTop === "真心開心" || lexTop === "平靜自然");
-  const awareTop = ["真心開心", "平靜自然"].includes(top) ? negTop : top;
 
   return normalizeAiJson({
     vocal_evidence: scored.evidence,
@@ -952,9 +957,9 @@ function localFallbackAnalyze(ac, scene, baseline, presetLine, isPreset = false,
     lexical_conflict: hasConflict,
     tone_note: scored.vocalTone,
     read_the_room: neg >= 45 && !["真心開心", "平靜自然"].includes(top),
-    aware_reply: lexRes.hasLexical ? replyMap[lexTop] : "我還不確定你的意思，可以多說一點嗎？",
-    literal_reply: !lexRes.hasLexical ? "我還沒取得你實際說的文字，可以再說一句或補上文字嗎？" : replyMap[lexTop],
-    reply: replyMap[top]
+    aware_reply: ChatFlow.replyForEmotion(scene, top),
+    literal_reply: ChatFlow.literalReply(scene, lexTop, lexRes.hasLexical),
+    reply: ChatFlow.replyForEmotion(scene, top)
   }, engLabel, scored.deltaSummary, scene);
 }
 
@@ -1031,8 +1036,26 @@ function renderPresetList() {
   }).join("");
 }
 
-function renderChatStepBar(stage = 2) {
-  renderVoiceJourney($("chatStepBar"), pendingCorrections.size ? 3 : stage, VoiceCore.hasPersonalVoiceBaseline(VoiceCore.getVoiceBaseline(whoNow())));
+function renderChatStepBar() {
+  const current = ChatFlow.current({calibrated: VoiceCore.hasPersonalVoiceBaseline(VoiceCore.getVoiceBaseline(whoNow())),
+    target:pickedEmo, record:syncPromptCorrection.record, pending:pendingCorrections.size > 0, calibrating:calBusy});
+  const bar = $("chatStepBar");
+  const changed = bar.dataset.step !== String(current);
+  bar.dataset.step = String(current);
+  $("micBtn").setAttribute("aria-disabled", String(current !== 3));
+  bar.innerHTML = ChatFlow.journey(current, CalibrationFlow.example(syncPromptCorrection.record));
+  if (changed && current <= 3) focusChatStage(current);
+}
+
+function focusChatStage(step, root) {
+  const target = step === 1 ? $("calRecBtn") : step === 2 ? $("emoPickBar").querySelector("button") :
+    step === 3 ? $("micBtn") : step === 4 ? root?.querySelector('[data-emotion-feedback="fits"]') : root?.querySelector("[data-analysis-title]");
+  target?.focus({preventScroll:true});
+  if (root) {
+    const feed = $("chatFeed");
+    feed.scrollTo({top:feed.scrollTop + root.getBoundingClientRect().top - feed.getBoundingClientRect().top - 12,
+      behavior:window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
+  }
 }
 
 function renderPromptDock() {
@@ -1046,19 +1069,24 @@ function renderPromptDock() {
   $("promptToggleBtn").textContent = collapsed ? (justCorrected && !pendingCorrections.size ? "錄下一句" : "展開提詞") : "收合提詞";
   $("promptSummary").textContent = pendingCorrections.size
     ? "請先在上方完成校正，再錄下一句。"
-    : collapsed ? (justCorrected ? "✓ 這筆校正完成。看完結果，按「錄下一句」繼續。" : "提詞已收合，選好的心情仍保留。") : "選好心情，看著台詞錄下一句。";
+    : collapsed ? (justCorrected ? (CalibrationFlow.example(syncPromptCorrection.record) ? "示範／上傳分析已完成，不計入全班資料。按「錄下一句」繼續。" : "✓ 這筆校正完成。看完結果，按「錄下一句」繼續。") : "提詞已收合，選好的心情仍保留。") : "② 在左側選情境，再選這次要用的語氣。";
 }
 
 function syncPromptCorrection(rec) {
-  if (rec.inputMode !== "microphone") return;
+  syncPromptCorrection.record = rec;
+  if (rec.inputMode !== "microphone" || rec.isPreset) {
+    promptsCollapsed = true;
+    syncPromptCorrection.justCorrected = true;
+    renderPromptDock(); renderChatStepBar(); return;
+  }
   const hadPending = pendingCorrections.has(rec.uid);
-  if (["fits", "differs", "unsure"].includes(rec.emotionFeedback)) pendingCorrections.delete(rec.uid);
+  if (CalibrationFlow.corrected(rec)) pendingCorrections.delete(rec.uid);
   else pendingCorrections.set(rec.uid, rec);
-  // 新結果優先留空間給校正卡；校正完仍保持收合，讓同學先看結果與回覆，按「錄下一句」才展開提詞。
+  // 新結果優先留空間給校正卡；校正完仍保持收合，讓你先看結果與回覆，按「錄下一句」才展開提詞。
   if (!hadPending && pendingCorrections.has(rec.uid)) promptsCollapsed = true;
   syncPromptCorrection.justCorrected = hadPending && !pendingCorrections.size;
   renderPromptDock();
-  renderChatStepBar(2);
+  renderChatStepBar();
 }
 
 function updateActingTip() {
@@ -1068,26 +1096,29 @@ function updateActingTip() {
   const line = meta?.line || sc.refLine;
   $("cueContext").textContent = sc.name;
   $("cueOpening").textContent = `「${sc.opening}」`;
-  $("actingTip").textContent = `💡 自己錄音演法（${pickedEmo}）：${EMO_TIPS[pickedEmo] || ""}`;
+  $("actingTip").textContent = `自己錄音演法（${pickedEmo || "先選語氣"}）：${EMO_TIPS[pickedEmo] || ""}`;
   if ($("inlineRef")) $("inlineRef").textContent = `只做對答案標籤（AI 盲測不偷看）`;
   if ($("cueBadge")) {
     const isRec = mediaRecorder && mediaRecorder.state === "recording";
-    $("cueBadge").textContent = isRec ? "收音中・請念這句" : (sc.id === "S4" ? `參考例句（${pickedEmo}・可自由換詞）` : `建議台詞（${pickedEmo}）`);
+    $("cueBadge").textContent = isRec ? "收音中・請念這句" : (sc.id === "S4" ? `參考例句（${pickedEmo || "先選語氣"}・可自由換詞）` : `建議台詞（${pickedEmo || "先選語氣"}）`);
   }
   if ($("cueQuote")) $("cueQuote").textContent = sc.id === "S4" && !meta?.line ? line : `「${line}」`;
   if ($("cueSub")) $("cueSub").textContent = `${EMO_TIPS[pickedEmo] || ""}（看著台詞按下方藍色按鈕錄音；也可自由換詞講）`;
-  if ($("sampleBtn")) $("sampleBtn").innerHTML = `${icon("play")} 播「${pickedEmo}」範例`;
+  if ($("sampleBtn")) $("sampleBtn").innerHTML = `${icon("play")} 播「${pickedEmo || "冷淡嘲諷"}」範例`;
   if (!mediaRecorder || mediaRecorder.state !== "recording") {
     $("dockStatus").textContent = pendingCorrections.size
-      ? "③ 請先在上方完成本人校正，再錄下一句。"
-      : "同學先校準，再錄下完整句子，最後親自校正；大家的資料會共同教出小聆。";
+      ? "④ 請先在上方完成自己的校正，再錄下一句。"
+      : !VoiceCore.hasPersonalVoiceBaseline(VoiceCore.getVoiceBaseline(whoNow())) ? "① 請先在上方完成校準，不用演。"
+      : !pickedEmo ? "② 還沒選語氣：請選這次想表達的語氣，再開始錄音。" : "③ 語氣已選好，看著台詞錄下完整句子。";
   }
   renderPresetList();
-  renderChatStepBar(2);
+  renderChatStepBar();
 }
 
 function setPickedEmo(emo) {
-  pickedEmo = emo;
+  if (busy || calBusy || micPending || mediaRecorder?.state === "recording" || pendingCorrections.size) return;
+  pickedEmo = EMOS.includes(emo) ? emo : "";
+  syncPromptCorrection.record = null;
   document.querySelectorAll("#emoPickBar .emo-pick").forEach(b => {
     b.setAttribute("aria-pressed", String(b.dataset.emo === emo));
   });
@@ -1099,19 +1130,19 @@ function renderCalUI() {
   if (!bar) return;
   bar.classList.remove("rec-active");
   const base = VoiceCore.getVoiceBaseline(whoNow());
-  renderVoiceJourney($("chatStepBar"), pendingCorrections.size ? 3 : 2, VoiceCore.hasPersonalVoiceBaseline(base));
+  renderChatStepBar();
   if ($("calScriptFold")) $("calScriptFold").open = calBusy || !VoiceCore.hasPersonalVoiceBaseline(base);
   if (VoiceCore.hasPersonalVoiceBaseline(base)) {
     bar.className = "cal-bar ok";
-    txt.textContent = `✓ 已校準 (${base.meanF0}Hz / ${Math.round(base.rawMeanDb)}dB)`;
+    txt.textContent = `✓ 已校準｜平常音高 ${base.meanF0}Hz`;
     if (btn) btn.textContent = "重測";
-    if (hint) hint.innerHTML = VoiceCore.renderCalibrationScript("已沿用同學的個人基準；換裝置才需要重新校準。");
+    if (hint) hint.innerHTML = VoiceCore.renderCalibrationScript("已沿用自己的個人基準；換裝置才需要重新校準。", {address:"self"});
     rst.hidden = false;
   } else {
     bar.className = "cal-bar";
     txt.textContent = "① 請先完成個人平靜校準";
-    if (btn) btn.textContent = "10秒校準";
-    if (hint) hint.innerHTML = VoiceCore.renderCalibrationScript();
+    if (btn) btn.textContent = "開始 10 秒校準";
+    if (hint) hint.innerHTML = VoiceCore.renderCalibrationScript(undefined, {address:"self"});
     rst.hidden = true;
   }
 }
@@ -1147,6 +1178,7 @@ function setGlobalVocalWeight(w, syncLatest = true, persistNow = false) {
 }
 
 function startScene(sceneId) {
+  if (busy || calBusy || micPending) return;
   if (mediaRecorder && mediaRecorder.state === "recording") abortActiveRecording();
   stopPreviewAudio();
   curSceneId = sceneId;
@@ -1154,11 +1186,13 @@ function startScene(sceneId) {
   latestTurnUid = null;
   pendingCorrections.clear();
   promptsCollapsed = false;
+  syncPromptCorrection.record = null;
+  syncPromptCorrection.justCorrected = false;
   renderPromptDock();
   renderSceneGrid();
   const sc = SCENES.find(s => s.id === sceneId) || SCENES[0];
   renderCalUI();
-  setPickedEmo(sc.defaultEmo);
+  setPickedEmo("");
 
   $("chatAv").textContent = sc.av;
   $("chatAv").style.background = sc.avColor;
@@ -1184,7 +1218,7 @@ function appendChatHtml(html) {
   return el;
 }
 
-const IDLE_STATUS = "同學先完成個人校準，再選心情錄音；判讀出來後，請親自校正。";
+const IDLE_STATUS = "你先完成個人校準，再選心情錄音；判讀出來後，請親自校正。";
 
 function syncWaveCanvas(c) {
   const dpr = window.devicePixelRatio || 1;
@@ -1242,7 +1276,7 @@ function abortActiveRecording(customMsg) {
   stopStreamTracks();
   micPending = false;
   resetMicButtonUI();
-  renderChatStepBar(2);
+  renderChatStepBar();
   $("dockStatus").textContent = customMsg || IDLE_STATUS;
 }
 
@@ -1292,7 +1326,16 @@ async function toggleMic() {
     mediaRecorder.stop();
     return;
   }
-  if (!requireVoiceCalibration("microphone", whoNow(), $("dockErr"))) return;
+  if (!requireVoiceCalibration("microphone", whoNow(), $("dockErr"), {address:"self"})) return;
+  if (pendingCorrections.size) { focusChatStage(4, $("chatFeed").querySelector("[data-awaiting-correction]")); return; }
+  if (!EMOS.includes(pickedEmo)) {
+    $("dockErr").textContent = "還沒選這次要用的語氣，請先完成第 2 步。";
+    $("dockErr").style.display = "block";
+    focusChatStage(2); return;
+  }
+  syncPromptCorrection.record = null;
+  promptsCollapsed = false;
+  renderPromptDock();
   const recordingTarget = pickedEmo;
   stopWave();
   micPending = true;
@@ -1311,6 +1354,7 @@ async function toggleMic() {
     }
     recStream = stream;
     recChunks = [];
+    const recordingSuggestedLine = ChatFlow.suggestedLine(SCENES.find(s => s.id === curSceneId), recordingTarget, window.PRESET_AUDIO_META);
     const speechSess = VoiceCore.createBrowserSpeechSession();
     const mr = new MediaRecorder(recStream);
     mediaRecorder = mr;
@@ -1327,24 +1371,24 @@ async function toggleMic() {
       resetMicButtonUI();
       if (wasCancelled) {
         speechSess.abort();
-        renderChatStepBar(2);
+        renderChatStepBar();
         $("dockStatus").textContent = "已取消剛才的錄音，尚未送出。";
         return;
       }
       const browserSttText = await speechSess.finish();
       const blob = new Blob(chunks, { type: mime });
       if (durSec < 0.35 || blob.size < 400) {
-        renderChatStepBar(2);
-        $("dockStatus").textContent = "同學，這段錄音太短或未收到足夠的聲音資料，請重新錄製一句完整的話。這次不會新增紀錄或上傳。";
+        renderChatStepBar();
+        $("dockStatus").textContent = "你，這段錄音太短或未收到足夠的聲音資料，請重新錄製一句完整的話。這次不會新增紀錄或上傳。";
         return;
       }
-      await handleUserAudio(blob, "麥克風語音", { isPreset: false, inputMode: "microphone", intendedEmo: recordingTarget, browserSttText });
+      await handleUserAudio(blob, "麥克風語音", { isPreset: false, inputMode: "microphone", intendedEmo: recordingTarget, suggestedLine: recordingSuggestedLine, browserSttText });
     };
     recStart = performance.now();
     speechSess.start();
     mr.start();
     micPending = false;
-    renderChatStepBar(2);
+    renderChatStepBar();
     $("micBtn").disabled = false;
     $("micBtn").classList.add("rec");
     $("micBtn").textContent = "■ 講完了，送出（0.0s）";
@@ -1365,8 +1409,9 @@ async function toggleMic() {
 
 let calBusy = false;
 async function runQuickCalibration() {
-  if (busy || calBusy || micPending) return;
+  if (busy || calBusy || micPending || mediaRecorder?.state === "recording" || pendingCorrections.size) return;
   calBusy = true;
+  renderChatStepBar();
   $("calScriptFold").open = true;
   promptsCollapsed = false;
   renderPromptDock();
@@ -1376,11 +1421,11 @@ async function runQuickCalibration() {
   if (bar) bar.classList.add("rec-active");
   $("scriptCueBox").closest(".acting-dock").classList.add("calibrating");
   txt.textContent = "準備麥克風…";
-  if (hint) hint.innerHTML = VoiceCore.renderCalibrationScript("準備連續念完三句，約 10 秒。");
+  if (hint) hint.innerHTML = VoiceCore.renderCalibrationScript("準備連續念完三句，約 10 秒。", {address:"self"});
   if ($("scriptCueBox")) $("scriptCueBox").classList.add("rec-live");
   if ($("cueBadge")) $("cueBadge").textContent = "10秒個人聲音校準中";
-  if ($("cueQuote")) $("cueQuote").innerHTML = VoiceCore.renderCalibrationScript();
-  if ($("cueSub")) $("cueSub").textContent = VoiceCore.CAL_INSTRUCTION;
+  if ($("cueQuote")) $("cueQuote").innerHTML = VoiceCore.renderCalibrationScript(undefined, {address:"self"});
+  if ($("cueSub")) $("cueSub").textContent = voiceAddress(VoiceCore.CAL_INSTRUCTION, {address:"self"});
   try {
     const stream = await VoiceCore.getWarmMicStream();
     updateMicReadyUI();
@@ -1425,11 +1470,124 @@ async function runQuickCalibration() {
   }
 }
 
+function startNextChatLine(changeScene = false) {
+  if (busy || calBusy || pendingCorrections.size) return;
+  syncPromptCorrection.record = null;
+  syncPromptCorrection.justCorrected = false;
+  promptsCollapsed = false;
+  setPickedEmo("");
+  renderPromptDock();
+  if (changeScene) $("sceneGrid").querySelector("button")?.focus();
+  else focusChatStage(VoiceCore.hasPersonalVoiceBaseline(VoiceCore.getVoiceBaseline(whoNow())) ? 2 : 1);
+}
+
+function mountChatTurn(ecard, rec, sc) {
+  let analysisMounted = false, replied = false;
+  const applyTurnWeight = (w, syncGlobal = true, persistNow = false) => {
+    const clamped = Math.max(0, Math.min(100, Math.round(Number(w) || 0)));
+    const b = getRecordBlended(rec, clamped);
+    rec.vocalWeight = clamped;
+    rec.probs = b.probs;
+    rec.topEmo = b.topEmo;
+    rec.escalate = b.aware;
+    const replies = ChatFlow.replyComparison(rec, sc, b);
+    rec.literalReply = replies.literalReply;
+    // 保留舊紀錄語意：awareReply 是語氣軌回覆，reply 沿用 aware 分支選擇。
+    // 第 2 格獨立採用融合主判，不把自己的校正寫入機器回覆欄位。
+    rec.awareReply = ChatFlow.replyForEmotion(sc, b.vocTopEmo);
+    if (ChatFlow.canAnalyze(rec)) rec.confirmedReply = replies.confirmedReply;
+    rec.reply = b.aware ? rec.awareReply : rec.literalReply;
+    if (!ChatFlow.canAnalyze(rec)) {
+      ecard.innerHTML = ChatFlow.correction(rec, b);
+      const assessment = ecard.querySelector("[data-voice-correction]");
+      bindVoiceAssessment(assessment, (value, confirmed) => {
+        rec.emotionFeedback = value;
+        // 「對」永遠採用錄音前的目標，不能被機器結果或選單改寫。
+        rec.confirmedEmotion = value === "fits" ? rec.intendedEmo : confirmed;
+        applyTurnWeight(rec.vocalWeight, false, true);
+        saveRecords();
+        ClassroomCloud.uploadRecord("voice", rec);
+        syncPromptCorrection(rec);
+        focusChatStage(ChatFlow.canAnalyze(rec) ? 5 : 4, ecard);
+      }, {address:"self"});
+    } else {
+      if (!analysisMounted) {
+        ecard.innerHTML = ChatFlow.analysis(rec);
+        analysisMounted = true;
+        const rng = ecard.querySelector("[data-turn-range]");
+        rng.oninput = e => { rec.sliderMoves = (rec.sliderMoves || 0) + 1; applyTurnWeight(e.target.value); };
+        rng.onchange = e => { applyTurnWeight(e.target.value, true, true); ClassroomCloud.uploadRecord("voice", rec, {debounceMs:500}); };
+        ecard.querySelector("[data-turn-pills]").onclick = e => {
+          const btn = e.target.closest("button[data-w]");
+          if (!btn) return;
+          rec.sliderMoves = (rec.sliderMoves || 0) + 1;
+          applyTurnWeight(btn.dataset.w, true, true);
+          ClassroomCloud.uploadRecord("voice", rec, {debounceMs:500});
+        };
+        const lexical = ecard.querySelector("[data-turn-lexical]");
+        if (lexical) {
+          const bindLexical = (editing = false) => {
+            lexical.innerHTML = ChatFlow.lexicalEditor(rec, editing);
+            const lex = lexical.querySelector("[data-turn-lex-inp]");
+            const confirm = value => {
+              if (!ChatFlow.confirmLexical(rec, value, VoiceCore)) {
+                lexical.querySelector("[data-turn-lex-status]").textContent = "請輸入剛才實際說的話。";
+                lex.focus(); return;
+              }
+              applyTurnWeight(rec.vocalWeight, false, true);
+              // 語音泡泡同步顯示自己確認的字句（原始逐字稿欄位不改）。
+              let row = ecard.parentElement; while (row && !row.querySelector("[data-stt]")) row = row.parentElement;
+              if (row) row.querySelector("[data-stt]").textContent = `「${rec.lexicalText}」（自己確認）`;
+              saveRecords();
+              ClassroomCloud.uploadRecord("voice", rec, {debounceMs:500});
+              bindLexical();
+              lexical.querySelector("[data-turn-lex-edit]").focus();
+            };
+            const form = lexical.querySelector("[data-turn-lex-form]");
+            if (form) form.onsubmit = e => { e.preventDefault(); confirm(lex.value); };
+            const suggestion = lexical.querySelector("[data-turn-lex-suggest]");
+            if (suggestion) suggestion.onclick = () => confirm(rec.suggestedLine);
+            const edit = lexical.querySelector("[data-turn-lex-edit]");
+            if (edit) edit.onclick = () => { bindLexical(true); lexical.querySelector("[data-turn-lex-inp]").focus(); };
+          };
+          bindLexical();
+        }
+        ecard.querySelector("[data-fit]").onclick = e => {
+          const btn = e.target.closest("button[data-v]"); if (!btn) return;
+          rec.fitRating = btn.dataset.v; saveRecords(); ClassroomCloud.uploadRecord("voice", rec);
+          ecard.querySelectorAll(".fit-btn").forEach(el => el.setAttribute("aria-pressed", String(el.dataset.v === rec.fitRating)));
+        };
+        ecard.querySelector("[data-next-tone]").onclick = () => startNextChatLine();
+        ecard.querySelector("[data-next-scene]").onclick = () => startNextChatLine(true);
+        updateVoiceContribution(ecard, rec);
+      }
+      const heard = b.available ? b.topEmo : "說不準";
+      const corrected = CalibrationFlow.example(rec) ? "不需校正" : rec.emotionFeedback === "unsure" ? "說不準" : rec.confirmedEmotion;
+      ecard.querySelector("[data-conclusion]").innerHTML = [["自己想表達的",rec.intendedEmo || "未設定"],["機器聽到的",heard],["自己的校正",corrected]].map(([label,value]) => `<div><span>${label}</span><b>${esc(value)}</b></div>`).join("");
+      ecard.querySelector("[data-agreement]").textContent = CalibrationFlow.example(rec) ? "示範／上傳僅供比較，不計入全班資料。" : corrected === "說不準" ? "這次說不準，暫時無法確認是否一致。" : rec.intendedEmo === heard && heard === corrected ? "三者一致。" : "三者不一致，可以重聽聲音找線索。";
+      ecard.querySelector("[data-literal-reply]").textContent = replies.literalReply;
+      ecard.querySelector("[data-aware-reply]").innerHTML = `<small>文字線索 ${b.lexicalWeight}%／語氣線索 ${b.vocalWeight}%｜${esc(heard)}</small>${esc(replies.machineReply)}`;
+      ecard.querySelector("[data-confirmed-reply]").textContent = replies.confirmedReply;
+      ecard.querySelector("[data-conflict]").textContent = replies.conclusion;
+      ecard.querySelector("[data-baseline-comparison]").innerHTML = CalibrationFlow.comparison(rec.acoustics, rec.personalBaseline).map((value,i)=>`<div><span>${["音高","語速","起伏"][i]}</span><b>${esc(value)}</b></div>`).join("");
+      const rng = ecard.querySelector("[data-turn-range]"); rng.value = clamped; rng.style.background = VoiceCore.rangeTrackStyle(clamped);
+      ecard.querySelector("[data-weight-label]").textContent = `${clamped}%（文字 ${b.lexicalWeight}%／語氣 ${b.vocalWeight}%）`;
+      ecard.querySelectorAll("[data-turn-pills] button").forEach(el => el.setAttribute("aria-pressed", String(Number(el.dataset.w) === clamped)));
+      ecard.querySelector("[data-mini-bars]").innerHTML = EMOS.slice().sort((a,c)=>b.probs[c]-b.probs[a]).map(e=>`<div class="mini-bar-row"><span>${e}</span><div class="mini-bar-track"><div class="mini-bar-fill" style="width:${b.probs[e]}%;background:${EMO_COLOR[e]}"></div></div><b>${b.probs[e]}%</b></div>`).join("");
+      ecard.querySelector("[data-evidence]").textContent = [b.explain, ...(b.evidence?.reasons || [])].filter(Boolean).join("；");
+      if (!replied) { chatHistory.push({role:"assistant", text:rec.reply}); replied = true; }
+    }
+    if (syncGlobal) { vocalWeightPct = clamped; VoiceCore.saveDualWeight(clamped); renderSideWeightUI(clamped); }
+    scheduleSaveRecords(persistNow);
+  };
+  return applyTurnWeight;
+}
+
 async function handleUserAudio(blob, sourceLabel, opts = {}) {
   if (busy) return;
   busy = true;
   stopPreviewAudio();
-  renderChatStepBar(2);
+  renderChatStepBar();
   $("dockErr").style.display = "none";
   const sc = SCENES.find(s => s.id === curSceneId) || SCENES[0];
   const intendedEmo = opts.intendedEmo || pickedEmo;
@@ -1466,7 +1624,7 @@ async function handleUserAudio(blob, sourceLabel, opts = {}) {
     const prep = VoiceCore.prepareAudioForAI(audioBuf, 24000);
     const ac = measureAudioAcoustics(prep.trimmedSamples, prep.sr, prep.rawMetrics);
     if (opts.inputMode === "microphone" && !opts.isPreset) {
-      const advice = VoiceCore.getMicRerecordAdvice(VoiceCore.scoreContinuousProsody(ac).evidence);
+      const advice = VoiceCore.getMicRerecordAdvice(VoiceCore.scoreContinuousProsody(ac).evidence, {address:"self"});
       if (advice.shouldRerecord) {
         botTyping.remove();
         userRow.remove();
@@ -1474,7 +1632,7 @@ async function handleUserAudio(blob, sourceLabel, opts = {}) {
         $("dockErr").textContent = advice.message;
         $("dockErr").style.display = "block";
         $("dockStatus").textContent = advice.message;
-        renderChatStepBar(2);
+        renderChatStepBar();
         return;
       }
     }
@@ -1507,7 +1665,6 @@ async function handleUserAudio(blob, sourceLabel, opts = {}) {
 
     userRow.querySelector("[data-stt]").textContent = `「${res.transcript}」`;
     const uid = uidGen();
-    const negGroup = new Set(["冷淡嘲諷", "激動生氣", "放棄委屈"]);
     const rec = {
       uid,
       ...VoiceCore.sampleIdentity(whoNow(), baseline),
@@ -1519,6 +1676,7 @@ async function handleUserAudio(blob, sourceLabel, opts = {}) {
       sourceLabel,
       contextBefore: chatHistory[chatHistory.length - 1]?.text || sc.opening,
       intendedEmo,
+      suggestedLine: opts.suggestedLine || "",
       topEmo: res.topEmo,
       probs: res.probs,
       vocalWeight: vocalWeightPct,
@@ -1543,218 +1701,29 @@ async function handleUserAudio(blob, sourceLabel, opts = {}) {
       fitRating: null
     };
 
-    const ecard = userRow.querySelector("[data-ecard]");
-    ecard.innerHTML = `
-      <div data-voice-assessment></div>
-      <details class="more-fold voice-advanced"><summary>示範與進階（不計入全班資料）</summary><div class="fold-body">
-      <div class="verdict-row" data-verdict-row style="margin-bottom:5px">
-        <div data-verdict-left style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"></div>
-        <div class="dm-presets" data-turn-pills>
-          <button type="button" class="dm-pill" data-w="0">純字 0%</button>
-          <button type="button" class="dm-pill" data-w="65">起始 65%</button>
-          <button type="button" class="dm-pill" data-w="100">純音 100%</button>
-        </div>
-      </div>
-      <div class="compact-mixer" aria-label="文字內容與聲音語調權重滑桿">
-        <div class="dm-slider-row">
-          <span class="dm-side lex" data-lex-lbl></span>
-          <input type="range" class="dm-range" data-turn-range min="0" max="100" step="1" value="${vocalWeightPct}" aria-label="聲音語調權重百分比">
-          <span class="dm-side voc" data-voc-lbl></span>
-        </div>
-        <div class="cf-strip" aria-label="情緒融合精簡流程">
-          <span>文字 <b data-node-lex-w></b> <span data-node-lex></span></span>
-          <span class="cf-arr">＋</span>
-          <span>語調 <b data-node-voc-w></b> <span data-node-voc></span></span>
-          <span class="cf-arr">→</span>
-          <span data-node-blend></span>
-        </div>
-        <div class="cf-key" data-key-point></div>
-        ${!res.hasLexical ? `<input type="text" class="inline-lex-inp" data-turn-lex-inp placeholder="無金鑰自由講：補填剛說的句子即時測反差">` : ""}
-      </div>
-      <details class="more-fold">
-        <summary>展開 5 種情緒比例明細（${esc(res.engineLabel)}）</summary>
-        <div class="fold-body">
-          ${res.deltaSummary ? `<div style="font-size:12px;color:var(--accent);font-weight:600;margin-bottom:6px">基準對照：${esc(res.deltaSummary)}</div>` : ""}
-          <div style="font-size:12px;color:var(--mute);margin-bottom:6px" data-track-compare></div>
-          <div class="mini-bars" data-mini-bars></div>
-        </div>
-      </details></div></details>`;
-
     botTyping.remove();
     audioUrlMap.set(uid, audioUrl);
     records.push(rec);
     inspectedUid = uid;
-
     chatHistory.push({ role: "user", text: res.transcript, emo: res.topEmo });
-    chatHistory.push({ role: "assistant", text: res.reply });
-
-    const replyRow = appendChatHtml(`
-      <div class="msg-row ${res.aware ? "aware" : "bot"}">
-        <div class="mini-av ${res.aware ? "aware" : ""}" style="${res.aware ? "" : `background:${sc.avColor}`}" data-reply-av>${sc.av}</div>
-        <div class="msg-col">
-          <div class="bubble" data-reply-bubble>
-            <div data-reply-banner></div>
-            <div data-reply-text></div>
-          </div>
-          <div class="fit-bar" data-fit="${uid}">
-            <span>這句回應貼切嗎？</span>
-            <button type="button" class="fit-btn good" data-v="good">✓ 貼切</button>
-            <button type="button" class="fit-btn mid" data-v="mid">△ 普通</button>
-            <button type="button" class="fit-btn miss" data-v="miss">✕ 沒懂我</button>
-          </div>
-          <details class="more-fold" style="max-width:480px">
-            <summary>對照：只看字面的「木頭人」會怎麼回？</summary>
-            <div class="fold-body" style="font-size:12.5px;color:#475569">${esc(res.literalReply || sc.obliviousPositive)}</div>
-          </details>
-        </div>
-      </div>`);
-
-    const applyTurnWeight = (w, syncGlobal = true, persistNow = false) => {
-      const clamped = Math.max(0, Math.min(100, Math.round(Number(w) || 0)));
-      const b = getRecordBlended(rec, clamped);
-      rec.vocalWeight = clamped;
-      rec.probs = b.probs;
-      rec.topEmo = b.topEmo;
-      rec.escalate = b.aware;
-      rec.reply = b.aware ? rec.awareReply : rec.literalReply;
-
-      b.isExample = Boolean(rec.isPreset);
-      const assessment = ecard.querySelector("[data-voice-assessment]");
-      assessment.innerHTML = renderVoiceAssessment(b, rec, false, { correction: rec.inputMode === "microphone", targetEmotion: rec.intendedEmo });
-      updateVoiceContribution(assessment, rec);
-      bindVoiceAssessment(assessment, (value, confirmed) => {
-        rec.emotionFeedback = value;
-        rec.confirmedEmotion = confirmed;
-        saveRecords();
-        ClassroomCloud.uploadRecord("voice", rec);
-        updateVoiceContribution(assessment, rec);
-        syncPromptCorrection(rec);
-        $("dockStatus").textContent = pendingCorrections.size
-          ? "③ 請先在上方完成本人校正，再錄下一句。"
-          : "✓ 已記錄本人校正，可以選心情錄下一句。";
-      });
-      const isExactMatch = b.topEmo === intendedEmo;
-      const isDirMatch = negGroup.has(intendedEmo) === negGroup.has(b.topEmo);
-      ecard.querySelector("[data-verdict-left]").innerHTML = `<span style="font-size:12px;color:var(--mute)">原先設定：<b>${intendedEmo}</b> · 判讀是否吻合請見上方</span>`;
-
-      ecard.querySelector("[data-lex-lbl]").textContent = `文字 ${b.lexicalWeight}%`;
-      ecard.querySelector("[data-voc-lbl]").textContent = `語調 ${b.vocalWeight}%（設定 ${clamped}%）`;
-      const rngEl = ecard.querySelector("[data-turn-range]");
-      if (Number(rngEl.value) !== clamped) rngEl.value = clamped;
-      rngEl.style.background = VoiceCore.rangeTrackStyle(clamped);
-      ecard.querySelectorAll("[data-turn-pills] .dm-pill").forEach(p => {
-        p.classList.toggle("active", Number(p.dataset.w) === clamped);
-      });
-
-      ecard.querySelector("[data-node-lex-w]").textContent = `${b.lexicalWeight}%`;
-      ecard.querySelector("[data-node-lex]").innerHTML = `<span class="tag ${b.lexTopEmo}" style="font-size:11px;padding:1px 6px">${b.lexTopEmo}</span>`;
-      ecard.querySelector("[data-node-voc-w]").textContent = `${b.vocalWeight}%`;
-      ecard.querySelector("[data-node-voc]").innerHTML = `<span class="tag ${b.vocTopEmo}" style="font-size:11px;padding:1px 6px">${b.vocTopEmo}</span>`;
-      ecard.querySelector("[data-node-blend]").innerHTML = `<span class="tag ${b.topEmo}" style="font-size:11.5px;padding:1px 7px">結果：${b.topEmo} ${b.probs[b.topEmo]}%</span>${b.mismatch ? ` <span style="color:#b45309;font-weight:700">△線索反差</span>` : ""}`;
-
-      const keyEl = ecard.querySelector("[data-key-point]");
-      if (keyEl) {
-        keyEl.className = "cf-key";
-        keyEl.textContent = b.explain;
-      }
-
-      ecard.querySelector("[data-track-compare]").textContent =
-        `純文字 0% 主判：${b.lexTopEmo} (${rec.lexicalProbs[b.lexTopEmo]}%) ｜ 純語調 100% 主判：${b.vocTopEmo} (${rec.vocalProbs[b.vocTopEmo]}%)`;
-
-      const sortedEmos = EMOS.slice().sort((a1, a2) => b.probs[a2] - b.probs[a1]);
-      ecard.querySelector("[data-mini-bars]").innerHTML = sortedEmos.map(e => `
-        <div class="mini-bar-row">
-          <span>${e}</span>
-          <div class="mini-bar-track"><div class="mini-bar-fill" style="width:${b.probs[e]}%;background:${EMO_COLOR[e]}"></div></div>
-          <b style="text-align:right">${b.probs[e]}%</b>
-        </div>`).join("");
-
-      const showLiteralTrap = !b.aware && (b.mismatch || negGroup.has(b.vocTopEmo));
-      replyRow.className = `msg-row ${b.aware ? "aware" : "bot"}`;
-      const avEl = replyRow.querySelector("[data-reply-av]");
-      avEl.className = `mini-av ${b.aware ? "aware" : ""}`;
-      avEl.style.background = b.aware ? "" : sc.avColor;
-      const banEl = replyRow.querySelector("[data-reply-banner]");
-      if (b.aware) {
-        banEl.innerHTML = `<div style="font-size:12px;font-weight:700;color:#b45309;margin-bottom:3px">💡 ${esc(sc.partner)}讀懂空氣了（文字 ${100 - clamped}% × 語調 ${clamped}% → 察覺${esc(b.topEmo)}）</div>`;
-      } else if (showLiteralTrap) {
-        banEl.innerHTML = `<div style="font-size:12px;font-weight:700;color:#475569;margin-bottom:3px">🤖 目前偏看字面（語調僅 ${clamped}%）：${esc(sc.partner)}把字面話當真了！</div>`;
-      } else {
-        banEl.innerHTML = "";
-      }
-      replyRow.querySelector("[data-reply-text]").textContent = b.aware ? rec.awareReply : rec.literalReply;
-
-      if (syncGlobal) {
-        vocalWeightPct = clamped;
-        VoiceCore.saveDualWeight(clamped);
-        renderSideWeightUI(clamped);
-      }
-      scheduleSaveRecords(persistNow);
-    };
-
+    const ecard = userRow.querySelector("[data-ecard]");
+    const applyTurnWeight = mountChatTurn(ecard, rec, sc);
     turnControllers.set(uid, applyTurnWeight);
     latestTurnUid = uid;
     applyTurnWeight(vocalWeightPct, false, true);
-
-    // 首次自動將本則紀錄（含真人錄音 .wav 檔）送往課堂雲端試算表與資料夾
     ClassroomCloud.uploadRecord("voice", rec, {
       wav16kB64: wav16kUpload,
       fileTag: `${sc.id}_${intendedEmo}`
     });
-
-    const rng = ecard.querySelector("[data-turn-range]");
-    rng.oninput = e => {
-      rec.sliderMoves = (rec.sliderMoves || 0) + 1;
-      applyTurnWeight(e.target.value, true, false);
-    };
-    rng.onchange = e => {
-      applyTurnWeight(e.target.value, true, true);
-      ClassroomCloud.uploadRecord("voice", rec, { debounceMs: 500 });
-    };
-    ecard.querySelector("[data-turn-pills]").onclick = e => {
-      const btn = e.target.closest("button[data-w]");
-      if (btn) {
-        rec.sliderMoves = (rec.sliderMoves || 0) + 1;
-        applyTurnWeight(btn.dataset.w, true, true);
-        ClassroomCloud.uploadRecord("voice", rec, { debounceMs: 500 });
-      }
-    };
-    const turnLexInp = ecard.querySelector("[data-turn-lex-inp]");
-    if (turnLexInp) {
-      turnLexInp.oninput = e => {
-        const txt = e.target.value;
-        const lr = VoiceCore.analyzeChineseLexical(txt, "emo5");
-        rec.lexicalProbs = lr.probs;
-        rec.hasLexical = lr.hasLexical;
-        rec.lexicalNote = lr.lexSummary;
-        userRow.querySelector("[data-stt]").textContent = txt.trim() ? `「${txt.trim()}」` : `「${res.transcript}」`;
-        applyTurnWeight(rec.vocalWeight ?? vocalWeightPct, false, false);
-      };
-      turnLexInp.onchange = () => {
-        saveRecords();
-        ClassroomCloud.uploadRecord("voice", rec, { debounceMs: 500 });
-      };
-    }
-
-    replyRow.querySelector("[data-fit]").onclick = e => {
-      const btn = e.target.closest("button[data-v]");
-      if (!btn) return;
-      rec.fitRating = btn.dataset.v;
-      saveRecords();
-      ClassroomCloud.uploadRecord("voice", rec);
-      replyRow.querySelectorAll(".fit-btn").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === rec.fitRating)));
-    };
-
-    renderChatStepBar(3);
     syncPromptCorrection(rec);
-    $("dockStatus").textContent = "③ 機器判讀出來了，請同學先在結果卡選「對／不對／說不準」完成本人校正。";
-    if (rec.inputMode === "microphone") ecard.scrollIntoView({block:"start", behavior:"smooth"});
+    focusChatStage(ChatFlow.canAnalyze(rec) ? 5 : 4, ecard);
+
   } catch (err) {
     botTyping.remove();
     userRow.querySelector("[data-ecard]").innerHTML = `<div style="color:var(--bad);font-weight:600">分析失敗：${esc(err.message)}</div>`;
     $("dockErr").textContent = `呼叫失敗：${err.message}`;
     $("dockErr").style.display = "block";
-    renderChatStepBar(2);
+    renderChatStepBar();
   } finally {
     actx.close().catch(() => {});
     busy = false;
@@ -2065,6 +2034,8 @@ $("sceneGrid").onclick = e => {
 };
 $("resetChatBtn").onclick = () => startScene(curSceneId);
 $("promptToggleBtn").onclick = () => {
+  if (calBusy || mediaRecorder?.state === "recording") return;
+  if (syncPromptCorrection.justCorrected) { startNextChatLine(); return; }
   promptsCollapsed = !promptsCollapsed;
   syncPromptCorrection.justCorrected = false;
   renderPromptDock();
@@ -2186,8 +2157,8 @@ $("uploadInput").onchange = async e => {
   e.target.value = "";
 };
 
-$("sampleBtn").onclick = () => sendPresetForEmo(pickedEmo);
-$("previewBtn").onclick = () => togglePreviewPreset(pickedEmo);
+$("sampleBtn").onclick = () => sendPresetForEmo(pickedEmo || "冷淡嘲諷");
+$("previewBtn").onclick = () => togglePreviewPreset(pickedEmo || "冷淡嘲諷");
 
 $("presetList").onclick = e => {
   const prevBtn = e.target.closest("[data-preview-emo]");
@@ -2236,7 +2207,7 @@ $("oaiModel").value = aiCfg.oaiModel;
 $("rememberKey").checked = aiCfg.remember;
 $("navCount").textContent = records.length;
 renderProviderUI();
-ClassroomCloud.mountHeaderCloudUI();
+ClassroomCloud.mountHeaderCloudUI({address:"self"});
 drawIdleWave();
 startScene("S1");
 VoiceCore.autoUpgradeFileOrigin();

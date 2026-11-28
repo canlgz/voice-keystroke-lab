@@ -10,7 +10,7 @@ function harness() {
   const get = id => {
     if (!elements.has(id)) {
       const classes = new Set();
-      elements.set(id, {hidden:false, textContent:'', innerHTML:'',
+      elements.set(id, {hidden:false, dataset:{}, textContent:'', innerHTML:'',
         classList:{toggle(c,on){on ? classes.add(c) : classes.delete(c);},remove(c){classes.delete(c);},contains:c=>classes.has(c)},
         setAttribute(k,v){this[k]=v;}, closest(){return get('dock');},
         querySelectorAll(){return sections;}});
@@ -19,7 +19,7 @@ function harness() {
   };
   const sections = ['cueSituation','cueEmotion','scriptCueBox','cuePerformance'].map(get);
   const buttons = ['真心開心','平靜自然','冷淡嘲諷','激動生氣','放棄委屈'].map(emo=>({dataset:{emo},setAttribute(k,v){this[k]=v;}}));
-  const scope = {console, pendingCorrections:new Map(), promptsCollapsed:false, calBusy:false,
+  const scope = {console, CalibrationFlow:require('../聲音校準流程.js'), ChatFlow:require('../話中有話流程.js'), pickedEmo:'', busy:false, micPending:false, mediaRecorder:null, EMOS:['真心開心','平靜自然','冷淡嘲諷','激動生氣','放棄委屈'], focusChatStage(){}, pendingCorrections:new Map(), promptsCollapsed:false, calBusy:false,
     $:get, document:{querySelectorAll:()=>buttons}, whoNow:()=> '同學甲',
     VoiceCore:{getVoiceBaseline:()=>null,hasPersonalVoiceBaseline:b=>Boolean(b?.valid),renderCalibrationScript:()=>'<ol><li>共用台詞</li></ol>'},
     renderVoiceJourney(bar,stage,ready){bar.stage=ready ? stage : 1;}, updateActingTip(){}};
@@ -39,9 +39,9 @@ for (const feedback of ['fits','differs','unsure']) test(`現場錄音待校正�
   assert(sections.every(e=>e.hidden));
   assert(get('dock').classList.contains('awaiting-correction'));
   assert.match(get('promptSummary').textContent,/先在上方完成校正/);
-  assert.equal(get('chatStepBar').stage,3);
+  assert.equal(get('chatStepBar').dataset.step,'4');
   // 更新其他提示或校準 UI 時仍停在校正步驟。
-  s.renderChatStepBar(2);s.renderCalUI();assert.equal(get('chatStepBar').stage,3);
+  s.renderChatStepBar(2);s.renderCalUI();assert.equal(get('chatStepBar').dataset.step,'4');
   Object.assign(rec,{emotionFeedback:feedback,confirmedEmotion:feedback==='unsure'?'':'真心開心'});
   s.syncPromptCorrection(rec);
   // 校正完仍保持收合，讓同學先看結果；按鈕改為「錄下一句」，不再卡在校正提示。
@@ -50,7 +50,7 @@ for (const feedback of ['fits','differs','unsure']) test(`現場錄音待校正�
   assert(!get('dock').classList.contains('awaiting-correction'));
   assert.match(get('promptSummary').textContent,/校正完成/);
   assert.equal(s.pendingCorrections.size,0);
-  assert.equal(get('chatStepBar').stage,2);
+  assert.equal(get('chatStepBar').dataset.step,'5');
 });
 
 test('手動收合／展開及自動收合均保留已選心情；待校正仍能手動展開',()=>{
@@ -68,7 +68,7 @@ test('手動收合／展開及自動收合均保留已選心情；待校正仍�
   assert.deepEqual(buttons.filter(b=>b['aria-pressed']==='true').map(b=>b.dataset.emo),['放棄委屈']);
 });
 
-test('示範／上傳不觸發收合；多筆現場錄音須全部校正後才可錄下一句',()=>{
+test('示範／上傳不需校正，直接收成提詞列；多筆現場錄音須全部校正後才可錄下一句',()=>{
   const {scope:s,get}=harness();
   for(const inputMode of ['preset','upload']) s.syncPromptCorrection({uid:inputMode,inputMode});
   assert.equal(s.pendingCorrections.size,0);
@@ -76,7 +76,7 @@ test('示範／上傳不觸發收合；多筆現場錄音須全部校正後才�
   s.syncPromptCorrection(a);s.syncPromptCorrection(b);
   a.emotionFeedback='unsure';s.syncPromptCorrection(a);
   assert.equal(get('promptToggleBtn')['aria-expanded'],'false');
-  b.emotionFeedback='fits';s.syncPromptCorrection(b);
+  b.emotionFeedback='fits';b.confirmedEmotion='真心開心';s.syncPromptCorrection(b);
   assert.equal(get('promptToggleBtn').textContent,'錄下一句');
   assert(!get('dock').classList.contains('awaiting-correction'));
   b.emotionFeedback='';s.syncPromptCorrection(b);
@@ -93,7 +93,7 @@ test('已校準預設收合台詞；未校準、重設或校準中自動展開',
   assert.equal(get('calScriptFold').open,true);
   s.calBusy=false;s.VoiceCore.getVoiceBaseline=()=>null;s.renderCalUI();
   assert.equal(get('calScriptFold').open,true);assert.equal(get('calResetBtn').hidden,true);
-  assert.equal(get('calRecBtn').textContent,'10秒校準');
+  assert.equal(get('calRecBtn').textContent,'開始 10 秒校準');
 });
 
 test('實際三選一與 index callback 串接：未選心情不能完成不對，保存後才可錄下一句',()=>{
@@ -105,13 +105,13 @@ test('實際三選一與 index callback 串接：未選心情不能完成不對�
       || buttons.find(b=>selector===`[data-emotion-feedback="${b.dataset.emotionFeedback}"]`);
   }};
   const writes=[];
-  Object.assign(s,{assessment,rec:{uid:'same-live-uid',inputMode:'microphone'},
+  Object.assign(s,{assessment,rec:{uid:'same-live-uid',inputMode:'microphone',intendedEmo:'放棄委屈'}, ecard:{}, applyTurnWeight(){},
     saveRecords(){writes.push({...s.rec});},ClassroomCloud:{uploadRecord(){}},updateVoiceContribution(){}});
   const shared=fs.readFileSync(path.join(__dirname,'..','共用.js'),'utf8');
   vm.runInContext(shared.match(/function voiceAddress\([^)]*\) \{[\s\S]*?\n\}/)[0],s);
   vm.runInContext(shared.match(/const VOICE_EMOTIONS = .*;/)[0],s);
   vm.runInContext(shared.match(/function bindVoiceAssessment\([^)]*\) \{[\s\S]*?\n\}/)[0],s);
-  vm.runInContext(html.match(/bindVoiceAssessment\(assessment, \(value, confirmed\) => \{[\s\S]*?\n      \}\);/)[0],s);
+  vm.runInContext(html.match(/bindVoiceAssessment\(assessment, \(value, confirmed\) => \{[\s\S]*?\n      \}, \{address:"self"\}\);/)[0],s);
   s.syncPromptCorrection(s.rec);
   buttons[1].onclick();
   assert.equal(writes.length,0);assert.equal(get('promptToggleBtn')['aria-expanded'],'false');
