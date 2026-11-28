@@ -28,8 +28,8 @@ test('四頁共用三句中性台詞，單一 h1、步驟徽章、副標及統�
     assert.equal((html.match(/<h1(?:\s|>)/g)||[]).length,1,file);
     assert.match(html,new RegExp(`<span class="page-step-badge" aria-hidden="true">${['①','②','③','④'][i]}</span>`));
     assert.match(html,/<span class="page-subtitle">[^<]+？<\/span>/);
-    assert(html.includes('共用.js?v=4.13'));
-    for(const m of html.matchAll(/(?:src|href)="[^"?]+\.(?:js|css)\?v=([^"]+)"/g)) assert.equal(m[1],'4.13');
+    assert(html.includes('共用.js?v=4.14'));
+    for(const m of html.matchAll(/(?:src|href)="[^"?]+\.(?:js|css)\?v=([^"]+)"/g)) assert.equal(m[1],'4.14');
     for(const line of lines) assert(!html.includes(line),'台詞不可在各頁複製一份');
     assert(!html.includes(['心情','錄音站'].join('')));
     assert.doesNotMatch(html,/6\s*秒|六秒/);
@@ -94,7 +94,7 @@ for(const file of pages.slice(0,2)) test(`${file}：執行實際校準 handler�
   }
   const ac={...JSON.parse(read('tests/voice-fixtures.json'))[0].ac,totalDur:10,speechSpanSec:8};
   Object.assign(scope,{busy:false,calBusy:false,micPending:false,Blob,MediaRecorder,AudioContext,
-    whoNow:()=> '同學甲',updateMicReadyUI(){},updateActingTip(){},renderPromptDock(){},pendingCorrections:new Map(),
+    labLocked:()=>false,labWho:()=> '同學甲',labText:String,dispatchLab(){},focusLabStep(){},labState:{current:2},whoNow:()=> '同學甲',updateMicReadyUI(){},updateActingTip(){},renderPromptDock(){},pendingCorrections:new Map(),
     measureAudioAcoustics:()=>ac,analyzePhysicalAcoustics:()=>({metrics:ac}),
     setTimeout(cb,ms){assert.equal(ms,1000);ticks.push(get('calTxt').textContent);cb();}});
   v.getWarmMicStream=async()=>({});
@@ -116,7 +116,7 @@ for(const file of pages.slice(0,2)) test(`${file}：執行實際校準 handler�
   assert.deepEqual(ticks.map(s=>Number(s.match(/剩 (\d+) 秒/)[1])),[10,9,8,7,6,5,4,3,2,1]);
   assert.deepEqual(counts,{start:1,stop:1,closed:1});
   assert(v.hasPersonalVoiceBaseline(v.getVoiceBaseline('同學甲')));
-  assert.equal(get('calRecBtn').textContent,'重測');
+  assert.equal(get('calRecBtn').textContent,file==='index.html'?'重測':'開始 10 秒校準');
   assert.equal(get('calRecBtn').disabled,false);
   assert.equal(scope.calBusy,false);
   assert.match(get('calScriptHint').innerHTML,/已沿用/);

@@ -19,13 +19,17 @@ const ICON_PATHS = {
   sparkles:'<path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/>',
   checkCircle:'<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
 };
+// Opt-in wording only; all existing callers retain their original address.
+function voiceAddress(text, options = {}) {
+  return options.address === "self" ? String(text).replace(/每位同學/g, "每個人").replace(/同班同學/g, "同一班的人").replace(/同學/g, "你") : text;
+}
 const icon = name => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON_PATHS[name] || ""}</svg>`;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll("[data-ic]").forEach(el => el.outerHTML = icon(el.dataset.ic));
   document.querySelectorAll("[data-calibration-script]").forEach(el => {
-    el.innerHTML = VoiceCore.renderCalibrationScript();
+    el.innerHTML = VoiceCore.renderCalibrationScript(undefined, {address: el.dataset.address});
   });
   const header = document.querySelector("header.top");
   if (header && typeof ResizeObserver !== "undefined") {
@@ -47,8 +51,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const CAL_MIN_SPEECH_SEC = 5;
   const CAL_MIN_TOTAL_SEC = 8;
   const CAL_INSTRUCTION = "像平常跟同學講事情一樣念，不用演。這是之後每一筆錄音的比較基準。";
-  function renderCalibrationScript(status = "一次連續念完三句，約 10 秒。") {
-    return `<p class="cal-script-status">${esc(status)}</p><ol class="cal-script-lines">${CAL_SCRIPT_LINES.map(line => `<li>${esc(line)}</li>`).join("")}</ol><p class="cal-instruction">${CAL_INSTRUCTION}</p>`;
+  function renderCalibrationScript(status = "一次連續念完三句，約 10 秒。", options = {}) {
+    return `<p class="cal-script-status">${esc(status)}</p><ol class="cal-script-lines">${CAL_SCRIPT_LINES.map(line => `<li>${esc(line)}</li>`).join("")}</ol><p class="cal-instruction">${options.address === "self" ? "像平常講事情一樣念，不用演。這是之後每一句錄音的比較基準。" : CAL_INSTRUCTION}</p>`;
   }
 
   let warmStream = null;
@@ -1016,14 +1020,14 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // 純函式：呼叫端僅在直接麥克風來源套用，不攔截上傳檔或示範音檔。
-  function getMicRerecordAdvice(evidence) {
+  function getMicRerecordAdvice(evidence, options = {}) {
     const shouldRerecord = evidence?.valid === false;
     const reasons = shouldRerecord
       ? (evidence.reasons || []).filter(reason => reason !== "尚無個人平靜基準") : [];
     const reason = shouldRerecord ? (reasons.join("、") || "聲音資料不足") : "";
     return {
       shouldRerecord, reason,
-      message: shouldRerecord ? `同學，這段錄音無法分析（${reason}）。請靠近麥克風，以平常音量重新錄製一句完整的話。這次不會新增紀錄或上傳。` : ""
+      message: shouldRerecord ? `${options.address === "self" ? "你" : "同學"}，這段錄音無法分析（${reason}）。請靠近麥克風，以平常音量重新錄製一句完整的話。這次不會新增紀錄或上傳。` : ""
     };
   }
 
@@ -1285,7 +1289,7 @@ function renderVoiceAssessment(b, feedback = "", compact = false, options = {}) 
   const feedbackRecord = typeof feedback === "object" && feedback ? feedback : {emotionFeedback: feedback};
   const confirmedEmotion = feedbackRecord.confirmedEmotion || "";
   feedback = feedbackRecord.emotionFeedback || "";
-  if (options.correction) return renderVoiceCorrection(b, feedbackRecord, options.targetEmotion);
+  if (options.correction) return renderVoiceCorrection(b, feedbackRecord, options.targetEmotion, options);
   const e = b.evidence;
   const sound = !e ? "未提供品質量測" : e.valid ? "可用語音" : "需要重錄";
   const base = b.isExample ? "AI 示範，非個人錄音" : !e ? "未提供基準資訊" : e.calibrated ? "已比對個人基準" : "尚未校準";
@@ -1316,7 +1320,7 @@ function renderVoiceAssessment(b, feedback = "", compact = false, options = {}) 
   </section>`;
 }
 
-function bindVoiceAssessment(root, onFeedback) {
+function bindVoiceAssessment(root, onFeedback, options = {}) {
   if (root.querySelector("[data-voice-correction]")) {
     const fit = root.querySelector("[data-fit-emotion]");
     const different = root.querySelector("[data-confirmed-emotion]");
@@ -1325,7 +1329,7 @@ function bindVoiceAssessment(root, onFeedback) {
     const commit = value => {
       const confirmed = value === "fits" ? fit.value : value === "differs" ? different.value : "";
       if (value !== "unsure" && !VOICE_EMOTIONS.includes(confirmed)) {
-        status.textContent = "同學先從五類選出自己的心情，再按這個選項。";
+        status.textContent = voiceAddress("同學先從五類選出自己的心情，再按這個選項。", options);
         (value === "fits" ? fit : different).focus();
         return;
       }
@@ -1340,7 +1344,7 @@ function bindVoiceAssessment(root, onFeedback) {
     buttons.forEach(button => { button.onclick = () => commit(button.dataset.emotionFeedback); });
     const clear = () => {
       buttons.forEach(b => b.setAttribute("aria-pressed", "false"));
-      status.textContent = "已移除本人標註，請同學重新校正。";
+      status.textContent = voiceAddress("已移除本人標註，請同學重新校正。", options);
       onFeedback("", "");
     };
     fit.onchange = () => {
@@ -1393,22 +1397,23 @@ function renderVoiceJourney(bar, stage, calibrated) {
   };
 }
 
-function requireVoiceCalibration(inputMode, who, errorEl) {
+function requireVoiceCalibration(inputMode, who, errorEl, options = {}) {
   if (inputMode !== "microphone" || VoiceCore.hasPersonalVoiceBaseline(VoiceCore.getVoiceBaseline(who))) return true;
-  errorEl.textContent = "同學，這個代稱還沒有合格的個人平靜基準。請先在校準列按「10秒校準」，再開始錄音。";
+  errorEl.textContent = options.address === "self" ? "請先完成第 1 步：校準自己的聲音，再開始錄音。" : "同學，這個代稱還沒有合格的個人平靜基準。請先在校準列按「10秒校準」，再開始錄音。";
   errorEl.style.display = "block";
   const cal = document.getElementById("calBar");
-  cal?.scrollIntoView({behavior:"smooth", block:"center"});
+  const behavior = options.address === "self" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+  cal?.scrollIntoView({behavior, block:"center"});
   document.getElementById("calRecBtn")?.focus({preventScroll:true});
   return false;
 }
-function renderVoiceCorrection(b, record, targetEmotion) {
+function renderVoiceCorrection(b, record, targetEmotion, wording = {}) {
   // 目標只取錄音前的本人選擇；絕不從 b.label / topEmo 帶入。
   const target = VOICE_EMOTIONS.includes(targetEmotion) ? targetEmotion : "";
   const feedback = record.emotionFeedback || "";
   const confirmed = record.confirmedEmotion || "";
   const options = selected => '<option value="">請同學從五類選擇</option>' + VOICE_EMOTIONS.map(e => `<option value="${e}" ${e === selected ? 'selected' : ''}>${e}</option>`).join("");
-  return `<section class="voice-assessment voice-correction" data-voice-correction aria-label="本人一鍵校正">
+  return voiceAddress(`<section class="voice-assessment voice-correction" data-voice-correction aria-label="本人一鍵校正">
     <div class="va-title"><b>③ 由同學親自校正</b><span>機器可能猜錯</span></div>
     <p class="va-result">機器判讀：${esc(b.label)}<small>情緒比例是候選線索的占比，不是準確率。</small></p>
     <div class="correction-choices" role="group" aria-label="三選一本人校正">
@@ -1420,7 +1425,7 @@ function renderVoiceCorrection(b, record, targetEmotion) {
     <p class="community-eligibility" data-community-eligibility role="status"></p>
     <p class="community-note" data-voice-community-progress role="status">目前沒有連線，看不到全班進度</p>
     <details class="va-method"><summary>查看這次如何判斷</summary><p>${esc(b.explain || '')}</p></details>
-  </section>`;
+  </section>`, wording);
 }
 async function updateVoiceContribution(root, record) {
   const eligibility = root.querySelector("[data-community-eligibility]");
@@ -1889,6 +1894,7 @@ window.TypingCommunityUI = (() => {
           </div>
         </details>
       </div>`;
+    backdrop.innerHTML = voiceAddress(backdrop.innerHTML, opts);
     document.body.appendChild(backdrop);
 
     const openModal = () => {
@@ -1945,7 +1951,7 @@ window.TypingCommunityUI = (() => {
         msgEl.style.color = "var(--ok)";
         msgEl.textContent = `✓ 已複製學生專屬連結！全班點開即自動連到「${getClassCode()}」`;
       } catch (e) {
-        prompt("請複製以下課堂連結發給同學：", link);
+        prompt(voiceAddress("請複製以下課堂連結發給同學：", opts), link);
       }
     };
 

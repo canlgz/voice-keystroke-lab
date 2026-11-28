@@ -108,6 +108,7 @@ test('實際三選一與 index callback 串接：未選心情不能完成不對�
   Object.assign(s,{assessment,rec:{uid:'same-live-uid',inputMode:'microphone'},
     saveRecords(){writes.push({...s.rec});},ClassroomCloud:{uploadRecord(){}},updateVoiceContribution(){}});
   const shared=fs.readFileSync(path.join(__dirname,'..','共用.js'),'utf8');
+  vm.runInContext(shared.match(/function voiceAddress\([^)]*\) \{[\s\S]*?\n\}/)[0],s);
   vm.runInContext(shared.match(/const VOICE_EMOTIONS = .*;/)[0],s);
   vm.runInContext(shared.match(/function bindVoiceAssessment\([^)]*\) \{[\s\S]*?\n\}/)[0],s);
   vm.runInContext(html.match(/bindVoiceAssessment\(assessment, \(value, confirmed\) => \{[\s\S]*?\n      \}\);/)[0],s);

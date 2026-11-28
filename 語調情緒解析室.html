@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>聲音校準室</title>
-<link rel="stylesheet" href="共用.css?v=4.13">
-<script src="雲端設定.js?v=4.13"></script>
-<script src="共同模型.js?v=4.13"></script>
-<script src="共用.js?v=4.13"></script>
-<script src="音檔/預設音檔庫.js?v=4.13"></script>
+<link rel="stylesheet" href="共用.css?v=4.14">
+<script src="雲端設定.js?v=4.14"></script>
+<script src="共同模型.js?v=4.14"></script>
+<script src="共用.js?v=4.14"></script>
+<script src="音檔/預設音檔庫.js?v=4.14"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -141,12 +141,14 @@
     .ac-3 { grid-template-columns:repeat(3,1fr); }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.13">
+<link rel="stylesheet" href="編排.css?v=4.14">
+<link rel="stylesheet" href="聲音校準流程.css?v=4.14">
+<script src="聲音校準流程.js?v=4.14"></script>
 </head>
-<body>
+<body class="calibration-page">
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">①</span><div class="page-heading-copy"><h1>聲音校準室</h1><span class="page-subtitle">機器認得你平常的聲音嗎？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.13</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.14</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html" aria-current="page"><i data-ic="wave"></i> ① 聲音校準室</a>
     <a href="index.html"><i data-ic="mic"></i> ② 話中有話實驗</a>
@@ -169,44 +171,31 @@
       <h2><span>測試設定</span><span id="busyBadge" style="font-size:12px;color:var(--accent)">待命</span></h2>
 
       <div style="display:flex;align-items:center;gap:4px;margin-bottom:6px">
-        <input type="text" id="who" value="同學甲" maxlength="24" aria-label="受測者代稱" style="flex:1;min-width:0;font-size:13px;padding:3px 7px">
+        <input type="text" id="who" value="自己" maxlength="24" aria-label="受測者代稱" style="flex:1;min-width:0;font-size:13px;padding:3px 7px">
         <button type="button" class="btn btn-sm" id="labNextRound" style="min-height:26px;padding:2px 6px;font-size:11.5px;white-space:nowrap" title="同一人測第 2 輪（自動加 #R2 標記）">＋第2輪</button>
-        <button type="button" class="btn btn-sm" id="labNextWho" style="min-height:26px;padding:2px 6px;font-size:11.5px;white-space:nowrap" title="共用電腦換下一位同學">換人</button>
+        <button type="button" class="btn btn-sm" id="labNextWho" style="min-height:26px;padding:2px 6px;font-size:11.5px;white-space:nowrap" title="共用電腦換下一位使用者">換人</button>
         <span class="mini-stat" data-cloud-room-label style="font-size:11px;background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:2px 6px;white-space:nowrap">課堂實測</span>
       </div>
       <div style="font-size:11.5px;color:#1e40af;font-weight:700;margin-bottom:6px">錄音或上傳後，依雲端收集設定保存聲音與分析。</div>
 
-
-
-
-      <div class="cal-bar" id="calBar">
-        <div class="cal-top">
-          <span class="cal-txt" id="calTxt">① 請先完成個人平靜校準</span>
-          <span class="cal-acts">
-            <button type="button" class="cal-btn" id="calRecBtn" title="用平常聲音連續念完下面三句，約 10 秒建立個人基準">10秒校準</button>
-            <button type="button" class="cal-btn" id="calResetBtn" hidden>重設</button>
-          </span>
-        </div>
-        <div class="cal-script" id="calScriptHint" data-calibration-script></div>
-      </div>
-
-<div class="self-row">
-            <label for="selfTag">原本想表達的目標語氣（選填）：</label>
-            <select id="selfTag">
-              <option value="">還沒選（校正時由同學自己選）</option>
-              <option value="喜悅興奮">真心開心</option>
-              <option value="平靜中性">平靜自然</option>
-              <option value="反諷嘲弄">冷淡嘲諷</option>
-              <option value="憤怒激動">激動生氣</option>
-              <option value="委屈難過">放棄委屈</option>
-            </select>
-          </div>
-
-
     </section>
 
 
-<details class="side-fold voice-advanced"><summary>示範與進階（不計入全班資料）</summary><div class="side-fold-body"><p class="note">示範與上傳不計入全班資料；進階比較不會新增合格樣本。</p><div class="drop-zone" id="dropZone" role="button" tabindex="0" aria-label="點擊或拖放音訊檔案上傳">
+    <section class="side-card hist-card">
+      <h2>
+        <span>我的紀錄（<span id="histCount">0</span>）</span>
+        <span style="display:inline-flex;gap:4px">
+          <button type="button" class="btn btn-sm" id="pullProsodyBtn" style="min-height:22px;padding:0 6px;font-size:11px" title="從試算表拉取全班紀錄">全班</button>
+          <button type="button" class="btn btn-sm" id="exportCsvBtn" style="min-height:22px;padding:0 6px;font-size:11px">CSV</button>
+          <button type="button" class="btn btn-sm" id="clearHistBtn" style="min-height:22px;padding:0 6px;font-size:11px">清空</button>
+        </span>
+      </h2>
+      <p id="historyStatus" role="status"></p>
+      <div class="hist-list" id="histList">
+        <div class="note" style="font-size:12.5px">尚無紀錄。錄音或上傳聲音後會列在此處。</div>
+      </div>
+    </section>
+<details class="side-fold voice-advanced"><summary>示範與進階（不計入全班資料）</summary><div class="side-fold-body"><p id="advancedStatus" role="status"></p><p class="note">示範與上傳不計入全班資料；進階比較不會新增合格樣本。</p><div class="drop-zone" id="dropZone" role="button" tabindex="0" aria-label="點擊或拖放音訊檔案上傳">
         <b>點擊或拖放音訊檔上傳剖析</b>
         <span>.m4a / .wav / .mp3 / .webm（不限長度）</span>
       </div>
@@ -266,51 +255,80 @@
       </div>
     </section>
 </div></details>
-    <section class="side-card hist-card">
-      <h2>
-        <span>已剖析紀錄（<span id="histCount">0</span>）</span>
-        <span style="display:inline-flex;gap:4px">
-          <button type="button" class="btn btn-sm" id="pullProsodyBtn" style="min-height:22px;padding:0 6px;font-size:11px" title="從試算表拉取全班紀錄">☁️ 全班</button>
-          <button type="button" class="btn btn-sm" id="exportCsvBtn" style="min-height:22px;padding:0 6px;font-size:11px">CSV</button>
-          <button type="button" class="btn btn-sm" id="clearHistBtn" style="min-height:22px;padding:0 6px;font-size:11px">清空</button>
-        </span>
-      </h2>
-      <div class="hist-list" id="histList">
-        <div class="note" style="font-size:12.5px">尚無紀錄。錄音或上傳聲音後會列在此處。</div>
-      </div>
-    </section>
   </aside>
 
   <!-- ===== 右側主舞台：視覺化流程報告 ===== -->
-  <div class="main-stage sound-stage">
-    <nav class="vflow-bar voice-journey" id="voiceJourney" aria-label="校準、錄音、校正"></nav>
-    <section class="r-card layout-source">
-      <h2>聲音來源</h2>
-      <div class="cal-script calibration-cue" id="calibrationCue" hidden>
-        <div data-calibration-script></div>
-      </div>
+  <div class="main-stage sound-stage" id="calibrationStage"><nav id="voiceJourney" aria-label="五步聲音校準進度"></nav>
+<section class="voice-step" id="voiceStep1" data-state="pending" aria-labelledby="stepTitle1">
+      <div class="step-heading"><span class="step-number" aria-hidden="true">1</span>
+      <h2 id="stepTitle1" tabindex="-1">校準自己的聲音</h2><span class="step-status" id="stepStatus1">尚未開始</span></div>
+      <div class="step-summary" id="stepSummary1" hidden></div>
+      <button type="button" class="text-btn step-edit" hidden id="calResetBtn">重測</button>
+      <div class="step-body" id="stepBody1" hidden inert>
+      <div class="cal-bar" id="calBar">
+      <p id="calTxt" role="status">還沒校準：用平常的聲音念完下面三句。</p>
+      <div id="calScriptHint" class="cal-script" data-calibration-script data-address="self"></div>
+      <button type="button" class="btn btn-primary" id="calRecBtn">開始 10 秒校準</button>
+      <div id="calibrationCue" hidden role="status">保持平常音量，連續念完三句。</div>
+      <p id="calError" role="alert"></p></div></div>
+    </section>
+<section class="voice-step" id="voiceStep2" data-state="pending" aria-labelledby="stepTitle2">
+      <div class="step-heading"><span class="step-number" aria-hidden="true">2</span>
+      <h2 id="stepTitle2" tabindex="-1">決定自己想要的目標語氣</h2><span class="step-status" id="stepStatus2">尚未開始</span></div>
+      <div class="step-summary" id="stepSummary2" hidden></div>
+      <button type="button" class="text-btn step-edit" hidden data-edit-step="2">修改</button>
+      <div class="step-body" id="stepBody2" hidden inert>
+      <select id="selfTag" hidden aria-label="自己的目標語氣">
+              <option value="">請選目標語氣</option>
+              <option value="喜悅興奮">真心開心</option>
+              <option value="平靜中性">平靜自然</option>
+              <option value="反諷嘲弄">冷淡嘲諷</option>
+              <option value="憤怒激動">激動生氣</option>
+              <option value="委屈難過">放棄委屈</option>
+            </select>
+      <div id="targetOptions" class="target-options" role="group" aria-label="選擇自己的目標語氣"></div>
+      <p id="targetHint" role="status">先選一種這次想表達的語氣。</p>
+      <p>說什麼都可以，一句完整的話就好</p>
+      <button type="button" class="btn btn-primary" id="targetNextBtn" disabled>用這個語氣錄音</button>
+      <p id="targetError" role="alert"></p></div>
+    </section>
+<section class="voice-step" id="voiceStep3" data-state="pending" aria-labelledby="stepTitle3">
+      <div class="step-heading"><span class="step-number" aria-hidden="true">3</span>
+      <h2 id="stepTitle3" tabindex="-1">直接錄音，實際說出來</h2><span class="step-status" id="stepStatus3">尚未開始</span></div>
+      <div class="step-summary" id="stepSummary3" hidden></div>
+      <button type="button" class="text-btn step-edit" hidden data-edit-step="3">重錄</button>
+      <div class="step-body" id="stepBody3" hidden inert>
+      <p id="recordTarget"></p>
       <div class="rec-acts">
-        <button type="button" class="btn-mic" id="micBtn"><span class="mic-ready-dot" id="micReadyDot" hidden></span><i data-ic="mic"></i> 直接錄音剖析</button>
-        <button type="button" class="btn-cancel-rec" id="cancelRecBtn" hidden>✕ 取消</button>
-
-
-      </div>
-      <canvas class="mini-wave" id="liveWave" width="240" height="34" aria-label="即時收音波紋" hidden></canvas>
-
-      <div id="errMsg" style="margin-top:6px;font-size:12px;color:var(--bad);font-weight:600;display:none"></div>
+      <button type="button" class="btn-mic" id="micBtn"><span id="micReadyDot" hidden></span>開始錄音</button>
+      <button type="button" class="text-btn" id="cancelRecBtn" hidden>取消</button></div>
+      <p id="recordSeconds" role="timer">已錄 0.0 秒</p>
+      <canvas class="mini-wave" id="liveWave" width="600" height="60" aria-label="即時收音波紋" hidden></canvas>
+      <p id="processingStatus" role="status"></p>
+      <div id="errMsg" role="alert" style="display:none"></div></div>
     </section>
-    <section id="emptyState" class="empty-welcome">
-      <h2>先認識同學平常的聲音</h2>
-      <p>① 在個人校準列，用平常聲音連續念完三句，約十秒。<br>② 選好想演的語氣，再錄下完整句子。<br>③ 看完機器判讀，由同學親自校正。</p>
-      <p class="note">合格的現場錄音、機器偵測與本人校正，會共同成為小聆的判斷準則。只用代稱，不填真名。</p>
-      <a class="btn" href="index.html">接著到話中有話實驗</a>
-
+<section class="voice-step" id="voiceStep4" data-state="pending" aria-labelledby="stepTitle4">
+      <div class="step-heading"><span class="step-number" aria-hidden="true">4</span>
+      <h2 id="stepTitle4" tabindex="-1">自己校正</h2><span class="step-status" id="stepStatus4">尚未開始</span></div>
+      <div class="step-summary" id="stepSummary4" hidden></div>
+      <button type="button" class="text-btn step-edit" hidden data-edit-step="4">修改</button>
+      <div class="step-body" id="stepBody4" hidden inert>
+      <div id="voiceAssessment"></div></div>
     </section>
-
-    <div id="reportStageWrap" class="stage-shell" hidden>
-
-      <div id="reportStage" class="report-scroll"></div>
-    </div>
+<section class="voice-step" id="voiceStep5" data-state="pending" aria-labelledby="stepTitle5">
+      <div class="step-heading"><span class="step-number" aria-hidden="true">5</span>
+      <h2 id="stepTitle5" tabindex="-1">看分析波形</h2><span class="step-status" id="stepStatus5">尚未開始</span></div>
+      <div class="step-summary" id="stepSummary5" hidden></div>
+      <div class="step-body" id="stepBody5" hidden inert>
+      <p id="exampleNotice" hidden>示範／上傳：不計入全班資料，不需要校準與目標語氣。</p>
+      <div id="reportStageWrap" class="stage-shell" hidden>
+      <div id="reportStage" class="report-scroll"></div></div>
+      <p id="classProgress" role="status">目前沒有連線，看不到全班進度</p>
+      <div class="next-actions">
+      <button type="button" class="btn btn-primary" id="recordAgainBtn">再錄一句</button>
+      <a class="text-btn" href="index.html">接著到 ② 話中有話實驗</a></div></div>
+      <p id="emptyState">先完成校正，再看分析</p>
+    </section>
   </div>
 </main>
 
@@ -346,6 +364,150 @@ let saveSyncTimer = null;
 let mediaRecorder = null, recStream = null, recChunks = [], liveCtx = null, liveRaf = null, recStart = 0;
 let micPending = false, waveGen = 0, recCancelled = false;
 let specPlayRaf = null;
+
+// ===== v4.14 five-step orchestration (no changes to saved record schema) =====
+let labState = CalibrationFlow.initial();
+let labWhoKey = "";
+let labAudioUrl = null;
+function labWho() { return labWhoKey || $("who").value || "default"; }
+function labText(text) { return voiceAddress(text, {address:"self"}); }
+function labEsc(text) { return esc(labText(text)); }
+function labMotion() { return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"; }
+function labLocked() { return busy || calBusy || micPending || mediaRecorder?.state === "recording"; }
+function focusLabStep(step) {
+  $("voiceStep" + step).scrollIntoView({behavior:labMotion(), block:"start"});
+  $("stepTitle" + step).focus({preventScroll:true});
+}
+function dispatchLab(action, focus = true) {
+  labState = CalibrationFlow.transition(labState, action);
+  renderLabFlow(focus);
+}
+function renderLabFlow(focus = false) {
+  const labels = ["校準", "目標語氣", "錄音", "自己校正", "分析波形"];
+  const rec = labState.record;
+  $("selfTag").value = labState.target;
+  $("voiceJourney").innerHTML = labels.map((label, i) => `<span ${labState.current === i+1 ? 'aria-current="step"' : ''}>${i+1} ${label}</span>`).join("");
+  for (let step = 1; step <= 5; step++) {
+    const state = CalibrationFlow.stepState(labState, step);
+    $("voiceStep" + step).dataset.state = state;
+    $("stepStatus" + step).textContent = {active:"進行中", done:"✓ 完成", pending:"尚未開始"}[state];
+    $("stepBody" + step).hidden = state !== "active";
+    $("stepBody" + step).inert = state !== "active";
+    $("stepSummary" + step).hidden = state !== "done";
+    const edit = $("voiceStep" + step).querySelector(".step-edit");
+    if (edit) edit.hidden = state !== "done" || CalibrationFlow.example(rec);
+  }
+  const base = rec?.personalBaseline || VoiceCore.getVoiceBaseline(labWho());
+  $("stepSummary1").textContent = base ? `✓ 已校準｜平常音高 ${base.meanF0}Hz` : "這筆錄音的校準已完成";
+  $("stepSummary2").textContent = `目標語氣：${voiceTargetEmotion(labState.target) || "未預選"}`;
+  $("recordTarget").textContent = `這次的目標語氣：${voiceTargetEmotion(labState.target) || "請先完成第 2 步"}`;
+  $("targetNextBtn").disabled = !labState.target;
+  if (CalibrationFlow.targets.includes(labState.target)) $("targetHint").textContent = targetHints[CalibrationFlow.targets.indexOf(labState.target)];
+  document.querySelectorAll("[data-target-emotion]").forEach(btn => btn.setAttribute("aria-pressed", String(btn.dataset.targetEmotion === labState.target)));
+  $("emptyState").hidden = labState.current === 5;
+  $("exampleNotice").hidden = !CalibrationFlow.example(rec);
+  if (rec) {
+    const eligible = VoiceCore.communityEligibility(rec);
+    $("stepSummary4").textContent = CalibrationFlow.example(rec) ? "示範／上傳：免校正，不計入全班資料" :
+      `我的校正：${rec.emotionFeedback === "unsure" ? "說不準" : rec.confirmedEmotion || "尚未校正"}`;
+    if (!CalibrationFlow.example(rec)) {
+      const line = document.createElement("span"); line.className = "adoption-line";
+      line.textContent = eligible.eligible ? "✓ 符合採用條件（仍須全班驗證）" : `不符合採用條件：${eligible.reason}`;
+      $("stepSummary4").append(line);
+    }
+  }
+  if (focus) focusLabStep(labState.current);
+  if (labState.current === 5 && rec) requestAnimationFrame(() => drawSpectrogramPanel(rec));
+}
+function editLabStep(step) {
+  if (labLocked()) return;
+  if (step <= 3) { activeUid = null; stopLabPlayback(); }
+  else document.querySelectorAll("#calibrationStage audio").forEach(audio => audio.pause());
+  dispatchLab({type:"edit", step});
+  renderHistList();
+}
+function stopLabPlayback() {
+  document.querySelectorAll("#calibrationStage audio").forEach(audio => audio.pause());
+  if (labAudioUrl) { URL.revokeObjectURL(labAudioUrl); labAudioUrl = null; }
+}
+function startAnotherRecording(focus = true) {
+  if (labLocked()) return;
+  activeUid = null;
+  stopLabPlayback();
+  $("recordSeconds").textContent = "已錄 0.0 秒";
+  $("targetError").textContent = "";
+  $("calError").textContent = "";
+  $("processingStatus").textContent = "";
+  $("targetHint").textContent = "先選一種這次想表達的語氣。";
+  $("errMsg").style.display = "none";
+  dispatchLab({type:"reset", calibrated:VoiceCore.hasPersonalVoiceBaseline(VoiceCore.getVoiceBaseline(labWho()))}, focus);
+  renderHistList();
+}
+function renderLabAssessment(rec, b) {
+  const root = $("voiceAssessment");
+  if (CalibrationFlow.example(rec)) { root.innerHTML = ""; return; }
+  root.innerHTML = renderVoiceAssessment(b, rec, false, {correction:true, targetEmotion: voiceTargetEmotion(rec.selfIntent), address:"self"});
+  root.querySelector(".va-title").remove();
+  root.querySelector(".va-result").textContent = `機器聽起來：${b.available ? "偏" + (voiceTargetEmotion(b.topEmo) || b.label) : "線索不足，暫時說不準"}`;
+  // A fixed target is intentionally immutable here: “fits” always means step 2.
+  const fit = root.querySelector("[data-fit-emotion]");
+  fit.value = voiceTargetEmotion(rec.selfIntent);
+  if (fit.value) {
+    fit.closest("label").hidden = true;
+    root.querySelector('[data-emotion-feedback="fits"]').textContent = `對，我就是${fit.value}`;
+  }
+  root.querySelector("[data-voice-community-progress]").hidden = true;
+  root.querySelector(".va-method").hidden = true;
+  bindVoiceAssessment(root, (value, confirmed) => {
+    rec.emotionFeedback = value;
+    rec.confirmedEmotion = confirmed;
+    saveRecords();
+    ClassroomCloud.uploadRecord("prosody", rec);
+    dispatchLab({type:"feedback", record:rec});
+    renderLabConclusion(rec, getRunBlended(rec.runs[rec.runs.length-1], vocalWeightPct));
+    updateLabContribution(rec);
+  }, {address:"self"});
+}
+function renderLabConclusion(rec, b) {
+  const target = voiceTargetEmotion(rec.selfIntent) || "未設定";
+  const heard = b.available ? voiceTargetEmotion(b.topEmo) || b.label : "說不準";
+  const corrected = rec.emotionFeedback === "unsure" ? "說不準" : rec.confirmedEmotion || "未校正";
+  $("labConclusion").innerHTML = [["自己想表達的",target],["機器聽到的",heard],["自己的校正",corrected]].map(([label,value]) => `<div><span>${label}</span><b>${labEsc(value)}</b></div>`).join("");
+  $("labAgreement").textContent = CalibrationFlow.example(rec) ? "示範／上傳僅供比較" :
+    !CalibrationFlow.corrected(rec) ? "先完成自己的校正" :
+    corrected === "說不準" ? "這次說不準，保留差異再聽一次。" :
+    target === heard && heard === corrected ? "三者一致" : "三者有差異，可以重聽聲音找線索。";
+}
+async function updateLabContribution(rec) {
+  const eligible = VoiceCore.communityEligibility(rec);
+  const line = $("voiceAssessment").querySelector("[data-community-eligibility]");
+  if (line) line.textContent = eligible.eligible ? "✓ 符合採用條件（仍須全班驗證）" : `不符合採用條件：${eligible.reason}`;
+  $("classProgress").textContent = VoiceCore.communityProgress(null, null, false).summary;
+  try {
+    const data = await ClassroomCloud.fetchCommunityModel();
+    if (labState.record?.uid !== rec.uid) return;
+    $("classProgress").textContent = VoiceCore.communityProgress(data.status, data.model, Boolean(data.ok) && navigator.onLine !== false).summary;
+  } catch (_) { /* Offline text already shown; never keep stale counts. */ }
+}
+function arrangeLabReport(rec, b) {
+  const report = $("reportStage"), advanced = $("voiceReportAdvanced");
+  const wave = $("specCanvas").closest("section");
+  const acousticDetails = wave.querySelector("details");
+  acousticDetails.querySelector(".fold-body").prepend(wave.querySelector(".ac-3"));
+  advanced.prepend(acousticDetails);
+  wave.append($("repAudioBar"));
+  report.insertBefore(wave, advanced);
+  const compare = document.createElement("section"); compare.className = "r-card";
+  compare.innerHTML = `<h3>跟自己平常比</h3><div class="baseline-comparison">${CalibrationFlow.comparison(rec.acoustics, rec.personalBaseline).map((value,i) => `<div><span>${["音高","語速","起伏"][i]}</span><b>${value}</b></div>`).join("")}</div>`;
+  report.insertBefore(compare, advanced);
+  const clues = document.createElement("section"); clues.className = "r-card";
+  clues.innerHTML = '<h3>情緒線索占比</h3><p>占比是線索，不是準確率，也不是心情的定論。</p>';
+  clues.append($("emo10List")); report.insertBefore(clues, advanced);
+  advanced.querySelector("summary").textContent = "完整指標與進階比較";
+  $("sec-wave").prepend($("labAgreement"));
+  $("sec-wave").prepend($("labConclusion"));
+  renderLabConclusion(rec,b);
+}
 
 try {
   const saved = JSON.parse(localStorage.getItem(PROSODY_STORE_KEY) || "[]");
@@ -395,7 +557,7 @@ function syncProsodyServer() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.13 · ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.14 · ${j.count} 筆`;
     }).catch(() => {});
   }
 }
@@ -655,7 +817,7 @@ function runLocalAcousticDissect(ac, baseline, presetText, isPreset = false, rec
   const scored = VoiceCore.scoreContinuousProsody(ac, {
     baseline,
     isPreset,
-    who: ($("who")?.value || "default"),
+    who: (labWho()),
     recordSample
   });
   const lexRes = VoiceCore.analyzeChineseLexical(presetText || "", "emo10");
@@ -700,13 +862,12 @@ function getDefaultEngineSpec() {
 }
 
 async function processAudioBlob(blob, sourceName, opts = {}) {
-  if (busy) return;
+  if (busy || calBusy || micPending || mediaRecorder?.state === "recording") return;
   busy = true;
   $("errMsg").style.display = "none";
   $("busyBadge").textContent = "剖析中…";
-  $("emptyState").hidden = true;
-  $("reportStageWrap").hidden = false;
-  $("reportStage").innerHTML = `<div class="r-card loading-overlay">正在進行高通去噪與動態前處理，並由模型深度拆解語調成分…</div>`;
+  $("processingStatus").textContent = "正在整理錄音與分析語氣，完成後請自己校正…";
+  if (opts.inputMode !== "microphone" || opts.isPreset) $("advancedStatus").textContent = "正在分析音檔…";
 
   const actx = new (window.AudioContext || window.webkitAudioContext)();
   try {
@@ -714,16 +875,17 @@ async function processAudioBlob(blob, sourceName, opts = {}) {
     const prep = VoiceCore.prepareAudioForAI(audioBuf, 24000);
     const { metrics, contour } = analyzePhysicalAcoustics(prep.trimmedSamples, prep.sr, prep.rawMetrics);
     if (opts.inputMode === "microphone" && !opts.isPreset) {
-      const advice = VoiceCore.getMicRerecordAdvice(VoiceCore.scoreContinuousProsody(metrics).evidence);
+      const advice = VoiceCore.getMicRerecordAdvice(VoiceCore.scoreContinuousProsody(metrics).evidence, {address:"self"});
       if (advice.shouldRerecord) {
         $("errMsg").textContent = advice.message;
         $("errMsg").style.display = "block";
-        if (records.length) renderReport(records.find(rec => rec.uid === activeUid) || records[0]);
-        else { $("reportStage").innerHTML = ""; $("reportStageWrap").hidden = true; $("emptyState").hidden = false; }
+        $("reportStageWrap").hidden = true;
+        $("emptyState").hidden = false;
+        dispatchLab({type:"edit", step:3});
         return;
       }
     }
-    const baseline = opts.isPreset ? null : VoiceCore.getVoiceBaseline($("who")?.value || "default");
+    const baseline = opts.isPreset ? null : VoiceCore.getVoiceBaseline(labWho());
     const useDual = Boolean(baseline && baseline.refWav16kB64 && !opts.isPreset);
 
     const spec = getDefaultEngineSpec();
@@ -732,7 +894,7 @@ async function processAudioBlob(blob, sourceName, opts = {}) {
     const wav16k = !opts.isPreset ? VoiceCore.encodeWavBase64FromFloat(prep.trimmedSamples, prep.sr, 16000) : "";
     if (spec.type === "local" && !lexText) {
       if (VoiceCore.hasLocalStt() || await VoiceCore.probeLocalStt()) {
-        $("reportStage").innerHTML = `<div class="r-card loading-overlay">正在由本機 Whisper 辨識你說出的句子並同步分析聲波語調…</div>`;
+        $("processingStatus").textContent = "正在由本機 Whisper 辨識你說出的句子…";
         const sttText = await VoiceCore.transcribeLocalWav(wav16k);
         if (sttText) {
           lexText = sttText;
@@ -759,13 +921,13 @@ async function processAudioBlob(blob, sourceName, opts = {}) {
     }
 
     const uid = uidGen();
-    const selfIntent = opts.forceTag !== undefined ? opts.forceTag : $("selfTag").value;
+    const selfIntent = opts.forceTag !== undefined ? opts.forceTag : opts.inputMode === "microphone" ? $("selfTag").value : "";
     const rec = {
       uid,
-      ...VoiceCore.sampleIdentity($("who")?.value || "default", baseline),
+      ...VoiceCore.sampleIdentity(labWho(), baseline),
       timestamp: new Date().toISOString(),
       classCode: ClassroomCloud.getClassCode(),
-      who: ($("who")?.value || "").trim() || ClassroomCloud.getSharedWho("同學甲"),
+      who: labWho(),
       sourceName,
       selfIntent,
       isPreset: Boolean(opts.isPreset),
@@ -788,11 +950,14 @@ async function processAudioBlob(blob, sourceName, opts = {}) {
   } catch (e) {
     $("errMsg").textContent = `解析失敗：${e.message}`;
     $("errMsg").style.display = "block";
-    if (records.length) renderReport(records[0]);
-    else { $("reportStageWrap").hidden = true; $("emptyState").hidden = false; }
+    if (opts.inputMode === "microphone") dispatchLab({type:"edit", step:3});
+    else $("advancedStatus").textContent = "解析失敗：" + labText(e.message);
   } finally {
     actx.close().catch(() => {});
     busy = false;
+    $("processingStatus").textContent = "";
+    resetMicBtn();
+    if (opts.inputMode !== "microphone" && labState.record) $("advancedStatus").textContent = "音檔分析已完成，不計入全班資料。";
     $("busyBadge").textContent = "待命";
   }
 }
@@ -811,7 +976,7 @@ async function runAdditionalModelOnRecord(uid, engineSpec) {
   try {
     const audioBuf = await actx.decodeAudioData(await blob.arrayBuffer());
     const prep = VoiceCore.prepareAudioForAI(audioBuf, 24000);
-    const baseline = rec.isPreset ? null : VoiceCore.getVoiceBaseline($("who")?.value || "default");
+    const baseline = rec.isPreset ? null : VoiceCore.getVoiceBaseline(labWho());
     const useDual = Boolean(baseline && baseline.refWav16kB64 && !rec.isPreset);
     let textHint = rec.runs[0]?.hasLexical ? rec.runs[0]?.transcript : "";
     let localEngOverride = "";
@@ -970,11 +1135,11 @@ function renderPkTableHtml(rec) {
             const b = getRunBlended(r, vocalWeightPct);
             return `
               <tr>
-                <td><b>${esc(r.engineLabel)}</b></td>
+                <td><b>${labEsc(r.engineLabel)}</b></td>
                 <td><span class="tag" style="background:${EMO10_COLOR[b.lexTopEmo]}">${b.lexTopEmo}</span></td>
                 <td><span class="tag" style="background:${EMO10_COLOR[b.vocTopEmo]}">${b.vocTopEmo}</span></td>
                 <td><span class="tag" style="background:${EMO10_COLOR[b.topEmo]}">${b.topEmo} ${b.probs[b.topEmo]}%</span></td>
-                <td>${esc(r.vocalTone)}</td>
+                <td>${labEsc(r.vocalTone)}</td>
               </tr>`;
           }).join("")}
         </tbody>
@@ -1004,12 +1169,8 @@ function refreshReportForWeight(rec) {
   run.secondEmo = b.secondEmo;
   run.vocalWeight = vocalWeightPct;
 
-  if ($("voiceAssessment")) {
-    $("voiceAssessment").innerHTML = renderVoiceAssessment(b, rec, false, { correction: rec.inputMode === "microphone", targetEmotion: voiceTargetEmotion(rec.selfIntent) });
-    updateVoiceContribution($("voiceAssessment"), rec);
-    renderVoiceJourney($("voiceJourney"), 3, VoiceCore.hasPersonalVoiceBaseline(VoiceCore.getVoiceBaseline($("who").value)));
-    bindVoiceAssessment($("voiceAssessment"), (value, confirmed) => { rec.emotionFeedback = value; rec.confirmedEmotion = confirmed; saveRecords(); ClassroomCloud.uploadRecord("prosody", rec); updateVoiceContribution($("voiceAssessment"), rec); });
-  }
+  renderLabAssessment(rec, b);
+  renderLabConclusion(rec, b);
 
   const sortedEmos = EMO10_IDS.slice().sort((a, c) => (b.probs[c] || 0) - (b.probs[a] || 0));
   const activeEmos = sortedEmos.filter(id => (b.probs[id] || 0) > 0);
@@ -1019,7 +1180,7 @@ function refreshReportForWeight(rec) {
   if (rec.selfIntent) {
     const pct = b.probs[rec.selfIntent] ?? 0;
     const ok = !b.uncertain && b.topEmo === rec.selfIntent;
-    intentPill = `<span class="intent-pill ${ok ? "ok" : "warn"}">${ok ? "✓" : "△"} 設定「${esc(rec.selfIntent)}」· ${b.available ? `線索占比 ${pct}%` : "暫無可比對數據"}</span>`;
+    intentPill = `<span class="intent-pill ${ok ? "ok" : "warn"}">${ok ? "✓" : "△"} 我的目標「${labEsc(rec.selfIntent)}」在機器聽到的線索裡${b.available ? `占 ${pct}%` : "暫時無法比對"}</span>`;
   }
 
   const headEl = $("verdictHeadBadges");
@@ -1048,7 +1209,7 @@ function refreshReportForWeight(rec) {
   }
   if ($("dualExplain")) {
     $("dualExplain").className = `dm-explain is-${b.explainTone}`;
-    $("dualExplain").textContent = b.explain;
+    $("dualExplain").textContent = labText(b.explain);
   }
 
   const emoList = $("emo10List");
@@ -1091,6 +1252,8 @@ function setGlobalVocalWeight(w, persistNow = false) {
 
 // ===== 6. 渲染三層漸進式＋雙軌拉桿報告 =====
 function renderReport(rec) {
+  stopLabPlayback();
+  dispatchLab({type:"record", record:rec, history:true}, false);
   $("emptyState").hidden = true;
   $("reportStageWrap").hidden = false;
   $("reportStage").scrollTop = 0;
@@ -1099,6 +1262,7 @@ function renderReport(rec) {
   const ac = rec.acoustics;
   const blob = blobMap.get(rec.uid);
   const audioUrl = blob ? URL.createObjectURL(blob) : null;
+  labAudioUrl = audioUrl;
   const b = getRunBlended(run, vocalWeightPct);
 
   const segFlowHtml = run.segments.length
@@ -1107,11 +1271,11 @@ function renderReport(rec) {
           ${idx > 0 ? `<div class="seg-arr">→</div>` : ""}
           <div class="seg-node">
             <div class="sn-head">
-              <b>${esc(s.part || `段 ${idx + 1}`)}</b>
-              <span class="tag" style="background:var(--ink);font-size:11px;padding:1px 6px">${esc(s.emotion || "")}</span>
+              <b>${labEsc(s.part || `段 ${idx + 1}`)}</b>
+              <span class="tag" style="background:var(--ink);font-size:11px;padding:1px 6px">${labEsc(s.emotion || "")}</span>
             </div>
-            <div class="sn-quote">「${esc(s.text || "")}」</div>
-            <div class="sn-desc">${esc(s.prosody || "")}</div>
+            <div class="sn-quote">「${labEsc(s.text || "")}」</div>
+            <div class="sn-desc">${labEsc(s.prosody || "")}</div>
           </div>`).join("")}
       </div>`
     : `<p class="note" style="margin:0">無分段資料。</p>`;
@@ -1122,10 +1286,10 @@ function renderReport(rec) {
   $("reportStage").innerHTML = `
     <!-- 層一：核心判讀＋雙軌權重即時調配拉桿 -->
     <section class="r-card" id="sec-wave">
-      <div id="voiceAssessment"></div>
+      <div id="labConclusion" class="lab-conclusion"></div><p id="labAgreement"></p>
       <div class="verdict-head">
         <div id="verdictHeadBadges" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"></div>
-        <span style="font-size:12px;color:var(--mute);font-weight:600">${esc(rec.sourceName)} · ${esc(run.engineLabel)}</span>
+        <span style="font-size:12px;color:var(--mute);font-weight:600">${labEsc(rec.sourceName)} · ${labEsc(run.engineLabel)}</span>
       </div>
 
       <div class="audio-bar" id="repAudioBar">
@@ -1137,10 +1301,10 @@ function renderReport(rec) {
                <button type="button" data-rate="0.5" aria-pressed="false">0.5× 極慢</button>
              </div>`
           : rec.driveFileId
-            ? `<span class="note" style="font-size:12.5px">正在從 Google Drive 載入同學原始錄音…</span>`
+            ? `<span class="note" style="font-size:12.5px">正在從 Google Drive 載入自己的原始錄音…</span>`
             : `<span class="note" style="font-size:12.5px">（目前只有數據摘要；展開下方「示範與進階」可比較文字與語調權重。）</span>`}
       </div>
-      <p class="layout-transcript" id="reportTranscript">「${esc(run.customLexText || run.transcript)}」</p>
+      <p class="layout-transcript" id="reportTranscript">「${labEsc(run.customLexText || run.transcript)}」</p>
     </section>
 
     <details class="layout-details voice-advanced" id="voiceReportAdvanced"><summary>示範與進階（不計入全班資料）</summary>
@@ -1203,16 +1367,16 @@ function renderReport(rec) {
                 <span class="p-kicker">軌道 A · 文字內容（<b id="lexNodeWeight">${100 - vocalWeightPct}%</b>）</span>
                 <div class="p-main" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
                   <span id="lexNodeTag"></span>
-                  <span id="lexNodeLine" style="font-size:12.5px;color:#334155">「${esc(run.customLexText || run.transcript)}」</span>
+                  <span id="lexNodeLine" style="font-size:12.5px;color:#334155">「${labEsc(run.customLexText || run.transcript)}」</span>
                 </div>
-                <input type="text" id="inlineLexInput" class="inline-lex-inp" value="${esc(run.customLexText || (run.hasLexical ? run.transcript : ""))}" placeholder="可補填或微調你剛說的句子（即時參與雙軌融合）">
+                <input type="text" id="inlineLexInput" class="inline-lex-inp" value="${labEsc(run.customLexText || (run.hasLexical ? run.transcript : ""))}" placeholder="可補填或微調你剛說的句子（即時參與雙軌融合）">
               </div>
               <div class="pipe-arrow">＋</div>
               <div class="pipe-node">
                 <span class="p-kicker">軌道 B · 聲音語調（<b id="vocNodeWeight">${vocalWeightPct}%</b>）</span>
                 <div class="p-main" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
                   <span id="vocNodeTag"></span>
-                  <span style="font-size:12.5px;color:#334155">${esc(run.cues.slice(0, 2).join(" · ") || run.vocalTone)}</span>
+                  <span style="font-size:12.5px;color:#334155">${labEsc(run.cues.slice(0, 2).join(" · ") || run.vocalTone)}</span>
                 </div>
               </div>
               <div class="pipe-arrow">→</div>
@@ -1222,7 +1386,7 @@ function renderReport(rec) {
               </div>
             </div>
 
-            <div class="dm-explain is-${b.explainTone}" id="dualExplain">${esc(b.explain)}</div>
+            <div class="dm-explain is-${b.explainTone}" id="dualExplain">${labEsc(b.explain)}</div>
           </details>
         </div>
       </section>
@@ -1240,7 +1404,7 @@ function renderReport(rec) {
         </div>
         <div class="ac-3">
           <div class="ac-tile"><b>${ac.meanF0 ? ac.meanF0 + " Hz" : "—"}</b><span>平均基頻音高</span></div>
-          <div class="ac-tile"><b>${esc(ac.tailLabel)}</b><span>句尾收音走向</span></div>
+          <div class="ac-tile"><b>${labEsc(ac.tailLabel)}</b><span>句尾收音走向</span></div>
           <div class="ac-tile"><b>${ac.pauseCount} 次</b><span>句中停頓（${ac.longestPauseMs}ms）</span></div>
         </div>
         <details class="more-fold">
@@ -1251,7 +1415,7 @@ function renderReport(rec) {
               <div class="ac-tile"><b>${ac.semitones} 半音</b><span>音高起伏（${ac.f0SpanHz}Hz）</span></div>
               <div class="ac-tile"><b>${ac.rawMeanDb} dB</b><span>原始平均（峰值 ${ac.peakDb}dB / ${ac.sylPerSec}節奏峰/秒）</span></div>
             </div>
-            ${run.deltaSummary ? `<div style="font-size:12px;color:var(--accent);font-weight:600;margin-top:7px">相對個人平靜基準：${esc(run.deltaSummary)}</div>` : ""}
+            ${run.deltaSummary ? `<div style="font-size:12px;color:var(--accent);font-weight:600;margin-top:7px">相對個人平靜基準：${labEsc(run.deltaSummary)}</div>` : ""}
           </div>
         </details>
       </section>
@@ -1263,17 +1427,17 @@ function renderReport(rec) {
       <div class="pipe-row" style="margin-bottom:10px">
         <div class="pipe-node">
           <span class="p-kicker">文字字面</span>
-          <div class="p-main">${esc(run.lexicalTone)}</div>
+          <div class="p-main">${labEsc(run.lexicalTone)}</div>
         </div>
         <div class="pipe-arrow">＋</div>
         <div class="pipe-node">
           <span class="p-kicker">聲音線索</span>
-          <div class="cue-chips">${run.cues.map(c => `<span class="cue-chip">${esc(c)}</span>`).join("")}</div>
+          <div class="cue-chips">${run.cues.map(c => `<span class="cue-chip">${labEsc(c)}</span>`).join("")}</div>
         </div>
         <div class="pipe-arrow">→</div>
         <div class="pipe-node ${run.mismatch ? "warn" : "ok"}">
           <span class="p-kicker">${b.mismatch ? "△ 文字與聲音線索不同" : "目前未確認反差"}</span>
-          <div class="p-main">${esc(run.mismatchReason)}</div>
+          <div class="p-main">${labEsc(run.mismatchReason)}</div>
         </div>
       </div>
 
@@ -1285,8 +1449,8 @@ function renderReport(rec) {
       <details class="more-fold" open style="margin-top:0">
         <summary>模型判讀依據 ＆ 說話實驗建議</summary>
         <div class="fold-body" style="font-size:13.5px;line-height:1.6">
-          <p style="margin:0 0 7px"><b>判讀依據：</b>${esc(run.modelReasoning)}</p>
-          ${run.coachingTip ? `<p style="margin:0;color:#1e40af;background:var(--accent-soft);padding:7px 10px;border-radius:8px"><b>調整建議：</b>${esc(run.coachingTip)}</p>` : ""}
+          <p style="margin:0 0 7px"><b>判讀依據：</b>${labEsc(run.modelReasoning)}</p>
+          ${run.coachingTip ? `<p style="margin:0;color:#1e40af;background:var(--accent-soft);padding:7px 10px;border-radius:8px"><b>調整建議：</b>${labEsc(run.coachingTip)}</p>` : ""}
         </div>
       </details>
 
@@ -1309,11 +1473,16 @@ function renderReport(rec) {
       </details>
     </section></details>`;
 
+  arrangeLabReport(rec, b);
+  $("stepSummary3").innerHTML = `${audioUrl ? `<audio controls src="${audioUrl}" aria-label="重聽自己的錄音"></audio>` : "錄音摘要"}<span>${Number(ac.totalDur || ac.speechSpanSec).toFixed(1)} 秒</span>`;
+  updateLabContribution(rec);
+  renderLabFlow(true);
+
   $("labFlowBar").onclick = e => {
     const b = e.target.closest("button[data-target]");
     if (!b) return;
     const el = $(b.dataset.target);
-    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (el) el.scrollIntoView({ behavior: labMotion(), block: "start" });
     $("labFlowBar").querySelectorAll(".vf-step").forEach(x => x.classList.toggle("active", x === b));
   };
   refreshReportForWeight(rec);
@@ -1404,8 +1573,9 @@ function renderReport(rec) {
           <button type="button" data-rate="0.75" aria-pressed="false">0.75× 聽尾音</button>
           <button type="button" data-rate="0.5" aria-pressed="false">0.5× 極慢</button>
         </div>
-        ${rec.driveViewUrl ? `<a class="btn btn-sm" href="${esc(rec.driveViewUrl)}" target="_blank" rel="noopener">Drive ↗</a>` : ""}`;
+        ${rec.driveViewUrl ? `<a class="btn btn-sm" href="${labEsc(rec.driveViewUrl)}" target="_blank" rel="noopener">Drive ↗</a>` : ""}`;
       wireAudioEl($("repAudio"));
+      $("stepSummary3").innerHTML = `<audio controls src="${esc(dUrl)}" aria-label="重聽自己的錄音"></audio><span>${Number(ac.totalDur || ac.speechSpanSec).toFixed(1)} 秒</span>`;
     }).catch(() => {});
   }
 
@@ -1434,48 +1604,50 @@ function renderHistList() {
     const run = r.runs[r.runs.length - 1];
     const col = EMO10_COLOR[run.topEmo] || "#475569";
     return `
-      <div class="hist-item ${r.uid === activeUid ? "active" : ""}" data-uid="${esc(r.uid)}">
+      <button type="button" class="hist-item ${r.uid === activeUid ? "active" : ""}" data-uid="${labEsc(r.uid)}">
         <div class="hist-top">
-          <span class="hist-name">${esc(r.sourceName)}</span>
+          <span class="hist-name">${labEsc(r.sourceName)}</span>
           <span class="tag" style="background:${col};font-size:11px;padding:1px 6px">${run.topEmo} ${run.emotions[run.topEmo]}%</span>
         </div>
         <div class="hist-sub">
           <span>${r.acoustics.speechSpanSec}s · ${r.acoustics.meanF0 || "—"}Hz</span>
           <span>${r.runs.length > 1 ? `${r.runs.length} 模型` : esc(run.engineLabel)}</span>
         </div>
-      </div>`;
+      </button>`;
   }).join("");
 }
 
 function renderCalUI() {
   const bar = $("calBar"), txt = $("calTxt"), btn = $("calRecBtn"), rst = $("calResetBtn"), hint = $("calScriptHint");
   bar.classList.remove("rec-active");
-  const base = VoiceCore.getVoiceBaseline($("who")?.value || "default");
-  renderVoiceJourney($("voiceJourney"), 2, VoiceCore.hasPersonalVoiceBaseline(base));
+  const base = VoiceCore.getVoiceBaseline(labWho());
+
   if (VoiceCore.hasPersonalVoiceBaseline(base)) {
     bar.className = "cal-bar ok";
     txt.textContent = `✓ 已校準 (${base.meanF0}Hz / ${Math.round(base.rawMeanDb)}dB)`;
-    if (btn) btn.textContent = "重測";
-    if (hint) hint.innerHTML = VoiceCore.renderCalibrationScript("已沿用同學的個人基準；換裝置才需要重新校準。");
+    if (btn) btn.textContent = "開始 10 秒校準";
+    if (hint) hint.innerHTML = VoiceCore.renderCalibrationScript("已沿用自己的個人基準；換裝置才需要重新校準。", {address:"self"});
     rst.hidden = false;
   } else {
     bar.className = "cal-bar";
-    txt.textContent = "① 請先完成個人平靜校準";
-    if (btn) btn.textContent = "10秒校準";
-    if (hint) hint.innerHTML = VoiceCore.renderCalibrationScript();
+    txt.textContent = "還沒校準：用平常的聲音念完下面三句。";
+    if (btn) btn.textContent = "開始 10 秒校準";
+    if (hint) hint.innerHTML = VoiceCore.renderCalibrationScript(undefined, {address:"self"});
     rst.hidden = true;
   }
+  dispatchLab({type:"calibrated", valid:VoiceCore.hasPersonalVoiceBaseline(base)}, false);
 }
 
 async function runQuickCalibration() {
-  if (busy || calBusy || micPending) return;
+  if (labLocked()) return;
+  $("calError").textContent = "";
   calBusy = true;
   const btn = $("calRecBtn"), txt = $("calTxt"), bar = $("calBar"), hint = $("calScriptHint");
   btn.disabled = true; btn.classList.add("rec");
   if (bar) bar.classList.add("rec-active");
   txt.textContent = "準備麥克風…";
   $("calibrationCue").hidden = false;
-  if (hint) hint.innerHTML = VoiceCore.renderCalibrationScript("準備連續念完三句，約 10 秒。");
+  if (hint) hint.innerHTML = VoiceCore.renderCalibrationScript("準備連續念完三句，約 10 秒。", {address:"self"});
   try {
     const stream = await VoiceCore.getWarmMicStream();
     updateMicReadyUI();
@@ -1499,19 +1671,20 @@ async function runQuickCalibration() {
       const prep = VoiceCore.prepareAudioForAI(audioBuf, 24000);
       const { metrics } = analyzePhysicalAcoustics(prep.trimmedSamples, prep.sr, prep.rawMetrics);
       const ref16k = VoiceCore.encodeWavBase64FromFloat(prep.trimmedSamples, prep.sr, 16000);
-      VoiceCore.saveVoiceBaseline($("who")?.value || "default", metrics, ref16k);
+      VoiceCore.saveVoiceBaseline(labWho(), metrics, ref16k);
     } finally {
       actx.close().catch(() => {});
     }
   } catch (e) {
-    $("errMsg").textContent = "音準校準失敗：" + e.message;
-    $("errMsg").style.display = "block";
+    $("calError").textContent = "音準校準失敗：" + labText(e.message);
   } finally {
     btn.disabled = false; btn.classList.remove("rec");
     if (bar) bar.classList.remove("rec-active");
     calBusy = false;
     $("calibrationCue").hidden = true;
     renderCalUI();
+    if ($("calError").textContent) dispatchLab({type:"edit", step:1});
+    else focusLabStep(labState.current);
   }
 }
 
@@ -1554,7 +1727,7 @@ function resetMicBtn() {
   const b = $("micBtn");
   b.disabled = false;
   b.classList.remove("rec");
-  b.innerHTML = `<span class="mic-ready-dot" id="micReadyDot" ${VoiceCore.hasLiveWarmStream() ? "" : "hidden"}></span>${icon("mic")} 直接錄音剖析`;
+  b.innerHTML = `<span class="mic-ready-dot" id="micReadyDot" ${VoiceCore.hasLiveWarmStream() ? "" : "hidden"}></span>${icon("mic")} 開始錄音`;
   $("cancelRecBtn").hidden = true;
 }
 
@@ -1602,7 +1775,8 @@ function startLiveWave(stream) {
     }
     ctx.stroke();
     const sec = ((performance.now() - recStart) / 1000).toFixed(1);
-    $("micBtn").textContent = `■ 結束並開始剖析（${sec}s）`;
+    $("micBtn").textContent = "說完了";
+    $("recordSeconds").textContent = `已錄 ${sec} 秒`;
   };
   loop();
 }
@@ -1615,8 +1789,19 @@ async function toggleMic() {
     mediaRecorder.stop();
     return;
   }
-  if (!requireVoiceCalibration("microphone", $("who").value, $("errMsg"))) return;
+  if (!requireVoiceCalibration("microphone", labWho(), $("calError"), {address:"self"})) {
+    dispatchLab({type:"edit", step:1});
+    $("calRecBtn").focus({preventScroll:true});
+    return;
+  }
+  if (!CalibrationFlow.targets.includes($("selfTag").value)) {
+    dispatchLab({type:"edit", step:2});
+    $("targetError").textContent = "請先完成第 2 步：決定自己想要的目標語氣，再開始錄音。";
+    $("targetOptions").querySelector("button").focus({preventScroll:true});
+    return;
+  }
   const recordingTarget = $("selfTag").value;
+  $("recordSeconds").textContent = "已錄 0.0 秒";
   stopWave();
   micPending = true;
   recCancelled = false;
@@ -1653,11 +1838,15 @@ async function toggleMic() {
       }
       if (durSec < 0.35 || !chunks.length) {
         speechSess.abort();
-        $("errMsg").textContent = "同學，這段錄音太短或未收到足夠的聲音資料，請重新錄製一句完整的話。這次不會新增紀錄或上傳。";
+        $("errMsg").textContent = "你，這段錄音太短或未收到足夠的聲音資料，請重新錄製一句完整的話。這次不會新增紀錄或上傳。";
         $("errMsg").style.display = "block";
         return;
       }
+      micPending = true;
+      $("micBtn").disabled = true;
+      $("processingStatus").textContent = "正在整理這段錄音…";
       const browserSttText = await speechSess.finish();
+      micPending = false;
       const blob = new Blob(chunks, { type: mime });
       await processAudioBlob(blob, `麥克風實錄 (${durSec.toFixed(1)}s)`, { isPreset: false, inputMode: "microphone", forceTag: recordingTarget, browserSttText });
     };
@@ -1667,7 +1856,7 @@ async function toggleMic() {
     micPending = false;
     $("micBtn").disabled = false;
     $("micBtn").classList.add("rec");
-    $("micBtn").textContent = "■ 結束並開始剖析（0.0s）";
+    $("micBtn").textContent = "說完了";
     $("cancelRecBtn").hidden = false;
     startLiveWave(recStream);
   } catch (e) {
@@ -1681,7 +1870,7 @@ async function toggleMic() {
 }
 
 async function loadPresetSample(relPath, label, tag) {
-  if (busy) return;
+  if (busy || calBusy || micPending) return;
   if (mediaRecorder && mediaRecorder.state === "recording") abortRec();
   const b64 = window.PRESET_AUDIO_B64?.[relPath];
   const meta = window.PRESET_AUDIO_META?.[relPath];
@@ -1786,7 +1975,7 @@ $("fileInput").onchange = async e => {
 $("micBtn").onclick = toggleMic;
 $("cancelRecBtn").onclick = abortRec;
 $("calRecBtn").onclick = runQuickCalibration;
-$("calResetBtn").onclick = () => { VoiceCore.clearVoiceBaseline($("who")?.value || "default"); renderCalUI(); };
+$("calResetBtn").onclick = () => editLabStep(1);
 
 $("quickSampleBtns").onclick = e => {
   const b = e.target.closest("button[data-file]");
@@ -1796,6 +1985,7 @@ $("welcomeUploadBtn").onclick = () => $("fileInput").click();
 $("welcomeDemoBtn").onclick = () => loadPresetSample("音檔/學生S1-嘲諷.m4a", "範例：反諷嘲弄", "反諷嘲弄");
 
 $("histList").onclick = e => {
+  if (labLocked()) return;
   const item = e.target.closest(".hist-item[data-uid]");
   if (!item) return;
   const rec = records.find(r => r.uid === item.dataset.uid);
@@ -1831,10 +2021,12 @@ $("exportCsvBtn").onclick = () => {
 };
 
 $("clearHistBtn").onclick = () => {
+  if (labLocked()) return;
   if (records.length && confirm(`確定清空全部 ${records.length} 筆語調剖析紀錄？`)) {
     records = []; activeUid = null; saveRecords();
     $("reportStageWrap").hidden = true;
     $("emptyState").hidden = false;
+    startAnotherRecording();
   }
 };
 
@@ -1876,22 +2068,34 @@ $("oaiKey").value = aiCfg.oaiKey;
 $("oaiModel").value = aiCfg.oaiModel;
 $("rememberKey").checked = aiCfg.remember;
 
-$("who").value = ClassroomCloud.getSharedWho();
+labWhoKey = ClassroomCloud.getSharedWho();
+$("who").value = labWhoKey;
 const syncLabRoundBtn = () => {
   if ($("labNextRound")) $("labNextRound").textContent = ClassroomCloud.nextRoundLabel($("who").value);
 };
 syncLabRoundBtn();
-$("who").addEventListener("input", () => { ClassroomCloud.setSharedWho($("who").value); syncLabRoundBtn(); renderCalUI(); });
+$("who").addEventListener("change", () => {
+  if (labLocked()) { $("who").value = labWhoKey; return; }
+  labWhoKey = $("who").value.trim() || labWhoKey;
+  ClassroomCloud.setSharedWho(labWhoKey);
+  $("who").value = labWhoKey;
+  syncLabRoundBtn(); startAnotherRecording(); renderCalUI();
+});
 $("labNextRound").onclick = () => {
-  $("who").value = ClassroomCloud.bumpWhoRound($("who").value);
-  syncLabRoundBtn();
+  if (labLocked()) return;
+  labWhoKey = ClassroomCloud.bumpWhoRound(labWho());
+  $("who").value = labWhoKey;
+  syncLabRoundBtn(); startAnotherRecording(); renderCalUI();
 };
 $("labNextWho").onclick = () => {
-  $("who").value = ClassroomCloud.assignNewPersonWho($("who").value);
-  syncLabRoundBtn();
+  if (labLocked()) return;
+  labWhoKey = ClassroomCloud.assignNewPersonWho(labWho());
+  $("who").value = labWhoKey;
+  syncLabRoundBtn(); startAnotherRecording();
   renderCalUI();
 };
 $("pullProsodyBtn").onclick = async () => {
+  if (labLocked()) return;
   $("errMsg").style.display = "none";
   $("busyBadge").textContent = "同步雲端…";
   try {
@@ -1909,15 +2113,26 @@ $("pullProsodyBtn").onclick = async () => {
     }
     alert(`已從試算表拉取全班語調剖析紀錄（新增 ${added} 筆，共 ${records.length} 筆）`);
   } catch (e) {
-    $("errMsg").textContent = `拉取雲端失敗：${e.message}`;
-    $("errMsg").style.display = "block";
+    $("historyStatus").textContent = `拉取雲端失敗：${labText(e.message)}`;
   } finally {
     $("busyBadge").textContent = "待命";
   }
 };
 
+const targetHints = ["嘴角放鬆，讓聲音明亮一點，句尾自然揚起。", "像平常說事情，音量與速度保持自然。", "聲音淡一點，關鍵字稍微拖長，留一點停頓。", "把重點說重一點，節奏緊一些，不必大吼。", "放慢一點，聲音慢慢往下，句尾輕輕收住。"];
+$("targetOptions").innerHTML = CalibrationFlow.targets.map((value, i) => `<button type="button" data-target-emotion="${value}" aria-pressed="false">${voiceTargetEmotion(value)}</button>`).join("");
+$("targetOptions").onclick = e => {
+  const btn = e.target.closest("button[data-target-emotion]");
+  if (!btn || labLocked()) return;
+  dispatchLab({type:"target", value:btn.dataset.targetEmotion}, false);
+  $("targetHint").textContent = targetHints[CalibrationFlow.targets.indexOf(labState.target)];
+  $("targetError").textContent = "";
+};
+$("targetNextBtn").onclick = () => dispatchLab({type:"next"});
+$("recordAgainBtn").onclick = () => startAnotherRecording();
+document.querySelectorAll("[data-edit-step]").forEach(btn => btn.onclick = () => editLabStep(Number(btn.dataset.editStep)));
 renderProviderUI();
-ClassroomCloud.mountHeaderCloudUI();
+ClassroomCloud.mountHeaderCloudUI({address:"self"});
 renderSideWeightUI(vocalWeightPct);
 renderCalUI();
 drawIdleMiniWave();
@@ -1946,11 +2161,6 @@ renderHistList();
 VoiceCore.autoUpgradeFileOrigin();
 VoiceCore.probeLocalStt().then(() => renderProviderUI());
 VoiceCore.initMicPermissionWatcher(() => { updateMicReadyUI(); resetMicBtn(); });
-if (records.length) {
-  activeUid = records[0].uid;
-  renderHistList();
-  renderReport(records[0]);
-}
 </script>
 </body>
 </html>

@@ -30,7 +30,7 @@ async function runHandler(page, metrics, opts, priorRecord = false) {
   async close(){effects.closed++;}
  }
  const ctx = {
-  console, $, busy:false, records, activeUid:priorRecord?'existing':null, botTurns:[],chatHistory:[],
+  console, $, busy:false, calBusy:false, micPending:false, mediaRecorder:null, labWho:()=>"測試",labText:String, resetMicBtn(){}, dispatchLab(){},labState:{record:null}, records, activeUid:priorRecord?'existing':null, botTurns:[],chatHistory:[],
   SCENES:[{id:'scene'}],curSceneId:'scene',pickedEmo:'真心開心',modelState:{},
   aiCfg:{provider:'local'},
   window:{AudioContext},
@@ -68,7 +68,7 @@ for(const page of pages){
   ]){
    for(const prior of [false,true]){
     const result = await runHandler(page,{...ac,...change},{inputMode:'microphone'},prior);
-    assert.match(result.error.textContent,/同學.*請.*重新錄製/);
+    assert.match(result.error.textContent,page.handler==='processAudioBlob'?/你.*請.*重新錄製/:/同學.*請.*重新錄製/);
     assert.equal(result.error.style.display,'block');
     assert.equal(result.ctx.busy,false);
     assert.equal(result.effects.closed,1);

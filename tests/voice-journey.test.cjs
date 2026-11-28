@@ -22,10 +22,10 @@ const pages = [
  ['打字語氣測試.html','打字節奏站','打字藏得住心情嗎？','③ 打字節奏站'],
  ['情緒對話機器人.html','全班教出來的小聆','大家的資料，教會了它什麼？','④ 小聆']
 ];
-for (const [file,title,subtitle] of pages) test(`${file}：新標題、副標、桌面與手機頁籤順序及 v4.13`,()=>{
+for (const [file,title,subtitle] of pages) test(`${file}：新標題、副標、桌面與手機頁籤順序及 v4.14`,()=>{
   const html=read(file);
   assert(html.includes(`<title>${title}</title>`));assert(html.includes(`<h1>${title}</h1>`));assert(html.includes(subtitle));
-  assert.match(html, /id="verPill"[^>]*>v4\.13<\/span>/);
+  assert.match(html, /id="verPill"[^>]*>v4\.14<\/span>/);
   for (const cls of ['tabs','mobile-links']) {
     const nav=html.match(new RegExp(`<nav class="${cls}"[^>]*>([\\s\\S]*?)</nav>`))[1];
     const links=[...nav.matchAll(/<a href="([^"]+)"([^>]*)>([\s\S]*?)<\/a>/g)];
@@ -38,16 +38,17 @@ for (const [file,title,subtitle] of pages) test(`${file}：新標題、副標、
 });
 for(const file of ['index.html','語調情緒解析室.html']) test(`${file}：實際麥克風 handler 在無合格基準時不取得收音串流，並聚焦校準`,async()=>{
   const {scope,get}=harness();let acquired=0;
-  Object.assign(scope,{busy:false,calBusy:false,micPending:false,mediaRecorder:null,whoNow:()=> '同學測試',stopWave(){},stopStreamTracks(){},IDLE_STATUS:"等待錄音",pickedEmo:'真心開心',updateMicReadyUI(){},resetMicButtonUI(){},resetMicBtn(){}});
+  Object.assign(scope,{labWho:()=> '同學測試',dispatchLab(){},CalibrationFlow:require('../聲音校準流程.js'),busy:false,calBusy:false,micPending:false,mediaRecorder:null,whoNow:()=> '同學測試',stopWave(){},stopStreamTracks(){},IDLE_STATUS:"等待錄音",pickedEmo:'真心開心',updateMicReadyUI(){},resetMicButtonUI(){},resetMicBtn(){}});
   scope.VoiceCore.getWarmMicStream=async()=>{acquired++;throw Error('收音邊界');};
   const source=read(file).match(/async function toggleMic\(\) \{[\s\S]*?\n\}/)[0];
   vm.runInContext(source,scope);
   for (const invalid of [null,{...base,featureVersion:'old'},{...base,meanF0:50},{...base,sylPerSec:0}]) {
     scope.VoiceCore.getVoiceBaseline=()=>invalid;
     await scope.toggleMic();assert.equal(acquired,0);assert(get('calRecBtn').focused);assert(get('calBar').scrolled);
-    assert.match(get(file==='index.html'?'dockErr':'errMsg').textContent,/同學.*先.*校準/);
+    assert.match(get(file==='index.html'?'dockErr':'calError').textContent,file==='index.html'?/同學.*先.*校準/:/先.*第 1 步.*校準/);
   }
   scope.VoiceCore.getVoiceBaseline=()=>base;
+  get("selfTag").value="喜悅興奮";
   await scope.toggleMic();assert.equal(acquired,1);
 });
 test('示範與上傳無基準仍可通行；基準邊界與採用條件一致',()=>{
