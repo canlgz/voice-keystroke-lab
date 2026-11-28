@@ -26,7 +26,7 @@ test('四頁共用三句中性台詞，單一 h1、步驟徽章、副標及統�
   for(const [i,file] of pages.entries()) {
     const html=read(file);
     assert.equal((html.match(/<h1(?:\s|>)/g)||[]).length,1,file);
-    assert.match(html,new RegExp(`<span class="page-step-badge" aria-hidden="true">${['①','②','②','③'][i]}</span>`));
+    assert.match(html,new RegExp(`<span class="page-step-badge" aria-hidden="true">${['①','②','③','④'][i]}</span>`));
     assert.match(html,/<span class="page-subtitle">[^<]+？<\/span>/);
     assert(html.includes('共用.js?v=4.12'));
     for(const m of html.matchAll(/(?:src|href)="[^"?]+\.(?:js|css)\?v=([^"]+)"/g)) assert.equal(m[1],'4.12');
