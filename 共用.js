@@ -1158,7 +1158,59 @@ document.addEventListener("DOMContentLoaded", () =>
     return { participantId, sessionId, personalBaseline, analysisVersion: "voice-evidence-v2" };
   }
 
+  // 僅判斷單筆是否符合條件；去重、每人上限與實際發布仍由雲端 build 決定。
+  function communityEligibility(record) {
+    const r = record || {};
+    const reject = reason => ({ eligible: false, reason });
+    if (r.isPreset || r.inputMode !== "microphone") return reject("不是現場錄音（示範／上傳）");
+    const base = r.personalBaseline;
+    if (!base || base.featureVersion !== "prosody-v2" || !(base.meanF0 > 50) || !(base.sylPerSec > 0)) return reject("還沒做個人校準");
+    if (!CommunityModel.features(r.acoustics, base)) return reject("錄音品質不足");
+    if (!CommunityModel.labels.includes(r.confirmedEmotion)) return reject("還沒標註自己的感受");
+    if (r.emotionFeedback === "unsure") return reject("標了「說不準」");
+    // build 也要求 UID 與匿名代碼；不把尚未保存的資料說成合格。
+    if (!r.uid || !r.participantId) return reject("缺少這筆資料的匿名代碼，請重新送出");
+    return { eligible: true, reason: "" };
+  }
+
+  // 公開端點沒有每類同學人數，不能從筆數推算覆蓋率。
+  function communityProgress(status, activeModel = null, online = true) {
+    const count = n => Number.isFinite(n) && n >= 0;
+    if (!online || !status || !count(status.users) || !count(status.usableSamples) ||
+        !CommunityModel.labels.every(e => count(status.counts?.[e]))) {
+      const text = "目前沒有連線，看不到全班進度";
+      return { online: false, summary: `全班資料 → 判斷準則｜${text}`, text, usersRatio: null, samplesRatio: null, counts: null };
+    }
+    const active = CommunityModel.accepts(activeModel);
+    let text = "累積中：資料不夠時，小聆先保守判斷。";
+    if (!status.passed && (Number.isFinite(status.macroF1) || /驗證.*(?:未過|未達)/.test(status.reason || ""))) {
+      text = `驗證未過（${active ? "保留舊版" : "尚無可啟用版本"}），小聆先保守判斷。`;
+    } else if (active) text = "已啟用全班準則。";
+    if (active) {
+      const v = activeModel.validation;
+      text += ` ${v.users} 位同學、${v.samples} 筆；留一同學驗證分數（macro-F1）${v.macroF1.toFixed(2)}。工程門檻不是準確率保證。`;
+    }
+    return { online: true, summary: `全班資料 → 判斷準則｜語音 ${status.users}／10 位・${status.usableSamples}／50 筆`, text,
+      usersRatio: Math.min(1, status.users / 10), samplesRatio: Math.min(1, status.usableSamples / 50),
+      users: status.users, usableSamples: status.usableSamples,
+      counts: Object.fromEntries(CommunityModel.labels.map(e => [e, status.counts[e]])) };
+  }
+
+  function communityComparison(ac, baseline, model) {
+    const handwritten = scoreContinuousProsody(ac || {}, { baseline });
+    const left = handwritten.evidence.valid ? handwritten.emo5 : null;
+    if (!baseline || baseline.featureVersion !== "prosody-v2" || !(baseline.meanF0 > 50) || !(baseline.sylPerSec > 0)) {
+      return { left, right: null, reason: "需要先做個人校準" };
+    }
+    if (!CommunityModel.accepts(model)) return { left, right: null, reason: "全班資料還不夠" };
+    const prediction = CommunityModel.predict(model, ac, baseline);
+    return { left, right: prediction?.probs || null, reason: prediction ? "" : "錄音品質不足，無法比較" };
+  }
+
   window.VoiceCore = {
+    communityEligibility,
+    communityProgress,
+    communityComparison,
     sampleIdentity,
     CAL_SCRIPT_LINE: "今天下午三點，我們在教室門口集合。",
     autoUpgradeFileOrigin,

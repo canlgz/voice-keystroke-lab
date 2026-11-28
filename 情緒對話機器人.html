@@ -6,7 +6,7 @@
 <title>音感情緒對話機器人 · 小聆</title>
 <link rel="stylesheet" href="共用.css?v=4.8">
 <script src="雲端設定.js"></script>
-<script src="共用.js?v=4.8"></script>
+<script src="共用.js?v=4.10"></script>
 <script src="共同模型.js?v=1"></script>
 <style>
   [hidden] { display:none !important; }
@@ -398,7 +398,7 @@
 
 <header class="top">
   <h1>音感情緒對話機器人</h1>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.9</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.10</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="index.html"><i data-ic="mic"></i> 語音對話測試</a>
     <a href="打字語氣測試.html"><i data-ic="kbd"></i> 打字節奏測試</a>
@@ -437,6 +437,16 @@
       </div>
       </details>
     </div>
+
+    <details class="community-progress" id="communityProgress">
+      <summary><span id="communityProgressSummary">全班資料 → 判斷準則｜讀取中…</span></summary>
+      <div class="community-progress-body">
+        <div id="communityProgressMetrics" hidden></div>
+        <p id="communityProgressState" role="status">正在讀取全班進度…</p>
+        <p>打字節奏資料已在收集，尚未變成全班準則。<span id="communityTypingCount"></span></p>
+        <p class="community-note">同學的語音經過品質檢查與本人標註，才有機會一起變成判斷準則；打字資料目前先保存。</p>
+      </div>
+    </details>
 
     <div class="line-feed" id="chatFeed" aria-live="polite"></div>
 
@@ -1360,6 +1370,26 @@ function compactComposition(probs) {
   return `<div class="layout-composition">${rows}</div>`;
 }
 
+function renderCommunityComparison(turn) {
+  const result = VoiceCore.communityComparison(turn.rec.ac, turn.rec.baseline, window.activeCommunityModel);
+  const column = (title, probs, reason) => `<section><b>${title}</b>${probs ? EMOS.map(e =>
+    `<div class="community-proportion"><span>${e}</span><b>${probs[e]}%</b><progress max="100" value="${probs[e]}" aria-label="${e}"></progress></div>`
+  ).join("") : `<p>${esc(reason)}</p>`}</section>`;
+  return `<div class="community-comparison-grid">${column("手寫規則", result.left, "錄音品質不足，無法比較")}${column("全班資料", result.right, result.reason)}</div>
+    <p class="community-note">同一段聲音、只比語音線索；比例是線索占比，不是準確率。${result.reason === "全班資料還不夠" ? "目前沒有通過驗證的全班準則。" : ""}</p>`;
+}
+
+function updateCommunityEligibility(turn, record = { ...turn.rec.identity, ...turn.rec, acoustics: turn.rec.ac }) {
+  const el = turn.cardEl.querySelector("[data-community-eligibility]");
+  if (!el) return;
+  if (turn.modality === "typing") {
+    el.textContent = "打字資料已保存，尚未用於全班準則";
+  } else {
+    const result = VoiceCore.communityEligibility(record);
+    el.textContent = result.eligible ? "✓ 這筆符合全班準則的採用條件" : `✗ 這筆不會被採用：${result.reason}`;
+  }
+}
+
 function renderTurnEmoAndReply(turn) {
   const { cardEl, replyEl, rec, analysis } = turn;
   const w = Math.max(0, Math.min(100, Math.round(Number(botDefaultWeight) || 65)));
@@ -1394,7 +1424,13 @@ function renderTurnEmoAndReply(turn) {
     </div>
     <div class="comp-stack-bar">${segsHtml}</div>
     <div class="comp-legend">${legHtml}</div>
-      </details>`;
+      </details>
+    <details class="layout-turn community-comparison">
+      <summary>手寫規則 vs. 全班資料</summary>
+      <div data-community-comparison>${renderCommunityComparison(turn)}</div>
+    </details>
+    <p class="community-eligibility" data-community-eligibility role="status"></p>`;
+  updateCommunityEligibility(turn);
 
   bindVoiceAssessment(cardEl, (value, confirmed) => {
     rec.emotionFeedback = value;
@@ -1426,6 +1462,8 @@ function saveBotSample(turn, wav16kB64 = "") {
     const index=saved.findIndex(x=>x.uid===record.uid);if(index>=0)saved[index]=record;else saved.push(record);
     localStorage.setItem("bot-measurements-v1",JSON.stringify(saved.slice(-500)));
   } catch(e) {}
+  updateCommunityEligibility(turn, record);
+  updateCommunityTypingCount();
   ClassroomCloud.uploadRecord(voice?"voice":"typing", record, {wav16kB64, fileTag:"自由對話"});
 }
 
@@ -1685,7 +1723,9 @@ function renderTypedTurnEmoAndReply(turn) {
       <div class="va-feedback"><span>情緒判讀符合你的感受嗎？</span><div role="group" aria-label="打字判讀回饋">${[["fits","符合"],["differs","不太符合"],["unsure","說不準"]].map(([v,label])=>`<button type="button" data-emotion-feedback="${v}" aria-pressed="${rec.emotionFeedback===v}">${label}</button>`).join("")}</div>
       <label class="va-self-report">你當時的感受（選填）<select data-confirmed-emotion><option value="">尚未標註／說不準</option>${EMOS.map(e=>`<option value="${e}" ${rec.confirmedEmotion===e?"selected":""}>${e}</option>`).join("")}</select></label>
       <small data-feedback-status role="status">${rec.emotionFeedback?"已記錄你的回饋":"比例是候選線索占比，不是準確率。"}</small></div>
-    </details>`;
+    </details>
+    <p class="community-eligibility" data-community-eligibility role="status"></p>`;
+  updateCommunityEligibility(turn);
   bindVoiceAssessment(cardEl, (value, confirmed) => {
     rec.emotionFeedback = value;
     rec.confirmedEmotion = confirmed;
@@ -1863,18 +1903,40 @@ async function toggleMic() {
 
 
 window.activeCommunityModel = null;
+function updateCommunityTypingCount() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("bot-measurements-v1") || "[]");
+    if (!Array.isArray(saved)) throw new Error("invalid records");
+    const count = saved.filter(r => r?.inputMode === "typing").length;
+    $("communityTypingCount").textContent = `這台裝置已存 ${count} 輪打字對話（僅計小聆）。`;
+  } catch (e) { $("communityTypingCount").textContent = "這台裝置的已存打字輪數暫時無法讀取。"; }
+}
+
+function renderCommunityProgress(status, online) {
+  const progress = VoiceCore.communityProgress(status, window.activeCommunityModel, online);
+  $("communityProgressSummary").textContent = progress.summary;
+  $("communityProgressState").textContent = progress.text;
+  $("communityModelStatus").textContent = progress.text;
+  const metrics = $("communityProgressMetrics");
+  metrics.hidden = !progress.online;
+  metrics.innerHTML = progress.online ? `
+    <label class="community-meter">語音同學 <b>${progress.users}／10 位</b><progress max="1" value="${progress.usersRatio}" aria-label="語音同學人數進度"></progress></label>
+    <label class="community-meter">有效語音 <b>${progress.usableSamples}／50 筆</b><progress max="1" value="${progress.samplesRatio}" aria-label="有效語音筆數進度"></progress></label>
+    <div class="community-counts">${EMOS.map(e => `<span>${e} <b>${progress.counts[e]} 筆</b></span>`).join("")}</div>
+    <p>每種心情至少要 3 位同學；人數與筆數足夠後，還要通過留一同學驗證。</p>` : "";
+  updateCommunityTypingCount();
+  for (const turn of botTurns) {
+    const comparison = turn.cardEl.querySelector("[data-community-comparison]");
+    if (comparison) comparison.innerHTML = renderCommunityComparison(turn);
+  }
+}
+
 async function refreshCommunityModel() {
-  const el = $("communityModelStatus");
   try {
     const data = await ClassroomCloud.fetchCommunityModel();
-    if (!data.ok) { el.textContent = "共同模型：" + data.reason; return; }
-    if (CommunityModel.accepts(data.model)) {
-      window.activeCommunityModel = data.model;
-      el.textContent = `共同模型 ${data.model.version.slice(0,10)} · ${data.model.validation.users} 位使用者 · ${data.model.validation.samples} 筆標註 · 分使用者驗證 macro-F1 ${data.model.validation.macroF1.toFixed(2)}`;
-    } else {
-      el.textContent = `共同模型累積中：${data.status?.users||0} 位、${data.status?.usableSamples||0} 筆有效本人標註。${data.status?.reason||"尚無通過驗證的模型"}`;
-    }
-  } catch(e) { el.textContent = "共同模型暫時無法更新；保留目前版本。"; }
+    if (data.ok && CommunityModel.accepts(data.model)) window.activeCommunityModel = data.model;
+    renderCommunityProgress(data.status, Boolean(data.ok));
+  } catch(e) { renderCommunityProgress(null, false); }
 }
 $("refreshCommunityBtn").onclick = refreshCommunityModel;
 refreshCommunityModel();

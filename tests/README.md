@@ -2,6 +2,10 @@
 
 執行純資料測試：`node --test tests/*.test.cjs`。
 
+小聆「全班資料 → 判斷準則」的純函式與畫面更新測試在 `community-ui.test.cjs`：包含逐筆採用條件與模型 build 一致、進度狀態、五類並排比例、本人標註即時更新與本機打字輪數。
+
+獨立畫面測試：`node tests/browser-community-ui.mjs`。不需要啟動伺服器；以隔離 Chrome 設定檔及 CDP pipe 將頁面請求直接回覆為本機檔案，攔截所有外部連線。測試離線／部分／已啟用／保留舊版、回饋更新、打字輪數與 320／768／1024px 收合和展開時的水平溢位，截圖輸出至系統暫存目錄 `community-ui-寬度.png`。須在允許啟動 Chrome 的環境執行；純函式測試通過不代表完成瀏覽器版面驗證。
+
 瀏覽器整合測試：在專案根目錄啟動靜態伺服器，設定 `TEST_SITE_URL` 後執行 `node tests/browser-data-loop.mjs`。預設網址為 http://127.0.0.1:56035；Chrome 路徑可由 `CHROME_BIN` 指定。測試使用隔離的瀏覽器設定檔，攔截所有雲端收集與本機 API 請求，不寫入正式試算表。校準流程使用已知音檔建立 WebAudio MediaStream，再經過真實 MediaRecorder；這不是不同使用者的實體麥克風準確率驗證。
 
 ## 資料如何用於改善

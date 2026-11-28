@@ -352,6 +352,93 @@
   padding-top:5px;
   margin-top:7px;
 }
+/* 小聆：窄列預設收合，展開仍保留聊天與輸入空間。 */
+.community-progress {
+  flex:none;
+  min-width:0;
+  background:var(--surface);
+  color:var(--ink);
+  border-bottom:1px solid var(--line);
+}
+.community-progress>summary {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  padding:8px 12px;
+  cursor:pointer;
+  list-style:none;
+  font-size:13px;
+  font-weight:650;
+}
+.community-progress>summary::-webkit-details-marker { display:none; }
+.community-progress>summary span {
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.community-progress>summary::after { content:"▸"; margin-left:auto; }
+.community-progress[open]>summary::after { content:"▾"; }
+.community-progress-body {
+  padding:0 12px 10px;
+  max-height:min(42dvh,360px);
+  overflow-y:auto;
+  font-size:14px;
+  line-height:1.6;
+}
+.community-progress-body p { margin:8px 0 0; }
+.community-meter {
+  display:grid;
+  grid-template-columns:1fr auto;
+  gap:3px 8px;
+  margin-top:8px;
+}
+.community-progress progress,.community-comparison progress {
+  width:100%;
+  min-width:0;
+  height:8px;
+  accent-color:var(--accent);
+  grid-column:1/-1;
+}
+.community-counts {
+  display:flex;
+  flex-wrap:wrap;
+  gap:5px 16px;
+  margin-top:10px;
+}
+.community-counts span { white-space:nowrap; }
+.community-note { color:var(--mute); font-size:13px; line-height:1.5; }
+.community-eligibility {
+  border-top:1px solid var(--line);
+  padding-top:7px;
+  margin:8px 0 0;
+  font-size:13px;
+  line-height:1.5;
+  color:var(--ink);
+  overflow-wrap:anywhere;
+}
+.community-comparison-grid {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
+  font-size:13px;
+  line-height:1.5;
+}
+.community-comparison-grid>section { min-width:0; }
+.community-comparison-grid>section+section {
+  border-left:1px solid var(--line);
+  padding-left:10px;
+}
+.community-comparison-grid p { margin:8px 0; }
+.community-proportion {
+  display:grid;
+  grid-template-columns:1fr auto;
+  gap:1px 3px;
+  margin-top:8px;
+  font-variant-numeric:tabular-nums;
+}
+.community-proportion span { min-width:0; }
+.line-chat,.line-emo-card { min-width:0; }
 @media(max-width:860px) {
   .layout-personal .side-form {
     grid-template-columns:1fr;
