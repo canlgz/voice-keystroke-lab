@@ -406,9 +406,10 @@ function renderLabFlow(focus = false) {
   document.querySelectorAll("[data-target-emotion]").forEach(btn => btn.setAttribute("aria-pressed", String(btn.dataset.targetEmotion === labState.target)));
   $("emptyState").hidden = labState.current === 5;
   $("exampleNotice").hidden = !CalibrationFlow.example(rec);
+  $("exampleNotice").textContent = "示範／上傳：不計入全班資料，不需要校準與目標語氣。" + (globalThis.ClassroomCloud?.demoNote?.(rec) || "");
   if (rec) {
     const eligible = VoiceCore.communityEligibility(rec);
-    $("stepSummary4").textContent = CalibrationFlow.example(rec) ? "示範／上傳：免校正，不計入全班資料" :
+    $("stepSummary4").textContent = CalibrationFlow.example(rec) ? "示範／上傳：免校正，不計入全班資料。" + (globalThis.ClassroomCloud?.demoNote?.(rec) || "") :
       `我的校正：${rec.emotionFeedback === "unsure" ? "說不準" : rec.confirmedEmotion || "尚未校正"}`;
     if (!CalibrationFlow.example(rec)) {
       if (CalibrationFlow.corrected(rec)) $("stepSummary4").innerHTML =
@@ -951,7 +952,7 @@ async function processAudioBlob(blob, sourceName, opts = {}) {
     busy = false;
     $("processingStatus").textContent = "";
     resetMicBtn();
-    if (opts.inputMode !== "microphone" && labState.record) $("advancedStatus").textContent = "音檔分析已完成，不計入全班資料。";
+    if (opts.inputMode !== "microphone" && labState.record) $("advancedStatus").textContent = "音檔分析已完成，不計入全班資料。" + (globalThis.ClassroomCloud?.demoNote?.(labState.record) || "");
     $("busyBadge").textContent = "待命";
   }
 }
@@ -1456,6 +1457,7 @@ function renderHistList() {
           <span>${r.acoustics.speechSpanSec}s · ${r.acoustics.meanF0 || "—"}Hz</span>
           <span>${r.runs.length > 1 ? `${r.runs.length} 模型` : esc(run.engineLabel)}</span>
         </div>
+        ${globalThis.ClassroomCloud?.isDemoRecord?.(r) ? '<div class="hist-sub" data-demo-local><span>示範音檔・只留在這台裝置，不送到老師的試算表</span></div>' : ''}
       </button>`;
   }).join("");
 }

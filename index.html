@@ -1075,7 +1075,7 @@ function renderPromptDock() {
   $("promptToggleBtn").textContent = collapsed ? (justCorrected && !pendingCorrections.size ? "錄下一句" : "展開提詞") : "收合提詞";
   $("promptSummary").textContent = pendingCorrections.size
     ? "請先在上方完成校正，再錄下一句。"
-    : collapsed ? (justCorrected ? (CalibrationFlow.example(syncPromptCorrection.record) ? "示範／上傳分析已完成，不計入全班資料。按「錄下一句」繼續。" : "✓ 這筆校正完成。看完結果，按「錄下一句」繼續。") : "提詞已收合，選好的心情仍保留。") : "② 在左側選情境，再選這次要用的語氣。";
+    : collapsed ? (justCorrected ? (CalibrationFlow.example(syncPromptCorrection.record) ? "示範／上傳分析已完成，不計入全班資料。" + (globalThis.ClassroomCloud?.demoNote?.(syncPromptCorrection.record) || "") + " 按「錄下一句」繼續。" : "✓ 這筆校正完成。看完結果，按「錄下一句」繼續。") : "提詞已收合，選好的心情仍保留。") : "② 在左側選情境，再選這次要用的語氣。";
 }
 
 function syncPromptCorrection(rec) {
@@ -1584,7 +1584,7 @@ function mountChatTurn(ecard, rec, sc) {
       if (!previewOnly) {
         const initiallyHeard = initial.available ? initial.topEmo : "說不準";
         ecard.querySelector("[data-conclusion]").innerHTML = [["自己想表達的",rec.intendedEmo || "未設定"],[`機器聽到的（一開始：字面 ${100-MACHINE_INITIAL_WEIGHT}%／語氣 ${MACHINE_INITIAL_WEIGHT}%）`,initiallyHeard],["自己的校正",corrected]].map(([label,value]) => `<div><span>${label}</span><b>${esc(value)}</b></div>`).join("");
-        ecard.querySelector("[data-agreement]").textContent = CalibrationFlow.example(rec) ? "示範／上傳僅供比較，不計入全班資料。" : corrected === "說不準" ? "這次說不準，暫時無法確認是否一致。" : rec.intendedEmo === initiallyHeard && initiallyHeard === corrected ? "三者一致。" : "三者不一致，可以重聽聲音找線索。";
+        ecard.querySelector("[data-agreement]").textContent = CalibrationFlow.example(rec) ? "示範／上傳僅供比較，不計入全班資料。" + (globalThis.ClassroomCloud?.demoNote?.(rec) || "") : corrected === "說不準" ? "這次說不準，暫時無法確認是否一致。" : rec.intendedEmo === initiallyHeard && initiallyHeard === corrected ? "三者一致。" : "三者不一致，可以重聽聲音找線索。";
         ecard.querySelector("[data-literal-reply]").textContent = replies.literalReply;
       }
       const discountNote = b.hasLexical && b.vocalWeight < clamped

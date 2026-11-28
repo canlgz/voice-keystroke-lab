@@ -213,3 +213,16 @@ test('index.html: 後台同步不會因為筆數標記不在而出錯', () => {
   const unguarded = html.split('\n').filter(l => /^\s*\$\("navCount"\)\.textContent\s*=/.test(l));
   require('node:assert').deepStrictEqual(unguarded, []);
 });
+
+test('示範音檔與示範資料不送到試算表，也不進待送佇列；其他紀錄照送', async () => {
+  const h = cloudHarness();
+  for (const rec of [{uid:'d1',isPreset:true},{uid:'d2',inputMode:'preset'},{uid:'d3',isDemo:true}]) {
+    assert.deepEqual(copy(await h.cloud.uploadRecord('prosody', rec)), {skipped:true, demo:true});
+    assert(!h.disk.has(rec.uid));
+    assert.match(h.cloud.demoNote(rec), /只留在這台裝置，不送到老師的試算表/);
+  }
+  assert.equal(h.posts.length, 0);
+  assert.equal(h.cloud.demoNote({uid:'u1',inputMode:'upload'}), '');
+  await h.cloud.uploadRecord('prosody', {uid:'u1',inputMode:'upload'});
+  assert.equal(h.posts.length, 1);
+});

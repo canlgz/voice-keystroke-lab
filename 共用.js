@@ -1729,7 +1729,11 @@ window.TypingCommunityUI = (() => {
       if(pendingSamples.size){clearTimeout(queueTimer);queueTimer=setTimeout(flushSampleQueue,60000);}
     }
   }
+  // 示範音檔／示範資料只留在自己的瀏覽器，不送到老師的試算表。
+  const isDemoRecord = rec => Boolean(rec && (rec.isPreset || rec.inputMode === "preset" || rec.isDemo));
+  const demoNote = rec => isDemoRecord(rec) ? " 示範音檔只留在這台裝置，不送到老師的試算表。" : "";
   async function uploadRecord(branch,rec,opts={}) {
+    if(isDemoRecord(rec))return {skipped:true,demo:true};
     if(!isCloudEnabled()||!rec?.uid){
       if(rec?.uid)setUploadState(rec.uid,{skipped:true});
       return {skipped:true};
@@ -1963,6 +1967,8 @@ window.TypingCommunityUI = (() => {
     assignNewPersonWho,
     isCloudEnabled,
     uploadRecord,
+    isDemoRecord,
+    demoNote,
     uploadState,
     getUploadState: uid => uploadStates.get(uid),
     ensureAdminPin,

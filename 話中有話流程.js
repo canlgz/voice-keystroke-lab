@@ -69,7 +69,7 @@
       <h3 tabindex="-1" data-analysis-title>⑤ 看分析</h3>
       ${!flow.example(rec) ? '<button type="button" class="text-button" data-edit-correction>修改自己的校正</button>' : ''}
       ${!flow.example(rec) ? `<p data-feedback-status role="status">已記錄：${escape(rec.emotionFeedback === 'unsure' ? '說不準' : rec.confirmedEmotion)}。</p>${correctionUI.saveStatus(rec)}` : ''}
-      ${flow.example(rec) ? '<p class="example-note">示範／上傳音檔，不需要校正，也不計入全班資料。</p>' : ''}
+      ${flow.example(rec) ? `<p class="example-note">示範／上傳音檔，不需要校正，也不計入全班資料。${escape(globalThis.ClassroomCloud?.demoNote?.(rec) || '')}</p>` : ''}
       <div class="chat-three" data-conclusion></div><p data-agreement></p>
       ${!rec.hasLexical || rec.lexicalText ? `<section class="chat-lexical" data-turn-lexical aria-label="補上自己說的話">${lexicalEditor(rec)}</section>` : ''}
       <div class="chat-replies" aria-label="字面、機器語氣與自己校正的三種回覆">
