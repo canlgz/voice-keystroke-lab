@@ -1,0 +1,134 @@
+[
+  {
+    "args": {
+      "keys": [
+        "真心開心",
+        "平靜自然",
+        "冷淡嘲諷",
+        "激動生氣",
+        "放棄委屈"
+      ],
+      "mode": "emo5",
+      "lexicalProbs": {
+        "真心開心": 70,
+        "平靜自然": 30
+      },
+      "vocalProbs": {
+        "冷淡嘲諷": 60,
+        "激動生氣": 25,
+        "放棄委屈": 15
+      },
+      "vocalWeightPct": 0,
+      "hasLexical": true,
+      "hintMismatch": true
+    },
+    "expected": {
+      "probs": {
+        "真心開心": 70,
+        "平靜自然": 30,
+        "冷淡嘲諷": 0,
+        "激動生氣": 0,
+        "放棄委屈": 0
+      },
+      "topEmo": "真心開心",
+      "secondEmo": "平靜自然",
+      "lexTopEmo": "真心開心",
+      "vocTopEmo": "冷淡嘲諷",
+      "vocalWeight": 0,
+      "lexicalWeight": 100,
+      "conflictType": "sarcasm",
+      "mismatch": true,
+      "aware": false,
+      "explain": "目前偏看文字（語調僅 0%）：模型主要依據字面內容判為「真心開心」，可能錯過聲音裡的真實弦外之音。",
+      "explainTone": "fooled"
+    }
+  },
+  {
+    "args": {
+      "keys": [
+        "真心開心",
+        "平靜自然",
+        "冷淡嘲諷",
+        "激動生氣",
+        "放棄委屈"
+      ],
+      "mode": "emo5",
+      "lexicalProbs": {
+        "真心開心": 70,
+        "平靜自然": 30
+      },
+      "vocalProbs": {
+        "冷淡嘲諷": 60,
+        "激動生氣": 25,
+        "放棄委屈": 15
+      },
+      "vocalWeightPct": 65,
+      "hasLexical": true,
+      "hintMismatch": true
+    },
+    "expected": {
+      "probs": {
+        "真心開心": 6,
+        "平靜自然": 2,
+        "冷淡嘲諷": 66,
+        "激動生氣": 16,
+        "放棄委屈": 10
+      },
+      "topEmo": "冷淡嘲諷",
+      "secondEmo": "激動生氣",
+      "lexTopEmo": "真心開心",
+      "vocTopEmo": "冷淡嘲諷",
+      "vocalWeight": 65,
+      "lexicalWeight": 35,
+      "conflictType": "sarcasm",
+      "mismatch": true,
+      "aware": true,
+      "explain": "雙軌反差融合（文字 35% × 語調 65%）：字面「真心開心」與聲音「冷淡嘲諷」衝突，成功解讀為「冷淡嘲諷」！",
+      "explainTone": "synergy"
+    }
+  },
+  {
+    "args": {
+      "keys": [
+        "真心開心",
+        "平靜自然",
+        "冷淡嘲諷",
+        "激動生氣",
+        "放棄委屈"
+      ],
+      "mode": "emo5",
+      "lexicalProbs": {
+        "真心開心": 70,
+        "平靜自然": 30
+      },
+      "vocalProbs": {
+        "冷淡嘲諷": 60,
+        "激動生氣": 25,
+        "放棄委屈": 15
+      },
+      "vocalWeightPct": 100,
+      "hasLexical": true,
+      "hintMismatch": true
+    },
+    "expected": {
+      "probs": {
+        "真心開心": 0,
+        "平靜自然": 0,
+        "冷淡嘲諷": 60,
+        "激動生氣": 25,
+        "放棄委屈": 15
+      },
+      "topEmo": "冷淡嘲諷",
+      "secondEmo": "激動生氣",
+      "lexTopEmo": "真心開心",
+      "vocTopEmo": "冷淡嘲諷",
+      "vocalWeight": 100,
+      "lexicalWeight": 0,
+      "conflictType": "sarcasm",
+      "mismatch": true,
+      "aware": true,
+      "explain": "目前幾乎只聽聲音聲波（100% 語調 / 0% 文字）：直接反應發聲高低、停頓與氣息的「冷淡嘲諷」。",
+      "explainTone": "normal"
+    }
+  }
+]

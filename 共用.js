@@ -300,7 +300,7 @@ document.addEventListener("DOMContentLoaded", () =>
     return { hasLexical: true, matchedKeyword, cleanText: clean, lexSummary, probs };
   }
 
-  function blendDualTrack(opts) {
+  function blendTypingTracks(opts) {
     const keys = opts.keys;
     const mode = opts.mode || "emo5";
     const fallbackKey = mode === "emo10" ? "平靜中性" : "平靜自然";
@@ -506,12 +506,7 @@ document.addEventListener("DOMContentLoaded", () =>
       permState = status.state;
       const syncPerm = async st => {
         permState = st;
-        if (st === "granted" && !hasLiveWarmStream()) {
-          try {
-            await getWarmMicStream();
-            pauseWarmMic();
-          } catch (e) {}
-        }
+        // Permission observation must not disable a stream while recording starts.
         if (typeof onStatus === "function") onStatus({ state: permState, warm: hasLiveWarmStream() });
       };
       await syncPerm(status.state);
@@ -552,13 +547,14 @@ document.addEventListener("DOMContentLoaded", () =>
     const n = raw.length;
 
     // 1. 保留未處理前的原始音量動態（判斷輕聲委屈或大聲爆氣的重要依據）
-    let sumSq = 0, rawPeak = 0;
+    let sumSq = 0, rawPeak = 0, clippedSamples = 0;
     const hop = Math.max(1, Math.floor(sr * 0.02));
     const win = Math.max(2, Math.floor(sr * 0.04));
     const rmsArr = [];
     for (let i = 0; i < n; i++) {
       const a = Math.abs(raw[i]);
       if (a > rawPeak) rawPeak = a;
+      if (a >= 0.999) clippedSamples++;
       sumSq += raw[i] * raw[i];
     }
     let rawMaxRms = 0;
@@ -611,7 +607,7 @@ document.addEventListener("DOMContentLoaded", () =>
       trimmedSamples: trimmed,
       sr,
       gainApplied: +gainApplied.toFixed(2),
-      rawMetrics: { rawMeanDb, rawPeakDb, rawMaxRms: +rawMaxRms.toFixed(3), crestDb }
+      rawMetrics: { rawMeanDb, rawPeakDb, rawMaxRms: +rawMaxRms.toFixed(3), crestDb, clippedFraction: clippedSamples / Math.max(1, n) }
     };
   }
 
@@ -628,6 +624,8 @@ document.addEventListener("DOMContentLoaded", () =>
       profile = map[key] || null;
     } catch (e) {}
     if (!profile) return null;
+    const deviceId = warmStream?.getAudioTracks?.()[0]?.getSettings?.().deviceId;
+    if (deviceId && profile.deviceId && deviceId !== profile.deviceId) return null;
     let refWav16kB64 = null;
     try {
       const wmap = JSON.parse(sessionStorage.getItem(CAL_WAV_KEY) || "{}");
@@ -637,9 +635,13 @@ document.addEventListener("DOMContentLoaded", () =>
   }
 
   function saveVoiceBaseline(who, acMetrics, refWav16kB64) {
+    if (!scoreContinuousProsody(acMetrics).evidence.valid || (acMetrics.speechSpanSec ?? acMetrics.dur ?? 0) < 1.5) throw new Error("這段基準錄音的語音不足或品質不佳，請用平常音量重錄完整句子。");
     const key = baseWhoKey(who);
     const profile = {
       who: key,
+      featureVersion: acMetrics.featureVersion,
+      deviceId: warmStream?.getAudioTracks?.()[0]?.getSettings?.().deviceId || null,
+      hfTiltDb: acMetrics.hfTiltDb,
       meanF0: acMetrics.meanF0 || 0,
       semitones: acMetrics.semitones || 0,
       rawMeanDb: acMetrics.rawMeanDb ?? acMetrics.meanDb ?? -20,
@@ -791,7 +793,7 @@ document.addEventListener("DOMContentLoaded", () =>
 
     // 1kHz 雙頻帶聲門緊繃／頻譜傾斜度 (hfTiltDb)
     let lpState = samples.length ? samples[0] : 0;
-    const alpha1k = 1 / (1 + (2 * Math.PI * 1000) / sr);
+    const alpha1k = 1 - Math.exp(-2 * Math.PI * 1000 / sr);
     let eLow = 0, eHigh = 0;
     const sStart = Math.max(0, i0 * hop);
     const sEnd = Math.min(samples.length, (i1 + 1) * hop);
@@ -852,6 +854,9 @@ document.addEventListener("DOMContentLoaded", () =>
 
     return {
       metrics: {
+        featureVersion: "prosody-v2",
+        voicedFraction: +(validF0.length / Math.max(1, activeLen)).toFixed(3),
+        clippedFraction: rawMetrics?.clippedFraction ?? 0,
         totalDur: +totalDur.toFixed(2),
         dur: +speechSpanSec.toFixed(2),
         speechSpanSec: +speechSpanSec.toFixed(2),
@@ -897,257 +902,124 @@ document.addEventListener("DOMContentLoaded", () =>
     } catch (e) { return []; }
   }
 
+  // v4.8：所有聲音來源使用相同規則。這是可檢視的線索估計，不是已校準的情緒機率。
   function scoreContinuousProsody(ac, opts = {}) {
-    const baseline = opts.baseline || null;
-    const isPreset = Boolean(opts.isPreset);
-    const who = opts.who || "default";
-    const delta = baseline ? formatBaselineDelta(ac, baseline) : null;
-
-    if (!isPreset && opts.recordSample !== false) recordRollingSample(who, ac);
-    const hist = isPreset ? [] : getRollingSamples(who);
-
-    const curF0 = ac.meanF0 || 165;
-    const curDb = ac.rawMeanDb ?? ac.meanDb ?? (isPreset ? -22 : -24);
-
-    // 1. 決定音高參考中心（校準優先 → 同音域預設＋低分位自我適應，防止連續激動／開心樣本把平靜基準拉偏）
-    const f0Vals = hist.map(x => x.f0).filter(v => v > 50).sort((a, b) => a - b);
-    const f0LowAnchor = f0Vals.length ? f0Vals[Math.floor((f0Vals.length - 1) * 0.2)] : curF0;
-    let bandPriorF0 = (f0LowAnchor < 152 && curF0 < 168) ? 110 : (f0LowAnchor <= 185 && curF0 <= 195) ? 165 : 205;
-    if (isPreset) bandPriorF0 = curF0 >= 218 || (ac.rawMeanDb >= -19.0 && curF0 >= 200) ? 215 : 196;
-    let refF0 = bandPriorF0;
-    if (baseline?.meanF0 > 50) {
-      refF0 = baseline.meanF0;
-    } else if (!isPreset && f0Vals.length >= 2) {
-      const cappedLow = bandPriorF0 === 110 ? Math.min(115, Math.max(98, f0LowAnchor)) : f0LowAnchor;
-      refF0 = Math.round(bandPriorF0 * 0.6 + cappedLow * 0.4);
-    }
-
-    // 2. 決定音量參考中心（區分 24kHz 示範音檔雙聲線 vs. 免 AGC 筆電真人麥克風）
-    const dbVals = hist.map(x => x.db).filter(v => Number.isFinite(v)).sort((a, b) => a - b);
-    let refDb = isPreset ? (curF0 < 205 && curDb < -20.5 ? -21.8 : -18.5) : -25.4;
-    if (baseline?.rawMeanDb != null) {
-      refDb = baseline.rawMeanDb;
-    } else if (!isPreset && dbVals.length >= 2) {
-      const dbP30 = dbVals[Math.floor((dbVals.length - 1) * 0.3)];
-      const clamped = Math.max(-27.2, Math.min(-23.8, dbP30));
-      refDb = +(-25.4 * 0.65 + clamped * 0.35).toFixed(1);
-    }
-
-    const spanSt = ac.semitones || 0;
-    const f0RelSt = +(12 * Math.log2(Math.max(60, curF0) / Math.max(60, refF0))).toFixed(2);
-    const tailSt = (ac.tailSt != null)
-      ? ac.tailSt
-      : (curF0 > 50 && ac.tailDeltaHz != null
-        ? +(12 * Math.log2(Math.max(45, curF0 + ac.tailDeltaHz * 0.68) / Math.max(45, curF0 - ac.tailDeltaHz * 0.32))).toFixed(2)
-        : 0);
-    const dbRel = +(curDb - refDb).toFixed(1);
-    const crest = ac.crestDb ?? ((ac.peakDb != null && curDb != null) ? +(ac.peakDb - curDb).toFixed(1) : (isPreset ? 14.5 : 16.5));
-    const hfRef = isPreset ? -35.8 : -39.4;
-    const hfShift = ac.hfTiltDb != null ? +(ac.hfTiltDb - hfRef).toFixed(1) : 0;
-    const pauseCount = ac.pauseCount ?? ac.pauses ?? 0;
-    const microPauses = ac.microPauseCount || 0;
-    const effPauses = +(pauseCount + 0.65 * microPauses).toFixed(2);
-    const longestPauseMs = ac.longestPauseMs || 0;
-    const pauseRatioPct = ac.pauseRatioPct || 0;
-    const archSt = ac.archSt || 0;
-    const speechSec = ac.speechSpanSec ?? ac.dur ?? 2.5;
-    const sylRate = ac.sylPerSec || (isPreset ? 4.0 : 4.5);
-    const isLowBand = refF0 < 152;
-    const tailLabel = ac.tailLabel || (tailSt >= 1.15 ? "上揚 ↗" : tailSt <= -1.15 ? "下沉 ↘" : "平穩 →");
-
-    const pos = x => Math.max(0, x);
-    const sig = (x, mid, k) => 1 / (1 + Math.exp(-k * (x - mid)));
-
-    let calmScore, sarcasmRaw, coldRaw, suppressedRaw, angryRaw, wearyRaw, sadRaw, happyRaw, warmRaw, anxiousRaw;
-
-    if (isPreset) {
-      // 保留示範音檔（24kHz 雙聲線）已驗證達標之評分曲線
-      const hfShiftPreset = ac.hfTiltDb != null ? +(ac.hfTiltDb + 23.0).toFixed(1) : 0;
-      const excessPause = pos(effPauses - 2.0);
-      const devSq = (f0RelSt / 1.55) ** 2 + ((spanSt - 8.8) / 2.4) ** 2
-        + ((tailSt + 0.5) / 2.2) ** 2 + (dbRel / 1.8) ** 2 + (excessPause / 1.0) ** 2;
-      calmScore = 54 * Math.exp(-0.58 * devSq);
-
-      const dramaticArc = (spanSt >= 9.5 && tailSt <= -2.7)
-        ? (pos(spanSt - 8.2) * 1.15 + pos(-tailSt - 2.2) * 1.45 + pos(archSt - 4.2) * 0.45)
-        : 0;
-      const pauseSarcasm = (pauseCount >= 3 ? 2.6 + (pauseCount - 3) * 0.9 : 0)
-        + (pauseCount >= 2 && speechSec >= 6.5 ? 2.1 : 0)
-        + pos(speechSec - 5.2) * 0.55;
-      const notQuietOrHappy = (curDb > -23.4 ? 1 : 0.28) * (tailSt < 0.8 ? 1 : 0.45);
-      sarcasmRaw = Math.max(14 * dramaticArc, 15 * pauseSarcasm * notQuietOrHappy);
-
-      const flatPitch = pos(6.8 - spanSt) * 1.45;
-      const coldDetached = (effPauses >= 0.8 ? 1.45 : 0.35) + pos(0.3 - tailSt) * 0.55 + pos(-hfShiftPreset) * 0.35;
-      coldRaw = (8.5 * flatPitch + 10 * coldDetached * sig(7.0 - spanSt, 0, 1.4)) * (curDb > -23.4 ? 1 : 0.45);
-
-      suppressedRaw = (curDb > refDb + 1.0 && tailSt <= -2.0 && curDb < -17.5 ? 18 : 0);
-
-      const angryDbGate = pos(dbRel - 2.2);
-      const loudDrive = angryDbGate * 2.4 + pos(hfShiftPreset - 1.4) * 1.3 + pos((ac.rawMaxRms || 0) - 0.30) * 55;
-      const fastTense = pos(sylRate - 4.8) * 0.6 + pos(crest - 16.0) * 0.8;
-      angryRaw = (11 * loudDrive + 5 * fastTense * sig(dbRel, 2.0, 1.6)) * (pauseCount <= 1 ? 1 : 0.35);
-
-      const lowEnergy = pos(-dbRel - 2.0) * 1.6 + pos(-23.3 - curDb) * 1.7;
-      const hurtSignal = lowEnergy * (1.0 + 0.4 * pauseCount + 0.35 * pos(-tailSt - 0.5) + 0.3 * pos(6.2 - spanSt));
-      wearyRaw = (lowEnergy > 0.5 || (curDb <= -23.3 && pauseCount >= 2)) ? 14 * hurtSignal : 0;
-      sadRaw = (lowEnergy > 0.7 || (curDb <= -23.3 && pauseCount >= 2 && tailSt < -1.0)) ? 11 * hurtSignal * (0.65 + 0.35 * pos(-tailSt)) : 0;
-
-      const pitchLift = pos(f0RelSt - (isLowBand ? 1.0 : 0.7)) * 1.65;
-      const brightFlow = (tailSt >= -2.1 ? 1 : 0.25) * (pauseCount <= 1 ? 1 : 0.55);
-      happyRaw = 15 * (pitchLift + pos(spanSt - 6.8) * 0.5 + pos(hfShiftPreset - 0.3) * 0.5 + pos(sylRate - 4.5) * 0.35)
-        * brightFlow * (dbRel >= -1.8 ? 1 : 0.3) * sig(f0RelSt + pos(dbRel) * 0.4, isLowBand ? 1.4 : 1.0, 1.5);
-      warmRaw = 16 * Math.exp(-0.4 * ((f0RelSt - 0.7) ** 2 + (spanSt - 8.2) ** 2))
-        * (tailSt >= -1.4 ? 1 : 0.35) * (pauseCount <= 1 ? 1 : 0.35) * (dbRel >= -1.5 ? 1 : 0.35);
-
-      const jitterPause = pos(effPauses - 2.5) * 1.8 + pos((ac.f0StdSt || 0) - 2.6) * 1.4;
-      anxiousRaw = jitterPause > 0.8 ? 9 * jitterPause : 0;
-    } else {
-      // 3. 真人筆電無 AGC 麥克風（針對 48kHz hfTilt -39.4dB 與國語句尾微降校正）
-      const excessPause = pos(effPauses - 1.6) + (longestPauseMs >= 580 ? 0.8 : 0);
-      const devSq = (f0RelSt / 1.45) ** 2 + ((spanSt - 5.8) / 2.2) ** 2
-        + (pos(-tailSt - 2.3) / 1.4) ** 2 + (pos(tailSt - 1.5) / 1.6) ** 2
-        + (pos(Math.abs(dbRel) - 1.8) / 1.6) ** 2 + (excessPause / 1.1) ** 2;
-      calmScore = 56 * Math.exp(-0.55 * devSq);
-
-      const hasDraggedPause = (pauseCount >= 2 && (longestPauseMs >= 560 || pauseRatioPct >= 23));
-      const isCoolOrDropping = (hfShift <= 0.25 || curDb <= refDb + 1.2 || tailSt <= -2.2);
-      const dramaticArc = (spanSt >= 9.5 && tailSt <= -2.7)
-        ? (pos(spanSt - 8.2) * 1.2 + pos(-tailSt - 2.2) * 1.45 + pos(archSt - 4.2) * 0.45)
-        : (hasDraggedPause && archSt >= 7.2 && tailSt <= -1.4 && isCoolOrDropping)
-          ? (1.6 + pos(archSt - 6.8) * 0.55 + pos(-tailSt - 1.0) * 0.65 + (longestPauseMs >= 600 ? 0.8 : 0))
-          : 0;
-      const pauseSarcasm = (hasDraggedPause && isCoolOrDropping && !(hfShift >= 0.65 && dbRel >= 1.8 && tailSt > -1.3))
-        ? (2.1 + pos(pauseCount - 2) * 0.6 + (longestPauseMs >= 620 ? 0.6 : 0) + pos(-tailSt - 1.2) * 0.5)
-        : (effPauses >= 1.2 && spanSt <= 5.4 && dbRel > -2.0 ? 1.4 : 0);
-      const notWhisper = curDb > -27.8 ? 1 : 0.3;
-      sarcasmRaw = Math.max(14 * dramaticArc, 14.5 * pauseSarcasm) * notWhisper;
-
-      const flatPitch = pos(5.2 - spanSt) * 1.4;
-      const coldDetached = (effPauses >= 1.0 && tailSt <= -1.2 ? 1.2 : 0.25) + pos(-tailSt - 0.8) * 0.45 + pos(-hfShift - 0.3) * 0.35;
-      coldRaw = (8.0 * flatPitch + 9.0 * coldDetached * sig(5.3 - spanSt, 0, 1.6)) * (curDb > -27.8 && dbRel > -1.2 ? 1 : 0.35);
-
-      const pitchLift = pos(f0RelSt - (isLowBand ? 1.15 : 0.75)) * 1.85;
-      const brightBonus = pos(hfShift - 0.4) * 1.15 + pos(dbRel - 1.2) * 0.45;
-      const notColdSarcasm = (hasDraggedPause && hfShift <= 0.1 && curDb <= refDb + 1.0) ? 0.22
-        : (tailSt <= -3.0 && pauseCount >= 2) ? 0.25 : 1.0;
-      happyRaw = 16 * (pitchLift + pos(spanSt - 6.2) * 0.55 + brightBonus + pos(sylRate - 5.2) * 0.4)
-        * notColdSarcasm * (curDb >= -26.8 ? 1 : 0.35) * sig(f0RelSt - (isLowBand ? 1.1 : 0.75), 0, 1.8);
-
-      warmRaw = 15 * Math.exp(-0.42 * ((f0RelSt - 1.1) ** 2 + ((spanSt - 6.8) / 1.8) ** 2))
-        * (tailSt >= -2.4 ? 1 : 0.4) * (!hasDraggedPause ? 1 : 0.45) * (curDb >= -26.6 ? 1 : 0.4);
-
-      const cheerGuard = (f0RelSt >= 1.9 && spanSt >= 6.2 && sylRate >= 5.2 && tailSt > -2.8) ? 0.22 : 1.0;
-      const hardDown = pos(-tailSt - 1.5) * 1.1;
-      const vocalPunch = pos(dbRel - 2.2) * 1.05 + pos(crest - 18.2) * 0.85 + pos(hfShift - 1.1) * 0.6;
-      suppressedRaw = (spanSt <= 8.2 && pauseCount <= 1 && f0RelSt < 2.1)
-        ? (11 * hardDown * (0.45 + 0.55 * sig(vocalPunch, 0.9, 1.5)) + 6.5 * vocalPunch) * cheerGuard
-        : 0;
-
-      const angryDbGate = pos(dbRel - 2.6);
-      const loudDrive = angryDbGate * 2.3 + pos(hfShift - 1.5) * 1.2 + pos((ac.rawMaxRms || 0) - 0.30) * 45;
-      const fastTense = pos(sylRate - 5.0) * 0.5 + pos(crest - 18.5) * 0.7;
-      angryRaw = (11 * loudDrive + 5 * fastTense * sig(dbRel, 2.5, 1.6)) * (pauseCount <= 1 ? 1 : 0.35) * cheerGuard;
-
-      const lowEnergy = pos(-27.4 - curDb) * 2.2 + (f0RelSt <= 0.6 && tailSt <= -1.5 ? pos(-dbRel - 1.4) * 1.5 : 0);
-      const pitchNotLifted = f0RelSt < 1.1 ? 1.0 : 0.12;
-      const hurtSignal = lowEnergy * (1.0 + 0.35 * pauseCount + 0.45 * pos(-tailSt - 0.8) + 0.3 * pos(6.0 - spanSt)) * pitchNotLifted;
-      wearyRaw = lowEnergy > 0.35 ? 15 * hurtSignal : 0;
-      sadRaw = lowEnergy > 0.5 ? 12 * hurtSignal * (0.65 + 0.35 * pos(-tailSt - 0.5)) : 0;
-
-      const jitterPause = pos(effPauses - 2.2) * 1.6 + pos((ac.f0StdSt || 0) - 3.3) * 1.3;
-      anxiousRaw = jitterPause > 0.9 ? 8 * jitterPause : 0;
-    }
-
+    const clamp = (x, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, Number.isFinite(x) ? x : lo));
+    const baseline = opts.baseline?.meanF0 > 50 ? opts.baseline : null;
+    const duration = Math.max(0, ac.speechSpanSec ?? ac.dur ?? 0);
+    const voicedFraction = clamp(ac.voicedFraction ?? (ac.meanF0 > 50 ? 0.5 : 0));
+    const clippedFraction = clamp(ac.clippedFraction ?? 0);
+    const valid = duration >= 0.8 && ac.meanF0 > 50 && voicedFraction >= 0.12 && (ac.rawMeanDb ?? -100) > -55 && clippedFraction < 0.1;
+    const span = clamp(ac.semitones, 0, 24);
+    const rate = clamp(ac.sylPerSec, 0, 12);
+    const pitchDelta = baseline ? 12 * Math.log2(Math.max(50, ac.meanF0) / baseline.meanF0) : 0;
+    const rateRatio = baseline?.sylPerSec > 0 ? rate / baseline.sylPerSec : 1;
+    // 收音距離與增益會改變絕對 dB；不把它當作憤怒／委屈的證據。
+    // 停頓按時間正規化，句長及句尾下降本身不作為反諷證據。
+    const pauseDensity = (ac.pauseCount ?? ac.pauses ?? 0) / Math.max(1, duration);
+    const movement = clamp((span - 3) / 9);
+    const energyVariation = clamp(((ac.envCv ?? 0.5) - 0.25) / 0.9);
+    const pace = clamp((rate - 2) / 5);
+    const lift = baseline ? clamp(pitchDelta / 5) : 0;
+    const drop = baseline ? clamp(-pitchDelta / 5) : 0;
+    const activation = clamp(0.42 * movement + 0.28 * pace + 0.30 * energyVariation);
+    const subdued = clamp((1 - activation) * 0.5 + drop * 0.3 + (baseline ? clamp(1 - rateRatio) * 0.2 : 0));
+    const tense = clamp(energyVariation * 0.55 + pace * 0.3 + lift * 0.15);
     const raw10 = {
-      "喜悅興奮": happyRaw,
-      "真誠溫暖": warmRaw,
-      "平靜中性": calmScore,
-      "冷淡敷衍": coldRaw,
-      "反諷嘲弄": sarcasmRaw,
-      "憤怒激動": angryRaw,
-      "壓抑不滿": suppressedRaw,
-      "委屈難過": sadRaw,
-      "疲倦無奈": wearyRaw,
-      "焦慮猶豫": anxiousRaw
+      "喜悅興奮": 0.7 + activation * 1.2 + lift * 0.8,
+      "真誠溫暖": 0.8 + (1 - tense) * 0.6,
+      "平靜中性": 1.1 + (1 - activation) * 1.3,
+      "冷淡敷衍": 0.4 + (1 - movement) * 0.4,
+      "反諷嘲弄": 0.2, // 僅靠聲學不足以確認反諷；保留低權重，交由文字與語境另行評估。
+      "憤怒激動": 0.5 + activation * 0.7 + tense * 0.7,
+      "壓抑不滿": 0.4 + tense * 0.5,
+      "委屈難過": 0.5 + subdued * 0.8,
+      "疲倦無奈": 0.5 + subdued * 1.0,
+      "焦慮猶豫": 0.4 + clamp(pauseDensity / 1.2) * 0.5
     };
-
-    // 防稀釋溫度銳化：突出前 3～4 個有效情緒，微小雜訊歸零
-    const entries = Object.entries(raw10).sort((a, b) => b[1] - a[1]);
-    const topVal = Math.max(1e-3, entries[0][1]);
-    const sharp10 = {};
-    entries.forEach(([k, v], idx) => {
-      sharp10[k] = (idx < 4 && v >= topVal * 0.16 && v >= 2.2) ? Math.pow(v, 1.35) : 0;
-    });
-    const emo10 = normalizeProbMap(sharp10, Object.keys(raw10), "平靜中性");
-    const sorted10 = Object.keys(emo10).sort((a, b) => emo10[b] - emo10[a]);
-    const top10 = sorted10[0];
-
-    // 映射至語音對話頁 5 類心情（保持高一致度）
+    const emo10 = valid ? normalizeProbMap(Object.fromEntries(Object.entries(raw10).map(([k,v]) => [k, v * 100])), Object.keys(raw10), "平靜中性")
+      : Object.fromEntries(Object.keys(raw10).map(k => [k, 10]));
     const raw5 = {
-      "真心開心": emo10["喜悅興奮"] + emo10["真誠溫暖"] * 0.65,
-      "平靜自然": emo10["平靜中性"] + emo10["真誠溫暖"] * 0.35 + emo10["冷淡敷衍"] * 0.2,
-      "冷淡嘲諷": emo10["反諷嘲弄"] + emo10["冷淡敷衍"] * 0.8 + emo10["壓抑不滿"] * 0.25,
-      "激動生氣": emo10["憤怒激動"] + emo10["壓抑不滿"] * 0.75,
-      "放棄委屈": emo10["委屈難過"] + emo10["疲倦無奈"] + emo10["焦慮猶豫"] * 0.6
+      "真心開心": emo10["喜悅興奮"] + emo10["真誠溫暖"],
+      "平靜自然": emo10["平靜中性"],
+      "冷淡嘲諷": emo10["冷淡敷衍"] + emo10["反諷嘲弄"],
+      "激動生氣": emo10["憤怒激動"] + emo10["壓抑不滿"],
+      "放棄委屈": emo10["委屈難過"] + emo10["疲倦無奈"] + emo10["焦慮猶豫"]
     };
-    const emo5 = normalizeProbMap(raw5, Object.keys(raw5), "平靜自然");
-
-    // 動態心理四軸
-    const clamp100 = v => Math.max(5, Math.min(98, Math.round(v)));
-    const dimensions = {
-      arousal: clamp100(42 + dbRel * 9 + (spanSt - 6) * 4.5 + pos(sylRate - 4.5) * 4 - pauseCount * 6),
-      valence: clamp100(52 + (emo10["喜悅興奮"] + emo10["真誠溫暖"] - emo10["反諷嘲弄"] - emo10["憤怒激動"] - emo10["壓抑不滿"] - emo10["疲倦無奈"] - emo10["委屈難過"]) * 0.42),
-      tension: clamp100(36 + pos(crest - 14) * 5 + pos(hfShift) * 6 + pos(dbRel) * 5 + pos(-tailSt) * 4),
-      spontaneity: clamp100(78 - pauseCount * 8 - pos(spanSt - 9.5) * 3)
+    const emo5 = valid ? normalizeProbMap(raw5, Object.keys(raw5), "平靜自然")
+      : Object.fromEntries(Object.keys(raw5).map(k => [k, 20]));
+    const top10 = Object.keys(emo10).sort((a,b) => emo10[b] - emo10[a])[0];
+    const reasons = [];
+    if (duration < 0.8) reasons.push("有效片段太短");
+    if (!(ac.meanF0 > 50) || voicedFraction < 0.12) reasons.push("可追蹤的語音音高不足");
+    if ((ac.rawMeanDb ?? -100) <= -55) reasons.push("收音過弱");
+    if (clippedFraction >= 0.1) reasons.push("錄音嚴重削波");
+    if (!baseline) reasons.push("尚無個人平靜基準");
+    const evidence = {
+      version: "voice-evidence-v2", valid, calibrated: Boolean(baseline),
+      // 用於融合的工程權重，並非辨識準確率或統計信心水準。
+      reliability: valid ? (baseline ? 0.55 : 0.35) * Math.min(1, duration / 2) * Math.min(1, voicedFraction / 0.4) : 0,
+      reasons,
+      summary: valid ? (baseline ? "已用個人基準比較；聲音只能提供候選線索" : "未校準：聲音僅提供弱線索，不能確認反諷或真實心情") : "聲音資料不足，暫不判定情緒"
     };
-
-    // 具體數據驅動之線索、結論與說明
-    const cues = [];
-    cues.push(`基頻 ${curF0}Hz（相較參考 ${f0RelSt >= 0 ? "+" : ""}${f0RelSt} 半音・跨度 ${spanSt} 半音）`);
-    cues.push(`原始音量 ${curDb}dB（相對參考 ${dbRel >= 0 ? "+" : ""}${dbRel}dB・峰值比 ${crest}dB）`);
-    cues.push(pauseCount > 0 || microPauses > 0
-      ? `停頓 ${pauseCount} 次${microPauses ? `+${microPauses}微頓` : ""} · 句尾 ${tailLabel}`
-      : `連續無顯著停頓 · 句尾 ${tailLabel}`);
-
-    const toneDescMap = {
-      "反諷嘲弄": spanSt >= 8 && tailSt <= -1.8
-        ? `音高拉出 ${spanSt} 半音劇烈拱形後句尾下墜 (${tailSt} 半音)，呈現明顯反諷／反話轉折`
-        : "刻意斷句停頓與尾音下沉交錯的冷嘲反諷語調",
-      "冷淡敷衍": `音域壓縮單調 (僅 ${spanSt} 半音) 且偏冷頓挫，透出敷衍或拉開距離感`,
-      "壓抑不滿": `音量重音出力 (${curDb}dB / 峰值比 ${crest}dB) 搭配句尾下壓 (${tailSt} 半音)，呈現壓抑不滿`,
-      "憤怒激動": `高聲壓出力 (${curDb}dB / +${dbRel}dB) 且緊湊無猶豫停頓的激動抗議語調`,
-      "疲倦無奈": `能量偏弱 (${curDb}dB) 且音域低沉壓縮，帶出心累無奈與退讓感`,
-      "委屈難過": `低能量弱收音 (${curDb}dB) 配上沉墜收尾，透出委屈想放棄的情緒`,
-      "喜悅興奮": `音高明顯明亮開展 (+${f0RelSt} 半音 / ${spanSt} 半音) 且節奏輕快流暢`,
-      "真誠溫暖": `音高柔和親切 (+${f0RelSt} 半音) 且無銳利斷點，屬友善肯定的自然語氣`,
-      "焦慮猶豫": `語氣多次微斷續與音高晃動，顯現緊張猶豫或缺乏把握`,
-      "平靜中性": `基頻 (${curF0}Hz)、音量 (${curDb}dB) 與收尾均落在本音域平穩區間`
-    };
-
-    const vocalTone = toneDescMap[top10] || `以「${top10}」為主的發聲輪廓`;
-    const isNeg = ["反諷嘲弄", "冷淡敷衍", "憤怒激動", "壓抑不滿", "委屈難過", "疲倦無奈"].includes(top10);
-    const mismatch = isNeg && (top10 === "反諷嘲弄" || top10 === "疲倦無奈" || top10 === "委屈難過" || top10 === "壓抑不滿");
-    const reasoning = `自適應音域參考 ${refF0}Hz / ${refDb}dB：測得基頻 ${f0RelSt >= 0 ? "+" : ""}${f0RelSt} 半音、起伏 ${spanSt} 半音、句尾 ${tailSt} 半音、音量 ${dbRel >= 0 ? "+" : ""}${dbRel}dB（峰值比 ${crest}dB）、停頓 ${pauseCount} 次，綜合鎖定為「${top10} (${emo10[top10]}%)」。`;
-
+    const cues = [
+      `音高 ${ac.meanF0 || 0}Hz · 起伏 ${span} 半音${baseline ? ` · 相對基準 ${pitchDelta.toFixed(1)} 半音` : "（未校準）"}`,
+      `節奏峰值 ${rate}/秒 · 停頓密度 ${pauseDensity.toFixed(2)}/秒`,
+      `句尾 ${ac.tailLabel || "未取得"}；句尾下降不等於反諷`
+    ];
     return {
-      emo10,
-      emo5,
-      top10,
-      dimensions,
-      cues,
-      vocalTone,
-      mismatch,
-      mismatchReason: isNeg
-        ? `聲波偵測到「${top10}」特徵（${cues[0]}；${cues[2]}），若字面講客套好話即形成言不由衷反差。`
-        : "聲波節奏與音高自然平穩或明亮，未見刻意壓低或重摔斷點。",
-      reasoning,
-      tip: baseline
-        ? "已套用你的「3 秒平靜基準」校準！貼上免費 Gemini Key 還可同時精準辨識你講的每個字。"
-        : "若想讓系統更準確區分你的「開心／生氣／委屈」落差，強烈建議按左欄「3秒校準」一次；貼免費 Gemini Key 更能同時讀懂字面文字！",
-      deltaSummary: delta?.summary || (!isPreset ? `自適應${isLowBand ? "男聲/低音域" : "音域"}中心 ${refF0}Hz · 收音基準 ${refDb}dB` : "")
+      emo10, emo5, top10, evidence,
+      dimensions: { arousal: Math.round(activation * 100), valence: 50, tension: Math.round(tense * 100), spontaneity: 50 },
+      cues, vocalTone: valid ? `發聲${activation > 0.6 ? "起伏較活躍" : "較平穩"}；情緒意義仍需文字及語境確認` : evidence.summary,
+      mismatch: false, mismatchReason: "純聲學不直接判定言不由衷。",
+      reasoning: `${evidence.summary}。比例是規則產生的相對線索，不是情緒真值或正確率。`,
+      tip: valid ? "可補充實際說出的文字及前後情境；平靜基準請使用同一人、同一裝置錄製。" : "請靠近麥克風重新錄製一段完整句子。",
+      deltaSummary: formatBaselineDelta(ac, baseline)?.summary || "尚無個人平靜基準"
     };
   }
+
+  function blendDualTrack(opts) {
+    if (opts.channel === "typing") return blendTypingTracks(opts);
+    const keys = opts.keys, mode = opts.mode || "emo5";
+    const fallback = mode === "emo10" ? "平靜中性" : "平靜自然";
+    const lex = normalizeProbMap(opts.lexicalProbs, keys, fallback);
+    const voc = normalizeProbMap(opts.vocalProbs, keys, fallback);
+    const hasLexical = opts.hasLexical !== false;
+    const evidence = opts.vocalEvidence;
+    const w = Math.max(0, Math.min(100, Math.round(Number(opts.vocalWeightPct ?? 65))));
+    const reliability = evidence ? Math.max(0, Math.min(1, evidence.reliability || 0)) : 1;
+    let alpha = hasLexical ? w / 100 : 1;
+    if (hasLexical && w > 0 && w < 100 && evidence) {
+      alpha = (alpha * reliability) / ((1 - alpha) + alpha * reliability);
+    }
+    const available = (!evidence || evidence.valid) || (hasLexical && w < 100);
+    const raw = Object.fromEntries(keys.map(k => [k, available ? (hasLexical ? (1-alpha)*lex[k]+alpha*voc[k] : voc[k]) : 1]));
+    const probs = normalizeProbMap(raw, keys, fallback);
+    const sorted = keys.slice().sort((a,b) => probs[b] - probs[a]);
+    const topEmo = sorted[0], secondEmo = probs[sorted[1]] >= 12 ? sorted[1] : null;
+    const lexTopEmo = keys.slice().sort((a,b) => lex[b] - lex[a])[0];
+    const vocTopEmo = keys.slice().sort((a,b) => voc[b] - voc[a])[0];
+    const pos = mode === "emo10" ? ["喜悅興奮", "真誠溫暖"] : ["真心開心"];
+    const neg = mode === "emo10" ? ["冷淡敷衍", "反諷嘲弄", "憤怒激動", "壓抑不滿", "委屈難過", "疲倦無奈"] : ["冷淡嘲諷", "激動生氣", "放棄委屈"];
+    const sum = (map, list) => list.reduce((n,k) => n + (map[k] || 0), 0);
+    // 線索衝突只做提示，不把正向權重搬到「反諷」。hintMismatch 也不能改寫分數。
+    const mismatch = available && hasLexical && w > 0 && reliability >= 0.5 &&
+      ((sum(lex,pos) >= 55 && sum(voc,neg) >= 65) || (sum(lex,neg) >= 65 && sum(voc,pos) >= 55));
+    const uncertain = !available || (evidence && w > 0 && (!evidence.calibrated || !hasLexical || w === 100)) || probs[topEmo] - probs[sorted[1]] < 8;
+    const label = !available ? "資料不足" : evidence && hasLexical && w > 0 && !evidence.calibrated ? `字面傾向${lexTopEmo}，語氣待確認` : uncertain ? "暫無明確主導情緒" : `傾向${topEmo}`;
+    const actualW = Math.round(alpha * 100);
+    let explain = !available ? "聲音資料不足，請重新錄音或補充實際文字。"
+      : !hasLexical ? "尚無實際逐字稿，目前只有聲音線索；不能單憑停頓與音高確認心情或反諷。"
+      : w === 0 ? `僅依文字內容，候選傾向「${lexTopEmo}」。`
+      : w === 100 ? "目前僅看聲音線索，未使用文字；細緻情緒及反諷仍需語境確認。"
+      : `文字傾向「${lexTopEmo}」，聲音候選為「${vocTopEmo}」；實際融合為文字 ${100-actualW}%、語調 ${actualW}%。${evidence ? "已依聲音證據強弱調整權重。" : ""}`;
+    explain += " 比例是線索占比，並非正確率。";
+    return {probs,topEmo,secondEmo,lexTopEmo,vocTopEmo,vocalWeight:actualW,lexicalWeight:100-actualW,
+      requestedVocalWeight:w,hasLexical,conflictType:mismatch ? "unresolved" : "none",mismatch,
+      aware:available && !uncertain && neg.includes(topEmo),available,uncertain,label,evidence,
+      explain,explainTone:mismatch ? "synergy" : "normal"};
+  }
+
 
   let localSttAvailable = false;
   let localSttModel = "";
@@ -1250,7 +1122,21 @@ document.addEventListener("DOMContentLoaded", () =>
     };
   }
 
+  const identityMemory = {};
+  function sampleIdentity(who, baseline = null) {
+    const key = "emotion-user-v1:" + baseWhoKey(who);
+    const uuid = () => globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2);
+    let participantId = identityMemory[key], sessionId;
+    try { participantId ||= localStorage.getItem(key); if (!participantId) { participantId = "u-" + uuid(); localStorage.setItem(key, participantId); } } catch (e) { participantId ||= "u-" + uuid(); }
+    identityMemory[key] = participantId;
+    try { sessionId = sessionStorage.getItem("emotion-session-v1"); if (!sessionId) { sessionId = "s-" + uuid(); sessionStorage.setItem("emotion-session-v1", sessionId); } } catch(e) { sessionId = "temporary"; }
+    const fields = ["featureVersion", "meanF0", "semitones", "sylPerSec", "hfTiltDb", "updatedAt"];
+    const personalBaseline = baseline ? Object.fromEntries(fields.map(k=>[k,baseline[k]])) : null;
+    return { participantId, sessionId, personalBaseline, analysisVersion: "voice-evidence-v2" };
+  }
+
   window.VoiceCore = {
+    sampleIdentity,
     CAL_SCRIPT_LINE: "今天下午三點，我們在教室門口集合。",
     autoUpgradeFileOrigin,
     getWarmMicStream,
@@ -1280,6 +1166,62 @@ document.addEventListener("DOMContentLoaded", () =>
     createBrowserSpeechSession
   };
 })();
+
+// 共用的判讀依據卡：文字與圖示一起呈現，不以顏色或百分比暗示準確率。
+function renderVoiceAssessment(b, feedback = "", compact = false) {
+  const feedbackRecord = typeof feedback === "object" && feedback ? feedback : {emotionFeedback: feedback};
+  const confirmedEmotion = feedbackRecord.confirmedEmotion || "";
+  feedback = feedbackRecord.emotionFeedback || "";
+  const e = b.evidence;
+  const sound = !e ? "未提供品質量測" : e.valid ? "可用語音" : "需要重錄";
+  const base = b.isExample ? "AI 示範，非個人錄音" : !e ? "未提供基準資訊" : e.calibrated ? "已比對個人基準" : "尚未校準";
+  const text = b.hasLexical ? (b.requestedVocalWeight === 100 ? "純聲音模式" : b.requestedVocalWeight === 0 ? "純文字模式" : "文字＋聲音") : "只有聲音";
+  const next = b.isExample ? "示範的語氣是製作設定；實際聽感與分析結果可能不同。" : !b.available ? "下一步：重錄完整句子，或補上實際說出的文字。"
+    : !b.hasLexical ? "下一步：補上剛說的話，讓文字和聲音一起比較。"
+    : e && !e.calibrated ? "下一步：用同一裝置錄下平常說話的聲音，建立個人基準。"
+    : b.uncertain || b.mismatch ? "下一步：補充前後情境，或告訴我們哪裡不符合。"
+    : "請對照自己的感受；系統的候選結果仍可能判錯。";
+  if (compact) return `<section class="voice-assessment compact" aria-label="語音判讀摘要">
+    <div class="va-title"><b>${icon("ear")} ${esc(b.label)}</b></div>
+    <p class="va-compact-meta">${icon("mic")} ${sound} · ${base} · ${text}</p>
+    <p class="va-next">${next}</p>
+    <small class="va-compact-meta">比例是線索占比，不是準確率。</small>
+    <details class="va-detail"><summary>查看判讀依據與回饋</summary>${renderVoiceAssessment(b, feedbackRecord, false)}</details>
+  </section>`;
+  return `<section class="voice-assessment ${compact ? "compact" : ""}" aria-label="這次判讀的依據">
+    <div class="va-title"><b>${icon("ear")} 這次判讀的依據</b><span>${!b.available ? "資料不足" : b.uncertain ? "仍需確認" : "供你參考"}</span></div>
+    <div class="va-checks">
+      <div>${icon("mic")}<span>收音<strong>${sound}</strong></span></div>
+      <div>${icon("user")}<span>個人比較<strong>${base}</strong></span></div>
+      <div>${icon("sliders")}<span>判讀來源<strong>${text}</strong></span></div>
+    </div>
+    <p class="va-result">${esc(b.label)}<small>情緒比例是候選線索的占比，不是準確率，也不是心情的定論。</small></p>
+    <p class="va-next">${next}${e && !e.calibrated && b.available && !b.isExample ? ' <a href="語調情緒解析室.html#calBar">查看校準入口 ↗</a>' : ""}</p>
+    <details class="va-method"><summary>查看這次如何判斷</summary><p>${esc(b.explain)}</p>${e?.reasons?.length ? `<p>${e.reasons.map(esc).join("；")}。</p>` : ""}</details>
+    <div class="va-feedback"><span>${b.isExample ? "判讀符合你聽到的語氣嗎？" : "情緒判讀符合你的感受嗎？"}</span><div role="group" aria-label="情緒判讀回饋">${[["fits","符合"],["differs","不太符合"],["unsure","說不準"]].map(([v,label]) => `<button type="button" data-emotion-feedback="${v}" aria-pressed="${feedback===v}">${label}</button>`).join("")}</div><label class="va-self-report">${b.isExample ? "你聽到的語氣（選填）" : "你當時的感受（選填）"}<select data-confirmed-emotion><option value="">尚未標註／說不準</option>${["真心開心","平靜自然","冷淡嘲諷","激動生氣","放棄委屈"].map(label=>`<option value="${label}" ${confirmedEmotion===label?"selected":""}>${label}</option>`).join("")}</select></label><small data-feedback-status role="status">${feedback ? "已記錄你的回饋" : "這是你的感受回饋，不會直接改寫判讀結果。"}</small></div>
+  </section>`;
+}
+
+function bindVoiceAssessment(root, onFeedback) {
+  const selfReport = root.querySelector("[data-confirmed-emotion]");
+  if (selfReport) selfReport.onchange = () => {
+    const selected = root.querySelector('[data-emotion-feedback][aria-pressed="true"]');
+    onFeedback(selected?.dataset.emotionFeedback || "", selfReport.value);
+    const status = root.querySelector("[data-feedback-status]");
+    if (status) status.textContent = selfReport.value ? "已記錄本人標註；通過資料檢查與驗證後才供模型更新。" : "已移除情緒標註；仍保留實測紀錄。";
+  };
+
+  root.querySelectorAll("[data-emotion-feedback]").forEach(button => {
+    button.onclick = () => {
+      const value = button.dataset.emotionFeedback;
+      onFeedback(value, root.querySelector("[data-confirmed-emotion]")?.value || "");
+      root.querySelectorAll("[data-emotion-feedback]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.emotionFeedback === value)));
+      const status = root.querySelector("[data-feedback-status]");
+      if (status) status.textContent = "已記錄你的回饋";
+    };
+  });
+}
+
 
 // ===== 課堂雲端收集器（Google 試算表 ＋ Google 雲端硬碟資料夾 + 老師後台通行碼） =====
 (function () {
@@ -1447,7 +1389,7 @@ document.addEventListener("DOMContentLoaded", () =>
     return j;
   }
 
-  async function uploadRecord(branch, rec, opts = {}) {
+  async function sendRecordNow(branch, rec, opts = {}) {
     if (!isCloudEnabled() || !rec || !rec.uid) return { skipped: true };
     const actionMap = { voice: "submit_voice", typing: "submit_typing", prosody: "submit_prosody" };
     const action = actionMap[branch];
@@ -1494,6 +1436,75 @@ document.addEventListener("DOMContentLoaded", () =>
     return await doSend();
   }
 
+  // IndexedDB 保留尚未送達的實測（含音檔）；以 uid 更新同一筆，失敗不假裝成功。
+  const pendingSamples = new Map();
+  const sampleCallbacks = new Map();
+  let queueDbPromise, queueReady, queueRunning = false, queueTimer;
+  function openSampleQueue() {
+    if (!queueDbPromise) queueDbPromise = new Promise((resolve,reject) => {
+      const req = indexedDB.open("emotion-upload-queue-v1",1);
+      req.onupgradeneeded=()=>req.result.createObjectStore("samples",{keyPath:"uid"});
+      req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+    });
+    return queueDbPromise;
+  }
+  async function queueStorage(method, value) {
+    const db=await openSampleQueue();
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction("samples",method==="getAll"?"readonly":"readwrite");
+      const req=tx.objectStore("samples")[method](value);
+      tx.oncomplete=()=>resolve(req.result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+    });
+  }
+  function restoreSampleQueue() {
+    if (!queueReady) queueReady = queueStorage("getAll").then(items=>items.forEach(x=>pendingSamples.set(x.uid,x))).catch(()=>{});
+    return queueReady;
+  }
+  async function flushSampleQueue() {
+    await restoreSampleQueue();
+    if (queueRunning || !isCloudEnabled()) return;
+    queueRunning=true;
+    try {
+      while (isCloudEnabled()) {
+        const item=[...pendingSamples.values()].find(x=>x.endpoint===getGasUrl());
+        if (!item) break;
+        const res=await sendRecordNow(item.branch,item.record,{...item.options,debounceMs:0});
+        if (!res?.ok) break;
+        const cb=sampleCallbacks.get(item.uid);
+        if (cb) {
+          if(res.driveFileId)cb.record.driveFileId=res.driveFileId;
+          if(res.driveViewUrl)cb.record.driveViewUrl=res.driveViewUrl;
+          cb.onUploaded?.(res,cb.record);
+        }
+        if(pendingSamples.get(item.uid)?.revision===item.revision){
+          pendingSamples.delete(item.uid);sampleCallbacks.delete(item.uid);
+          await queueStorage("delete",item.uid).catch(()=>{});
+        }
+      }
+    } finally {
+      queueRunning=false;
+      if(pendingSamples.size){clearTimeout(queueTimer);queueTimer=setTimeout(flushSampleQueue,60000);}
+    }
+  }
+  async function uploadRecord(branch,rec,opts={}) {
+    if(!isCloudEnabled()||!rec?.uid)return {skipped:true};
+    await restoreSampleQueue();
+    const previous=pendingSamples.get(rec.uid);
+    const item={uid:rec.uid,branch,record:JSON.parse(JSON.stringify(rec)),endpoint:getGasUrl(),revision:Date.now()+Math.random(),
+      options:{fileTag:opts.fileTag||previous?.options.fileTag||"",wav16kB64:opts.wav16kB64||previous?.options.wav16kB64||""}};
+    pendingSamples.set(rec.uid,item);
+    sampleCallbacks.set(rec.uid,{record:rec,onUploaded:opts.onUploaded});
+    try { await queueStorage("put",item); }
+    catch(e) { statusMode="warn";statusText="暫存空間不足，請保持此頁開啟直到同步完成";syncStatusPill(); }
+    clearTimeout(queueTimer);
+    if(opts.debounceMs)queueTimer=setTimeout(flushSampleQueue,opts.debounceMs);
+    else await flushSampleQueue();
+    return {queued:pendingSamples.has(rec.uid),ok:!pendingSamples.has(rec.uid)};
+  }
+  window.addEventListener("online",flushSampleQueue);
+  setTimeout(flushSampleQueue,1000);
+
+
   function getSavedPin() {
     try { return sessionStorage.getItem(ADMIN_UNLOCK_KEY) || ""; } catch (e) { return ""; }
   }
@@ -1531,6 +1542,14 @@ document.addEventListener("DOMContentLoaded", () =>
       throw new Error(j?.error || "讀取雲端資料失敗");
     }
     return j.records || [];
+  }
+
+  async function fetchCommunityModel() {
+    if (!isCloudEnabled()) return {ok:false,reason:"目前為本機模式"};
+    const url = getGasUrl();
+    const r = await fetch(`${url}${url.includes("?") ? "&" : "?"}action=community_model`, {cache:"no-store"});
+    const data = await r.json();
+    return data?.ok ? data : {ok:false,reason:"雲端共同模型服務尚未啟用"};
   }
 
   async function fetchDriveAudioUrl(fileId, pin = "") {
@@ -1696,6 +1715,7 @@ document.addEventListener("DOMContentLoaded", () =>
     uploadRecord,
     ensureAdminPin,
     pullClassRecords,
+    fetchCommunityModel,
     fetchDriveAudioUrl,
     buildStudentShareUrl,
     mountHeaderCloudUI,

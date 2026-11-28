@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>聽得出真心話嗎？ · 校園語音情緒實測</title>
-<link rel="stylesheet" href="共用.css">
+<link rel="stylesheet" href="共用.css?v=4.8">
 <script src="雲端設定.js"></script>
-<script src="共用.js"></script>
+<script src="共用.js?v=4.8"></script>
 <script src="音檔/預設音檔庫.js?v=natural-20261128"></script>
 <style>
   [hidden] { display:none !important; }
@@ -214,7 +214,7 @@
 <body>
 <header class="top">
   <h1>聽得出真心話嗎？</h1>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.7</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.8</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="index.html" aria-current="page"><i data-ic="mic"></i> 語音對話測試</a>
     <a href="打字語氣測試.html"><i data-ic="kbd"></i> 打字節奏測試</a>
@@ -254,7 +254,7 @@
         <div class="cal-top">
           <span class="cal-txt" id="calTxt">音準：未校準（建議先校準）</span>
           <span class="cal-acts">
-            <button type="button" class="cal-btn" id="calRecBtn" title="平靜唸下面那句話 3 秒，讓 AI 更聽得出你的音高與大小聲落差">3秒校準</button>
+            <button type="button" class="cal-btn" id="calRecBtn" title="用平常音量唸完整句子，約 6 秒建立個人基準；換裝置後請重新校準">6秒校準</button>
             <button type="button" class="cal-btn" id="calResetBtn" hidden>重設</button>
           </span>
         </div>
@@ -586,7 +586,7 @@ const syncLocalFile = () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.7 · ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.8 · ${j.count} 筆`;
     }).catch(() => {});
   }
 };
@@ -605,7 +605,7 @@ function measureAudioAcoustics(samples, sr, rawMetrics) {
   return VoiceCore.extractProsodyFeatures(samples, sr, rawMetrics).metrics;
 }
 
-// 校園情境對話式情緒聽辨提示詞（支援雙音檔基準對照＋證據優先＋防分數稀釋）
+// 校園情境對話式情緒聽辨提示詞（支援雙音檔基準對照＋證據優先＋保留不確定性）
 function buildCampusPrompt(scene, ac, baseline, useDualAudio) {
   const histText = chatHistory.slice(-6).map(m =>
     m.role === "assistant" ? `${scene.partner}：${m.text}` : `同學（前一句）：${m.text}`
@@ -618,7 +618,7 @@ function buildCampusPrompt(scene, ac, baseline, useDualAudio) {
     "【聽辨重點（防字面與男性低音誤判）】",
     "1. 不要只看字面文字！同學常說反話或客套話（例如明明不爽或翻白眼卻刻意拉長停頓說『你真的幫了超大的忙耶』，或心累嘆氣說『沒關係我自己弄完』）；但也完全可能是真心稱讚或輕鬆聊天，請以真實聽到的語調做平衡判斷。",
     "2. 勿把男性天生較低的基頻（85–140Hz）當成冷淡或敷衍：若對方音量集中、節奏平穩無刻意拖腔或嘆氣，就應判為平靜自然或真心開心，不應預設立場。",
-    "3. 先聽出具體聲音線索（氣息、笑意、緊繃火氣、嘆氣無力、刻意停頓、尾音上揚或下墜）再填 probs，並將分數集中給真正聽到的 1～2 種主要情緒（無關情緒設為 0），不要平均攤在五個欄位裡！",
+    "3. 先描述實際聽到的聲音線索，再填候選 probs。線索不足時保留分散分數並明說無法確認；不強迫主導情緒、不把停頓、低音或句尾下降直接視為嘲諷。比例不是校準過的準確率。",
     "   - 真心開心：音高明亮或相較本人基準上揚、有笑意活力、節奏自然流暢。",
     "   - 平靜自然：語調平穩自在、無明顯火氣嘆氣或刻意反諷停頓。",
     "   - 冷淡嘲諷：語氣平冷乾扁、關鍵字前刻意停頓或拖長音、抑揚突變的唱反調酸人感。",
@@ -672,6 +672,7 @@ function getRecordBlended(rec, w) {
     vocalWeightPct: w,
     mode: "emo5",
     hintMismatch: Boolean(rec.hintMismatch ?? rec.conflict),
+    vocalEvidence: rec.vocalEvidence,
     hasLexical
   });
 }
@@ -695,6 +696,7 @@ function normalizeAiJson(parsed, engineLabel, deltaSummary, scene) {
     vocalWeightPct,
     mode: "emo5",
     hintMismatch: Boolean(parsed.lexical_conflict),
+    vocalEvidence: parsed.vocal_evidence,
     hasLexical
   });
 
@@ -713,12 +715,13 @@ function normalizeAiJson(parsed, engineLabel, deltaSummary, scene) {
     hasLexical,
     lexicalProbs,
     vocalProbs,
+    vocalEvidence: parsed.vocal_evidence || null,
     probs: blended.probs,
     topEmo: blended.topEmo,
     blended,
     aware: blended.aware,
     hintMismatch: Boolean(parsed.lexical_conflict),
-    conflict: blended.mismatch || Boolean(parsed.lexical_conflict),
+    conflict: blended.mismatch,
     lexicalNote: parsed.lexical_note || lexFallback.lexSummary,
     toneNote: parsed.tone_note || "",
     deltaSummary: deltaSummary || "",
@@ -871,10 +874,10 @@ function localFallbackAnalyze(ac, scene, baseline, presetLine, isPreset = false,
   const probs = scored.emo5;
   const neg = probs["冷淡嘲諷"] + probs["激動生氣"] + probs["放棄委屈"];
   const replyMap = {
-    "冷淡嘲諷": "欸等等…聽你拉長音又停頓的口氣好像在酸我耶 😅 是不是我剛剛太白目了？對不起啦我馬上補做！",
-    "激動生氣": "哇先別生氣！！聽你聲音火氣好大，這次真的是我們沒處理好，我現在馬上幫你想辦法補救！",
-    "放棄委屈": "欸你聲音聽起來好累好委屈喔…不要自己一個人硬扛啦，我留下來陪你一起弄完！",
-    "真心開心": "太好啦！！聽你聲音這麼嗨我就放心了，那我們就照這樣衝一波 🙌",
+    "冷淡嘲諷": "你是對這件事有些不滿，還是在開玩笑呢？可以多說一點嗎？",
+    "激動生氣": "你提到的安排似乎讓你很困擾。最希望先改哪一件事？",
+    "放棄委屈": "你說的事情聽起來不輕鬆。需要一起想想怎麼分擔嗎？",
+    "真心開心": "謝謝你告訴我！這件事對你來說感覺如何？",
     "平靜自然": "好喔收到！聽起來進度滿穩的，有需要幫忙隨時跟我說一聲～"
   };
   const top = EMOS.slice().sort((a, b) => probs[b] - probs[a])[0];
@@ -883,17 +886,18 @@ function localFallbackAnalyze(ac, scene, baseline, presetLine, isPreset = false,
   const freeFormLocal = !isPreset && scene.id === "S4" && !presetLine && !cleanStt;
   const rawTranscript = presetLine
     || cleanStt
-    || (freeFormLocal ? "（本機未偵測到清晰文字；可下方補填你剛講的話）" : `（參考句：${scene.refLine}）`);
-  const lexRes = VoiceCore.analyzeChineseLexical(rawTranscript, "emo5");
+    || "（尚未取得實際逐字稿；可補填剛說的話）";
+  const lexRes = VoiceCore.analyzeChineseLexical(presetLine || cleanStt, "emo5");
   const lexTop = EMOS.slice().sort((a, b) => lexRes.probs[b] - lexRes.probs[a])[0];
   const literalReply = (neg >= 45 && (lexTop === "真心開心" || lexTop === "平靜自然"))
     ? scene.obliviousPositive
     : replyMap[lexTop];
-  const engLabel = (cleanStt && !isPreset) ? "本機 Whisper＋聲學（v4.7）" : "內建聲學＋音高（DSP v4.7）";
+  const engLabel = (cleanStt && !isPreset) ? "本機 Whisper＋聲學（v4.8）" : "內建聲學＋音高（DSP v4.8）";
   const hasConflict = lexRes.hasLexical && !["真心開心", "平靜自然"].includes(top) && neg >= 48 && (lexTop === "真心開心" || lexTop === "平靜自然");
   const awareTop = ["真心開心", "平靜自然"].includes(top) ? negTop : top;
 
   return normalizeAiJson({
+    vocal_evidence: scored.evidence,
     transcript: rawTranscript,
     has_lexical: lexRes.hasLexical,
     lexical_note: lexRes.lexSummary,
@@ -903,8 +907,8 @@ function localFallbackAnalyze(ac, scene, baseline, presetLine, isPreset = false,
     lexical_conflict: hasConflict,
     tone_note: scored.vocalTone,
     read_the_room: neg >= 45 && !["真心開心", "平靜自然"].includes(top),
-    aware_reply: replyMap[awareTop],
-    literal_reply: literalReply,
+    aware_reply: lexRes.hasLexical ? replyMap[lexTop] : "我還不確定你的意思，可以多說一點嗎？",
+    literal_reply: !lexRes.hasLexical ? "我還沒取得你實際說的文字，可以再說一句或補上文字嗎？" : replyMap[lexTop],
     reply: replyMap[top]
   }, engLabel, scored.deltaSummary, scene);
 }
@@ -1040,7 +1044,7 @@ function renderCalUI() {
   } else {
     bar.className = "cal-bar";
     txt.textContent = "音準：未校準（建議先校準）";
-    if (btn) btn.textContent = "3秒校準";
+    if (btn) btn.textContent = "6秒校準";
     if (hint) hint.innerHTML = `平靜照唸：<b>「${esc(calLine)}」</b>`;
     rst.hidden = true;
   }
@@ -1300,7 +1304,7 @@ async function runQuickCalibration() {
   txt.textContent = "準備麥克風…";
   if (hint) hint.innerHTML = `準備平靜照唸：<b>「${esc(calLine)}」</b>`;
   if ($("scriptCueBox")) $("scriptCueBox").classList.add("rec-live");
-  if ($("cueBadge")) $("cueBadge").textContent = "🎯 3秒音準校準中";
+  if ($("cueBadge")) $("cueBadge").textContent = "🎯 6秒音準校準中";
   if ($("cueQuote")) $("cueQuote").textContent = `「${calLine}」`;
   if ($("cueSub")) $("cueSub").textContent = "請用平常最放鬆、無情緒起伏的音量與語速唸完這句話（僅用於建立個人平靜基準）";
   try {
@@ -1311,11 +1315,11 @@ async function runQuickCalibration() {
     mr.ondataavailable = e => { if (e.data?.size > 0) chunks.push(e.data); };
     const stopped = new Promise(res => { mr.onstop = res; });
     mr.start();
-    for (let left = 3; left >= 1; left--) {
+    for (let left = 6; left >= 1; left--) {
       txt.textContent = `🔴 校準收音中… 剩 ${left}s`;
       if (hint) hint.innerHTML = `請現在平靜唸：<b>「${esc(calLine)}」</b>`;
-      if ($("cueBadge")) $("cueBadge").textContent = `🎯 3秒音準校準中（剩 ${left}s）`;
-      await new Promise(r => setTimeout(r, 950));
+      if ($("cueBadge")) $("cueBadge").textContent = `🎯 6秒音準校準中（剩 ${left}s）`;
+      await new Promise(r => setTimeout(r, 1000));
     }
     mr.stop();
     await stopped;
@@ -1417,6 +1421,7 @@ async function handleUserAudio(blob, sourceLabel, opts = {}) {
     const negGroup = new Set(["冷淡嘲諷", "激動生氣", "放棄委屈"]);
     const rec = {
       uid,
+      ...VoiceCore.sampleIdentity(whoNow(), baseline),
       timestamp: new Date().toISOString(),
       classCode: ClassroomCloud.getClassCode(),
       who: whoNow(),
@@ -1432,6 +1437,9 @@ async function handleUserAudio(blob, sourceLabel, opts = {}) {
       acoustics: ac,
       lexicalProbs: res.lexicalProbs,
       vocalProbs: res.vocalProbs,
+      vocalEvidence: res.vocalEvidence,
+      isPreset: Boolean(opts.isPreset),
+      inputMode: opts.isPreset ? "preset" : sourceLabel === "麥克風語音" ? "microphone" : "upload",
       hasLexical: res.hasLexical,
       hintMismatch: res.hintMismatch,
       lexicalNote: res.lexicalNote,
@@ -1448,11 +1456,12 @@ async function handleUserAudio(blob, sourceLabel, opts = {}) {
 
     const ecard = userRow.querySelector("[data-ecard]");
     ecard.innerHTML = `
+      <div data-voice-assessment></div>
       <div class="verdict-row" data-verdict-row style="margin-bottom:5px">
         <div data-verdict-left style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"></div>
         <div class="dm-presets" data-turn-pills>
           <button type="button" class="dm-pill" data-w="0">純字 0%</button>
-          <button type="button" class="dm-pill" data-w="65">推薦 65%</button>
+          <button type="button" class="dm-pill" data-w="65">起始 65%</button>
           <button type="button" class="dm-pill" data-w="100">純音 100%</button>
         </div>
       </div>
@@ -1519,17 +1528,16 @@ async function handleUserAudio(blob, sourceLabel, opts = {}) {
       rec.escalate = b.aware;
       rec.reply = b.aware ? rec.awareReply : rec.literalReply;
 
+      b.isExample = Boolean(rec.isPreset);
+      const assessment = ecard.querySelector("[data-voice-assessment]");
+      assessment.innerHTML = renderVoiceAssessment(b, rec);
+      bindVoiceAssessment(assessment, (value, confirmed) => { rec.emotionFeedback = value; rec.confirmedEmotion = confirmed; saveRecords(); ClassroomCloud.uploadRecord("voice", rec); });
       const isExactMatch = b.topEmo === intendedEmo;
       const isDirMatch = negGroup.has(intendedEmo) === negGroup.has(b.topEmo);
-      ecard.querySelector("[data-verdict-left]").innerHTML = `
-        <span class="verdict-pill ${isExactMatch ? "match" : "diff"}">
-          ${isExactMatch ? "✓ 精準聽出" : isDirMatch ? "○ 方向正確" : "△ 與設定不同"}
-        </span>
-        <span class="tag ${b.topEmo}" style="font-size:12.5px;padding:2px 8px">${b.topEmo} ${b.probs[b.topEmo]}%</span>
-        <span style="font-size:12px;color:var(--mute)">（你想演：<b>${intendedEmo}</b>）</span>`;
+      ecard.querySelector("[data-verdict-left]").innerHTML = `<span style="font-size:12px;color:var(--mute)">原先設定：<b>${intendedEmo}</b> · 判讀是否吻合請見上方</span>`;
 
-      ecard.querySelector("[data-lex-lbl]").textContent = `文字 ${100 - clamped}%`;
-      ecard.querySelector("[data-voc-lbl]").textContent = `語調 ${clamped}%`;
+      ecard.querySelector("[data-lex-lbl]").textContent = `文字 ${b.lexicalWeight}%`;
+      ecard.querySelector("[data-voc-lbl]").textContent = `語調 ${b.vocalWeight}%（設定 ${clamped}%）`;
       const rngEl = ecard.querySelector("[data-turn-range]");
       if (Number(rngEl.value) !== clamped) rngEl.value = clamped;
       rngEl.style.background = VoiceCore.rangeTrackStyle(clamped);
@@ -1537,27 +1545,16 @@ async function handleUserAudio(blob, sourceLabel, opts = {}) {
         p.classList.toggle("active", Number(p.dataset.w) === clamped);
       });
 
-      ecard.querySelector("[data-node-lex-w]").textContent = `${100 - clamped}%`;
+      ecard.querySelector("[data-node-lex-w]").textContent = `${b.lexicalWeight}%`;
       ecard.querySelector("[data-node-lex]").innerHTML = `<span class="tag ${b.lexTopEmo}" style="font-size:11px;padding:1px 6px">${b.lexTopEmo}</span>`;
-      ecard.querySelector("[data-node-voc-w]").textContent = `${clamped}%`;
+      ecard.querySelector("[data-node-voc-w]").textContent = `${b.vocalWeight}%`;
       ecard.querySelector("[data-node-voc]").innerHTML = `<span class="tag ${b.vocTopEmo}" style="font-size:11px;padding:1px 6px">${b.vocTopEmo}</span>`;
-      ecard.querySelector("[data-node-blend]").innerHTML = `<span class="tag ${b.topEmo}" style="font-size:11.5px;padding:1px 7px">結果：${b.topEmo} ${b.probs[b.topEmo]}%</span>${b.mismatch ? ` <span style="color:#b45309;font-weight:700">⚡言不由衷</span>` : ""}`;
+      ecard.querySelector("[data-node-blend]").innerHTML = `<span class="tag ${b.topEmo}" style="font-size:11.5px;padding:1px 7px">結果：${b.topEmo} ${b.probs[b.topEmo]}%</span>${b.mismatch ? ` <span style="color:#b45309;font-weight:700">△線索反差</span>` : ""}`;
 
       const keyEl = ecard.querySelector("[data-key-point]");
       if (keyEl) {
-        if (!rec.hasLexical) {
-          keyEl.className = "cf-key";
-          keyEl.textContent = `純聲波重點：${rec.toneNote || "平穩語調"}（下方補填句子可測雙軌）`;
-        } else if (b.mismatch && b.topEmo !== b.lexTopEmo) {
-          keyEl.className = "cf-key is-conflict";
-          keyEl.textContent = `重點：字面看似「${b.lexTopEmo}」，但聲音線索（${rec.toneNote || "語調異常"}）揭露實為「${b.topEmo}」。`;
-        } else if (b.mismatch) {
-          keyEl.className = "cf-key is-conflict";
-          keyEl.textContent = `重點：目前偏看字面「${b.lexTopEmo}」，將滑桿右拉調高語調可看見「${b.vocTopEmo}」反差。`;
-        } else {
-          keyEl.className = "cf-key";
-          keyEl.textContent = `重點：字面「${b.lexTopEmo}」與聲音線索（${rec.toneNote || "平穩語調"}）一致。`;
-        }
+        keyEl.className = "cf-key";
+        keyEl.textContent = b.explain;
       }
 
       ecard.querySelector("[data-track-compare]").textContent =

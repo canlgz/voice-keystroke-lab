@@ -4,9 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>音感情緒對話機器人 · 小聆</title>
-<link rel="stylesheet" href="共用.css">
+<link rel="stylesheet" href="共用.css?v=4.8">
 <script src="雲端設定.js"></script>
-<script src="共用.js"></script>
+<script src="共用.js?v=4.8"></script>
+<script src="共同模型.js?v=1"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -397,7 +398,7 @@
 
 <header class="top">
   <h1>音感情緒對話機器人</h1>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.7</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.8</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="index.html"><i data-ic="mic"></i> 語音對話測試</a>
     <a href="打字語氣測試.html"><i data-ic="kbd"></i> 打字節奏測試</a>
@@ -424,12 +425,14 @@
           <span class="line-title">小聆</span>
           <span class="line-online" title="在線中"></span>
         </div>
-        <div class="line-sub" id="botSubTitle">已載入語音＋打字節奏基準 · 說話或打字都能辨析情緒成分</div>
+        <div class="line-sub" id="botSubTitle">語音與打字線索估計 · 可回饋是否符合你的感受</div>
       </div>
       <details class="line-menu">
         <summary>更多</summary>
         <div class="line-hdr-acts">
-        <button type="button" class="line-ghost-btn" id="syncSheetModelBtn" title="從全班試算表更新語音與打字基準">☁️ 同步班級基準</button>
+        <p id="communityModelStatus" class="community-status">共同模型：讀取中…</p>
+        <button type="button" class="line-ghost-btn" id="refreshCommunityBtn">更新共同模型狀態</button>
+        <button type="button" class="line-ghost-btn" id="syncSheetModelBtn" title="從全班試算表更新語音與打字基準">☁️ 管理者同步實測資料</button>
         <button type="button" class="line-ghost-btn" id="resetBotChatBtn">清空對話</button>
       </div>
       </details>
@@ -510,18 +513,17 @@ const ClassCalibrationEngine = (() => {
   function isNoisyClassRecord(r, feat) {
     const ac = r.acoustics || {};
     const dur = Number(ac.speechSpanSec ?? ac.dur ?? 0);
-    if (dur < 0.75) return "過短碎音 (<0.75s)";
-    if (r.fitRating === "miss") return "自評沒懂／離群";
-    if (r.intendedEmo === "激動生氣" && feat.dDb < -2.6 && (ac.rawMeanDb ?? -20) < -26.5) return "過輕氣音卻標生氣";
-    if (r.intendedEmo === "放棄委屈" && feat.dDb > 2.2 && feat.dF0St > 1.6) return "高亢大聲卻標委屈";
-    if (r.intendedEmo === "真心開心" && feat.pauses >= 3 && feat.tailSt <= -2.8) return "重度停頓下墜卻標開心";
+    if (dur < 0.8) return "過短碎音 (<0.8s)";
+    if (!VoiceCore.scoreContinuousProsody(ac).evidence.valid) return "收音品質不足";
+    // 判讀不貼切是待檢驗資料，不因不符合模型而刪除。
     return "";
   }
 
   function buildCalibratedModel(rawRecords, opts = {}) {
     const cleanNoise = opts.cleanNoise !== false;
     const realOnly = (Array.isArray(rawRecords) ? rawRecords : []).filter(r => {
-      if (!r || !EMOS.includes(r.intendedEmo) || !r.acoustics) return false;
+      if (!r || r.isPreset || !EMOS.includes(r.intendedEmo) || !r.acoustics) return false;
+      if (r.acoustics.featureVersion !== "prosody-v2") return false;
       if (!r.acoustics.meanF0 || r.acoustics.meanF0 < 50 || r.acoustics.rawMeanDb == null) return false;
       const src = String(r.sourceLabel || "");
       if (src.startsWith("預錄") || src.includes("示範")) return false;
@@ -540,10 +542,11 @@ const ClassCalibrationEngine = (() => {
       const calms = list.filter(x => x.intendedEmo === "平靜自然");
       const allF0 = list.map(x => x.acoustics.meanF0).sort((a, b) => a - b);
       const allDb = list.map(x => x.acoustics.rawMeanDb).sort((a, b) => a - b);
+      if (!calms.length) continue; // 沒有個人平靜紀錄，不用情緒樣本猜測基準。
       const refF0 = calms.length ? avg(calms.map(x => x.acoustics.meanF0)) : pct(allF0, 0.25);
       const refDb = calms.length ? avg(calms.map(x => x.acoustics.rawMeanDb)) : pct(allDb, 0.30);
       const hfVals = list.map(x => x.acoustics.hfTiltDb).filter(v => Number.isFinite(v));
-      const refHf = hfVals.length ? avg(hfVals) : -39.4;
+      const refHf = calms.length ? avg(calms.map(x => x.acoustics.hfTiltDb || 0)) : (hfVals.length ? avg(hfVals) : 0);
       spkRef.set(spk, { refF0: Math.max(70, refF0), refDb, refHf });
     }
 
@@ -554,6 +557,7 @@ const ClassCalibrationEngine = (() => {
     for (const r of realOnly) {
       const spk = String(r.who || "同學").trim().replace(/#R\d+$/i, "").trim() || "同學";
       const ref = spkRef.get(spk);
+      if (!ref) continue;
       const ac = r.acoustics;
       const dF0St = +(12 * Math.log2(Math.max(55, ac.meanF0) / Math.max(55, ref.refF0))).toFixed(2);
       const dDb = +(ac.rawMeanDb - ref.refDb).toFixed(2);
@@ -597,6 +601,7 @@ const ClassCalibrationEngine = (() => {
       : 65;
 
     return {
+      featureVersion: "prosody-v2",
       sourceType: k > 0 ? "class" : "seed",
       room: opts.room || "課堂實測",
       speakerCount: bySpeaker.size,
@@ -700,12 +705,18 @@ const ClassCalibrationEngine = (() => {
     const baseline = opts.baseline || null;
     const who = opts.who || "同學";
     const dsp = VoiceCore.scoreContinuousProsody(ac, { baseline, isPreset, who, recordSample: !isPreset });
+    const shared = CommunityModel.accepts(window.activeCommunityModel) ? CommunityModel.predict(window.activeCommunityModel, ac, baseline) : null;
+    if (shared) {
+      const vocalProbs = VoiceCore.normalizeProbMap(Object.fromEntries(EMOS.map(e=>[e,0.65*shared.probs[e]+0.35*dsp.emo5[e]])), EMOS, "平靜自然");
+      dsp.evidence = {...dsp.evidence, reliability:0.65, summary:"已比對個人基準，並參考通過跨使用者驗證的共同模型"};
+      return {rel:{},dsp,protoProbs:shared.probs,vocalProbs,nearestProto:shared.top,calibrationApplied:true,modelVersion:window.activeCommunityModel.version};
+    }
 
     const curF0 = ac.meanF0 || 165;
     const curDb = ac.rawMeanDb ?? ac.meanDb ?? (isPreset ? -21.0 : -24.5);
-    const baseF0 = baseline?.meanF0 > 50 ? baseline.meanF0 : (isPreset ? (curF0 >= 200 ? 208 : 194) : (curF0 < 168 ? 110 : curF0 <= 195 ? 165 : 205));
-    const baseDb = baseline?.rawMeanDb != null ? baseline.rawMeanDb : (isPreset ? -19.2 : -25.4);
-    const hfRef = isPreset ? -35.8 : -39.4;
+    const baseF0 = baseline?.meanF0 > 50 ? baseline.meanF0 : curF0;
+    const baseDb = baseline?.rawMeanDb ?? curDb;
+    const hfRef = baseline?.hfTiltDb ?? ac.hfTiltDb ?? 0;
 
     const x = {
       dF0St: +(12 * Math.log2(Math.max(55, curF0) / Math.max(55, baseF0))).toFixed(2),
@@ -718,11 +729,9 @@ const ClassCalibrationEngine = (() => {
 
     const kernelDistSq = (a, b) => (
       ((a.dF0St - b.f) / 1.35) ** 2 +
-      ((a.dDb - b.d) / 1.95) ** 2 +
       ((a.spanSt - b.s) / 2.2) ** 2 +
       ((a.tailSt - b.t) / 1.75) ** 2 +
-      ((a.pauses - b.p) / 1.15) ** 2 +
-      ((a.dHf - b.h) / 1.4) ** 2
+      ((a.pauses - b.p) / 1.15) ** 2
     );
 
     const priorW = 10 / (10 + (modelState.cleanCount || 0));
@@ -737,12 +746,17 @@ const ClassCalibrationEngine = (() => {
       const clsKern = clsGrp.length
         ? avg(clsGrp.map(s => Math.exp(-0.5 * kernelDistSq(x, { f: s.dF0St, d: s.dDb, s: s.spanSt, t: s.tailSt, p: s.pauses, h: s.dHf }))))
         : Math.exp(-0.5 * kernelDistSq(x, cen));
-      const comb = clsGrp.length ? (priorW * seedKern + clsW * clsKern) : seedKern;
+      const comb = clsGrp.length ? clsKern : 0;
       rawProto[emo] = Math.round(comb * 1000);
     }
 
     const protoProbs = VoiceCore.normalizeProbMap(rawProto, EMOS, "平靜自然");
-    const kMix = Math.min(0.68, 0.35 + (modelState.cleanCount || 0) * 0.015);
+    const hasCoverage = modelState.featureVersion === "prosody-v2" && EMOS.every(emo => {
+      const group = (modelState.cleanSamples || []).filter(s => s.emo === emo);
+      return group.length >= 3 && new Set(group.map(s => s.spk)).size >= 2;
+    });
+    // 真人樣本只能小幅補充；各類皆需多位說話者與個人基準，門檻不是準確率保證。
+    const kMix = 0; // 未通過分使用者驗證的資料只供檢視；正式共同模型由上方已驗證路徑套用。
     const vocCombined = {};
     for (const emo of EMOS) {
       vocCombined[emo] = Math.round(kMix * protoProbs[emo] + (1 - kMix) * (dsp.emo5[emo] || 0));
@@ -750,7 +764,7 @@ const ClassCalibrationEngine = (() => {
     const vocalProbs = VoiceCore.normalizeProbMap(vocCombined, EMOS, "平靜自然");
     const nearestProto = EMOS.slice().sort((a, b) => protoProbs[b] - protoProbs[a])[0];
 
-    return { rel: x, dsp, protoProbs, vocalProbs, nearestProto };
+    return { rel: x, dsp, protoProbs, vocalProbs, nearestProto, calibrationApplied: kMix > 0 };
   }
 
   return {
@@ -952,7 +966,7 @@ const TypingCalibrationEngine = (() => {
       const clsKern = clsGrp.length
         ? avg(clsGrp.map(s => Math.exp(-0.5 * kernelDistSq(x, s))))
         : seedKern;
-      const comb = clsGrp.length ? (priorW * seedKern + clsW * clsKern) : seedKern;
+      const comb = clsGrp.length ? clsKern : 0;
       rawProto[emo] = Math.round(comb * 1000);
     }
 
@@ -1045,8 +1059,8 @@ function updateHeaderSub(customMsg) {
   const vk = modelState.cleanCount || 0;
   const tk = typingModelState.cleanCount || 0;
   el.textContent = (vk > 0 || tk > 0)
-    ? `已同步全班語音 ${vk} 筆・打字 ${tk} 筆基準 · 說話或打字都能辨析情緒`
-    : `已載入語音＋打字節奏基準 · 說話或打字都能辨析情緒成分`;
+    ? `已同步使用者語音 ${vk} 筆・打字 ${tk} 筆 · 實際採用依資料品質而定`
+    : `語音與打字線索估計 · 可回饋是否符合你的感受`;
 }
 
 // ===== 3. 自然對話回覆生成（區分打字／語音、針對內容接話且不重複、若有金鑰則增強） =====
@@ -1060,6 +1074,8 @@ function pickReply(pool) {
 function generateLocalChatbotReply(blended, transcript, opts = {}) {
   const isVoice = opts.isVoice !== false;
   const tInfo = opts.typingInfo || null;
+  if (opts.isVoice && (blended.available === false || (!transcript?.trim() && blended.uncertain))) return { reply: "我還無法從這段聲音確定你的意思。可以再說一句，或打字補充你想告訴我的事嗎？", aware: false };
+  if (opts.isVoice && blended.evidence && blended.evidence.reliability < 0.6 && transcript?.trim()) opts = {...opts, isVoice: false};
   const p = blended.probs;
   const top = blended.topEmo;
   const sorted = EMOS.slice().sort((a, b) => p[b] - p[a]);
@@ -1255,7 +1271,7 @@ async function generateLlmReplyIfReady(wavB64, transcript, blended, relInfo) {
   const specStr = EMOS.map(e => `${e} ${blended.probs[e]}%`).join("、");
   const sys = [
     "你是一個名為「小聆」的 LINE 校園聊天夥伴，語氣自然溫暖、像真實同學般簡短回覆（繁體中文、2 句以內）。",
-    `你剛收到說話者這句話的${wavB64 ? "語音" : "字面"}情感成分分析：【${specStr}】；主導情緒「${blended.topEmo}」，言不由衷反差：${blended.mismatch ? "有" : "無"}。`,
+    `你剛收到說話者這句話的${wavB64 ? "語音" : "字面"}情感成分分析：【${specStr}】；候選情緒「${blended.topEmo}」（${blended.label || "僅為估計"}；不得把比例當準確率，也不得斷言對方在反諷），線索反差：${blended.mismatch ? "有" : "無"}。`,
     "請自然接話並針對對方說的內容與情緒回覆，不要像機器報表一樣唸百分比或輸出 JSON。"
   ].join("\n");
   const usrText = `對方剛${wavB64 ? "說" : "輸入"}：「${transcript || "（語音訊息）"}」${relInfo ? `（相對音高 ${relInfo.dF0St}st, 音量 ${relInfo.dDb}dB）` : ""}`;
@@ -1325,7 +1341,7 @@ function resetBotChat() {
       <div class="msg-col">
         <div class="bubble-line-wrap">
           <div class="bubble">
-            嗨！我是<b>小聆</b> 👋 直接按下「說話」或打字跟我聊聊都行——說話會依<b>語音聲調</b>、打字會依你的<b>打字節奏（按鍵停留・停頓・刪改）</b>，先回應你的內容，下一行再列出情緒成分！
+            嗨！我是<b>小聆</b> 👋 直接按下「說話」或打字跟我聊聊都行——說話會依<b>語音聲調</b>、打字會依你的<b>打字節奏（按鍵停留・停頓・刪改）</b>，先回應你的內容，下一行再列出候選線索。雲端收集開啟時，錄音、文字、節奏與回饋會保存供改善判讀。
           </div>
           <div class="msg-meta"><span>${timeNow()}</span></div>
         </div>
@@ -1349,6 +1365,7 @@ function renderTurnEmoAndReply(turn) {
   const w = Math.max(0, Math.min(100, Math.round(Number(botDefaultWeight) || 65)));
   const lexFb = VoiceCore.analyzeChineseLexical(rec.transcript || "", "emo5");
   const blended = VoiceCore.blendDualTrack({
+    vocalEvidence: analysis.dsp.evidence,
     keys: EMOS,
     lexicalProbs: lexFb.probs,
     vocalProbs: analysis.vocalProbs,
@@ -1367,9 +1384,10 @@ function renderTurnEmoAndReply(turn) {
   ).join("");
 
   cardEl.innerHTML = `
-    ${compactComposition(blended.probs)}
+    ${renderVoiceAssessment(blended, rec, true)}
+    ${blended.available ? compactComposition(blended.probs) : ""}
     ${blended.mismatch ? `<span class="emo-conflict-pill">⚡ 語氣與字面反差</span>` : ""}
-    <details class="layout-turn">
+    <details class="layout-turn" ${!blended.available ? "hidden" : ""}>
       <summary>${icon("wave")} 查看語音線索</summary>
     <div class="emo-card-head">
       <span class="emo-card-title">語音情緒成分</span>
@@ -1378,12 +1396,37 @@ function renderTurnEmoAndReply(turn) {
     <div class="comp-legend">${legHtml}</div>
       </details>`;
 
+  bindVoiceAssessment(cardEl, (value, confirmed) => {
+    rec.emotionFeedback = value;
+    rec.confirmedEmotion = confirmed;
+    saveBotSample(turn);
+  });
   const localRep = generateLocalChatbotReply(blended, rec.transcript, { isVoice: true });
   replyEl.className = `msg-row ${localRep.aware ? "aware" : "bot"}`;
   replyEl.querySelector("[data-reply-av]").className = `mini-av ${localRep.aware ? "aware" : ""}`;
   if (!turn.llmReply) {
     replyEl.querySelector("[data-reply-text]").textContent = localRep.reply;
   }
+}
+
+function saveBotSample(turn, wav16kB64 = "") {
+  const r = turn.rec;
+  r.uid ||= "bot_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2,8);
+  r.timestamp ||= new Date().toISOString();
+  r.identity ||= VoiceCore.sampleIdentity(whoNow(), r.baseline);
+  const voice = turn.modality !== "typing";
+  const record = {...r.identity, uid:r.uid, timestamp:r.timestamp, who:whoNow(), sourceLabel:"機器人直接實測",
+    sceneId:"bot", sceneName:"自由對話", isPreset:false, inputMode:voice?r.inputMode:"typing", modality:voice?"voice":"typing",
+    transcript:voice?r.transcript:r.text, typedText:voice?undefined:r.text, acoustics:voice?r.ac:undefined, ...(voice?{}:r.metrics),
+    modelVersion:voice?(turn.analysis.modelVersion || "voice-evidence-v2"):"typing-v4.7", vocalWeight:turn.blended?.vocalWeight, effectiveVocalWeight:turn.blended?.vocalWeight,
+    topEmo:turn.blended?.topEmo, probs:turn.blended?.probs, vocalProbs:voice?turn.analysis.vocalProbs:undefined,
+    vocalEvidence:voice?turn.analysis.dsp.evidence:undefined, confirmedEmotion:r.confirmedEmotion||"", emotionFeedback:r.emotionFeedback||""};
+  try {
+    const saved=JSON.parse(localStorage.getItem("bot-measurements-v1")||"[]");
+    const index=saved.findIndex(x=>x.uid===record.uid);if(index>=0)saved[index]=record;else saved.push(record);
+    localStorage.setItem("bot-measurements-v1",JSON.stringify(saved.slice(-500)));
+  } catch(e) {}
+  ClassroomCloud.uploadRecord(voice?"voice":"typing", record, {wav16kB64, fileTag:"自由對話"});
 }
 
 async function handleBotAudio(blob, opts = {}) {
@@ -1467,9 +1510,10 @@ async function handleBotAudio(blob, opts = {}) {
       </div>`);
 
     const cardEl = replyEl.querySelector("[data-comp-card]");
-    const turn = { modality: "voice", cardEl, replyEl, rec: { transcript, ac, baseline, isPreset: false }, analysis, llmReply: null };
+    const turn = { modality: "voice", cardEl, replyEl, rec: { transcript, ac, baseline, isPreset: false, inputMode: opts.inputMode || "upload" }, analysis, llmReply: null };
     botTurns.push(turn);
     renderTurnEmoAndReply(turn);
+    saveBotSample(turn, VoiceCore.encodeWavBase64FromFloat(prep.trimmedSamples, prep.sr, 16000));
 
     if ((aiCfg.provider === "gemini" && aiCfg.gemKey.length > 10) || (aiCfg.provider === "openai" && aiCfg.oaiKey.length > 10)) {
       generateLlmReplyIfReady(prep.wavB64, transcript, turn.blended, analysis.rel).then(llmTxt => {
@@ -1575,6 +1619,7 @@ function renderTypedTurnEmoAndReply(turn) {
   } else {
     const rhythmWeight = isShort ? (lex.matchedKeyword ? 50 : 100) : (lex.matchedKeyword ? 78 : 100);
     blended = VoiceCore.blendDualTrack({
+      channel: "typing",
       keys: EMOS,
       lexicalProbs: lex.probs,
       vocalProbs: analysis.rhythmProbs,
@@ -1624,7 +1669,17 @@ function renderTypedTurnEmoAndReply(turn) {
     </div>
     <div class="comp-stack-bar">${segsHtml}</div>
     <div class="comp-legend">${legHtml}</div>
-    </details>${hintHtml}`;
+    </details>${hintHtml}
+    <details class="va-detail"><summary>回饋這次判讀</summary>
+      <div class="va-feedback"><span>情緒判讀符合你的感受嗎？</span><div role="group" aria-label="打字判讀回饋">${[["fits","符合"],["differs","不太符合"],["unsure","說不準"]].map(([v,label])=>`<button type="button" data-emotion-feedback="${v}" aria-pressed="${rec.emotionFeedback===v}">${label}</button>`).join("")}</div>
+      <label class="va-self-report">你當時的感受（選填）<select data-confirmed-emotion><option value="">尚未標註／說不準</option>${EMOS.map(e=>`<option value="${e}" ${rec.confirmedEmotion===e?"selected":""}>${e}</option>`).join("")}</select></label>
+      <small data-feedback-status role="status">${rec.emotionFeedback?"已記錄你的回饋":"比例是候選線索占比，不是準確率。"}</small></div>
+    </details>`;
+  bindVoiceAssessment(cardEl, (value, confirmed) => {
+    rec.emotionFeedback = value;
+    rec.confirmedEmotion = confirmed;
+    saveBotSample(turn);
+  });
 
   const typingInfo = {
     isPasted, isShort, keyCount: m.keyCount, pauseCount: m.pauseCount,
@@ -1683,6 +1738,7 @@ async function handleTextOnlySend(text) {
   const turn = { modality: "typing", cardEl, replyEl, rec: { text: clean, metrics }, analysis, llmReply: null };
   botTurns.push(turn);
   renderTypedTurnEmoAndReply(turn);
+  saveBotSample(turn);
 
   if ((aiCfg.provider === "gemini" && aiCfg.gemKey.length > 10) || (aiCfg.provider === "openai" && aiCfg.oaiKey.length > 10)) {
     generateLlmReplyIfReady(null, clean, turn.blended, null).then(llmTxt => {
@@ -1782,7 +1838,7 @@ async function toggleMic() {
         $("dockErr").style.display = "block";
         return;
       }
-      await handleBotAudio(blob, { browserSttText });
+      await handleBotAudio(blob, { browserSttText, inputMode: "microphone" });
     };
     recStart = performance.now(); speechSess.start(); mr.start(); micPending = false;
     $("micBtn").disabled = false; $("micBtn").classList.add("rec"); $("micBtn").textContent = "■ 講完了，送出（0.0s）";
@@ -1794,19 +1850,39 @@ async function toggleMic() {
   }
 }
 
+
+window.activeCommunityModel = null;
+async function refreshCommunityModel() {
+  const el = $("communityModelStatus");
+  try {
+    const data = await ClassroomCloud.fetchCommunityModel();
+    if (!data.ok) { el.textContent = "共同模型：" + data.reason; return; }
+    if (CommunityModel.accepts(data.model)) {
+      window.activeCommunityModel = data.model;
+      el.textContent = `共同模型 ${data.model.version.slice(0,10)} · ${data.model.validation.users} 位使用者 · ${data.model.validation.samples} 筆標註 · 分使用者驗證 macro-F1 ${data.model.validation.macroF1.toFixed(2)}`;
+    } else {
+      el.textContent = `共同模型累積中：${data.status?.users||0} 位、${data.status?.usableSamples||0} 筆有效本人標註。${data.status?.reason||"尚無通過驗證的模型"}`;
+    }
+  } catch(e) { el.textContent = "共同模型暫時無法更新；保留目前版本。"; }
+}
+$("refreshCommunityBtn").onclick = refreshCommunityModel;
+refreshCommunityModel();
+setInterval(refreshCommunityModel, 300000);
+
 $("syncSheetModelBtn").onclick = async () => {
   const btn = $("syncSheetModelBtn");
   btn.disabled = true;
-  updateHeaderSub("正在從試算表更新全班語音與打字基準…");
+  updateHeaderSub("正在從試算表更新使用者語音與打字資料…");
   try {
     const pin = ClassroomCloud.ensureAdminPin(false);
     if (!pin) throw new Error("已取消輸入通行碼。");
-    const [vRes, tRes] = await Promise.allSettled([
+    const [vRes, tRes, pRes] = await Promise.allSettled([
       ClassroomCloud.pullClassRecords("voice", "", pin),
-      ClassroomCloud.pullClassRecords("typing", "", pin)
+      ClassroomCloud.pullClassRecords("typing", "", pin),
+      ClassroomCloud.pullClassRecords("prosody", "", pin)
     ]);
 
-    const voiceSheet = vRes.status === "fulfilled" && Array.isArray(vRes.value) ? vRes.value : [];
+    const voiceSheet = [...(vRes.status === "fulfilled" && Array.isArray(vRes.value) ? vRes.value : []), ...(pRes.status === "fulfilled" && Array.isArray(pRes.value) ? pRes.value : [])];
     const typingSheet = tRes.status === "fulfilled" && Array.isArray(tRes.value) ? tRes.value : [];
     if (vRes.status === "rejected" && tRes.status === "rejected") {
       throw new Error(vRes.reason?.message || tRes.reason?.message || "讀取失敗");
@@ -1845,6 +1921,7 @@ $("syncSheetModelBtn").onclick = async () => {
       }
     }
 
+    await refreshCommunityModel();
     const vk = modelState.cleanCount || 0;
     const tk = typingModelState.cleanCount || 0;
     updateHeaderSub(
