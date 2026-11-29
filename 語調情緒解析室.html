@@ -1885,7 +1885,7 @@ $("exportCsvBtn").onclick = () => {
 
 $("clearHistBtn").onclick = () => {
   if (labLocked()) return;
-  if (records.length && confirm(`確定清空全部 ${records.length} 筆語調剖析紀錄？`)) {
+  if (records.length && confirm(`確定清空全部 ${records.length} 筆聲音校準室的紀錄？`)) {
     records = []; activeUid = null; saveRecords();
     $("reportStageWrap").hidden = true;
     $("emptyState").hidden = false;
@@ -1975,7 +1975,7 @@ $("pullProsodyBtn").onclick = async () => {
       activeUid = records[0].uid;
       renderReport(records[0]);
     }
-    alert(`已從試算表拉取全班語調剖析紀錄（新增 ${added} 筆，共 ${records.length} 筆）`);
+    alert(`已從試算表「① 聲音校準室」拉取全班紀錄（新增 ${added} 筆，共 ${records.length} 筆）`);
   } catch (e) {
     $("historyStatus").textContent = `拉取雲端失敗：${labText(e.message)}`;
   } finally {

@@ -27,10 +27,71 @@ var ADMIN_PIN = "8888"; // 若要修改管理者後台拉取/聽音通行碼，�
 
 var SHEET_NAMES = {
   overview: "課堂總覽",
-  voice: "語音對話實測",
-  typing: "打字節奏實測",
-  prosody: "語調剖析紀錄"
+  prosody: "① 聲音校準室",
+  voice: "② 話中有話（含④小聆語音）",
+  typing: "③ 打字節奏站（含④小聆打字）"
 };
+
+// 頁籤名字與左右順序對應網站四頁（2026-11-29）。舊名字的頁籤只改名、搬位置，資料不動。
+var OLD_SHEET_NAMES = { voice: "語音對話實測", typing: "打字節奏實測", prosody: "語調剖析紀錄" };
+var SHEET_ORDER = ["overview", "prosody", "voice", "typing"];
+var SHEET_TABS_VERSION = "2";
+
+function openClassSheet_() {
+  var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  try { alignSheetTabs_(ss); } catch (e) {}
+  return ss;
+}
+
+// 課堂總覽裡寫著舊頁籤名字的說明文字一起換；只改 A、C 兩欄的純文字，不碰 B 欄的公式與數值。
+var OVERVIEW_RELABEL = {
+  "語音對話實測筆數": "② 話中有話筆數（含④小聆語音）",
+  "打字節奏實測筆數": "③ 打字節奏站筆數（含④小聆打字）",
+  "語調剖析紀錄筆數": "① 聲音校準室筆數"
+};
+var OVERVIEW_PREFIX = { "支線一：": "② 話中有話：", "支線二：": "③ 打字節奏站：", "支線三：": "① 聲音校準室：" };
+
+function relabelOverview_(sheet) {
+  if (!sheet) return;
+  var rows = Math.min(sheet.getLastRow(), 30);
+  for (var r = 1; r <= rows; r++) {
+    var a = sheet.getRange(r, 1), c = sheet.getRange(r, 3);
+    var label = String(a.getValue() || ""), note = String(c.getValue() || "");
+    if (OVERVIEW_RELABEL[label]) a.setValue(OVERVIEW_RELABEL[label]);
+    var prefix = note.slice(0, 4);
+    if (OVERVIEW_PREFIX[prefix]) c.setValue(OVERVIEW_PREFIX[prefix] + note.slice(4));
+  }
+}
+
+function alignSheetTabs_(ss) {
+  if (!ss.getSheets) return;
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty("SHEET_TABS_VERSION") === SHEET_TABS_VERSION) return;
+  var byName = {};
+  ss.getSheets().forEach(function(s) { byName[s.getName()] = s; });
+  Object.keys(OLD_SHEET_NAMES).forEach(function(key) {
+    var old = byName[OLD_SHEET_NAMES[key]];
+    if (old && !byName[SHEET_NAMES[key]]) {
+      old.setName(SHEET_NAMES[key]);
+      byName[SHEET_NAMES[key]] = old;
+    }
+  });
+  // 改名完成就記下來；排順序失敗不影響收資料，只留下原因。
+  props.setProperty("SHEET_TABS_VERSION", SHEET_TABS_VERSION);
+  try { relabelOverview_(byName[SHEET_NAMES.overview]); } catch (e) {}
+  try {
+    var pos = 1;
+    SHEET_ORDER.forEach(function(key) {
+      var sheet = byName[SHEET_NAMES[key]];
+      if (!sheet) return;
+      ss.setActiveSheet(sheet);
+      ss.moveActiveSheet(pos++);
+    });
+    props.setProperty("SHEET_TABS_ORDER", "ok");
+  } catch (e) {
+    props.setProperty("SHEET_TABS_ORDER", String(e));
+  }
+}
 
 function jsonOut_(obj) {
   return ContentService
@@ -241,7 +302,7 @@ function doPost(e) {
       return jsonOut_({ ok: true, spreadsheetId: SPREADSHEET_ID, version: "v4.0" });
     }
 
-    var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    var ss = openClassSheet_();
     var classCode = data.classCode || (data.record && data.record.classCode) || "課堂實測";
     var driveInfo = null;
 
@@ -322,7 +383,7 @@ function doGet(e) {
       var branch = params.branch || "voice";
       var sheetName = SHEET_NAMES[branch];
       if (!sheetName) return jsonOut_({ ok: false, error: "未知支線: " + branch });
-      var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+      var ss = openClassSheet_();
       var sheet = ss.getSheetByName(sheetName);
       if (!sheet || sheet.getLastRow() < 2) return jsonOut_({ ok: true, records: [] });
 
@@ -366,7 +427,7 @@ function communityModelResponse_() {
   if ((voiceDirty || typingMissing) && Date.now() - Number(props.getProperty("COMMUNITY_REVIEW_AT") || 0) > 30000 && lock.tryLock(500)) {
     try {
       props.setProperty("COMMUNITY_REVIEW_AT", String(Date.now()));
-      var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+      var ss = openClassSheet_();
       if (voiceDirty) {
         var records = [];
         [SHEET_NAMES.voice, SHEET_NAMES.prosody].forEach(function(name) {

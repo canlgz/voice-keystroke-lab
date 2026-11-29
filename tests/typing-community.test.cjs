@@ -123,7 +123,7 @@ function service(records=[],initial={}) {
  const data=new Map(Object.entries({COMMUNITY_DIRTY:'1',...initial})),reads=[];
  const ctx={PropertiesService:{getScriptProperties:()=>({getProperty:k=>data.get(k)||null,setProperty:(k,v)=>data.set(k,v),deleteProperty:k=>data.delete(k)})},
   LockService:{getScriptLock:()=>({tryLock:()=>true,releaseLock(){}})},SpreadsheetApp:{openById:()=>({getSheetByName:name=>{
-   reads.push(name);return name==='打字節奏實測'?{getLastRow:()=>records.length+1,getDataRange:()=>({getValues:()=>[['json'],...records.map(r=>[JSON.stringify(r)])]})}:null;
+   reads.push(name);return name==='③ 打字節奏站（含④小聆打字）'?{getLastRow:()=>records.length+1,getDataRange:()=>({getValues:()=>[['json'],...records.map(r=>[JSON.stringify(r)])]})}:null;
   }})},ContentService:{MimeType:{JSON:'json'},createTextOutput:text=>({text,setMimeType(){return this;}})}};
  vm.createContext(ctx);vm.runInContext(gas,ctx);return {ctx,data,reads};
 }
@@ -135,7 +135,7 @@ test('公開服務同時讀取兩套資料；語音欄位保持原樣且新增 t
  const h=service(syntheticUsers()),r=h.ctx.communityModelResponse_();
  assert.deepEqual(plain({ok:r.ok,model:r.model,status:r.status}),{ok:true,model:null,status:plain(require('../共同模型.js').build([]))});
  assert(model.accepts(plain(r.typing.model)));assert.equal(r.typing.status.usableSamples,50);
- assert.deepEqual(h.reads,['語音對話實測','語調剖析紀錄','打字節奏實測']);
+ assert.deepEqual(h.reads,['② 話中有話（含④小聆語音）','① 聲音校準室','③ 打字節奏站（含④小聆打字）']);
  assert.doesNotMatch(JSON.stringify(r),/synthetic-|participantId|typedText/);
  assert.equal(h.data.has('COMMUNITY_DIRTY'),false);
  assert.equal(JSON.parse(h.ctx.doGet({parameter:{action:'pull',kind:'typing'}}).text).ok,false);
@@ -209,7 +209,7 @@ test('升級初次讀取重建既有打字表；未 dirty 的語音模型與狀�
  const voiceStatus={passed:true,users:10,usableSamples:50,reason:'existing'};
  const h=service(syntheticUsers(),{COMMUNITY_DIRTY:'',COMMUNITY_STATUS:JSON.stringify(voiceStatus),COMMUNITY_ACTIVE:'{"version":"existing-voice"}'});
  const r=h.ctx.communityModelResponse_();assert(model.accepts(plain(r.typing.model)));
- assert.deepEqual(h.reads,['打字節奏實測']);assert.deepEqual(plain(r.status),voiceStatus);assert.equal(r.model.version,'existing-voice');
+ assert.deepEqual(h.reads,['③ 打字節奏站（含④小聆打字）']);assert.deepEqual(plain(r.status),voiceStatus);assert.equal(r.model.version,'existing-voice');
 });
 test('fetchCommunityModel 原樣帶出 typing，舊回應保留缺欄位',async()=>{
  const src=read('共用.js'),start=src.indexOf('  async function fetchCommunityModel()'),end=src.indexOf('  async function fetchDriveAudioUrl',start);
