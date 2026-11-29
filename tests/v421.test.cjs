@@ -304,10 +304,10 @@ test('v4.21 語音示範 20 段逐一比對 v4.20 的五類與十類字面比例
 test('v4.21 四頁版本、快取網址與筆數模板', () => {
   for (const file of ['index.html','語調情緒解析室.html','打字語氣測試.html','情緒對話機器人.html']) {
     const page = read(file);
-    assert.match(page,/id="verPill"[^>]*>v4\.22</);
+    assert.match(page,/id="verPill"[^>]*>v4\.23</);
     for (const [,url] of page.matchAll(/(?:src|href)="([^"]+\.(?:css|js)(?:\?[^"]*)?)"/g)) {
-      assert.match(url,/\?v=4\.22$/);
+      assert.match(url,/\?v=4\.23$/);
     }
-    if (['index.html','語調情緒解析室.html'].includes(file)) assert(page.includes('v4.22 · ${j.count} 筆'));
+    if (['index.html','語調情緒解析室.html'].includes(file)) assert(page.includes('v4.23 · ${j.count} 筆'));
   }
 });

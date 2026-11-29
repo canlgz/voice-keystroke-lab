@@ -336,3 +336,7 @@ mark { background:#ffe27a; color:inherit; border-radius:3px; padding:0 2px; }
 #histSummary { margin:2px 0 0; font-size:12px; color:var(--mute); }
 #historyStatus:empty { display:none; }
 .side-card.hist-card { min-height:420px; }
+
+/* 暫時只用本機聲學分析：外部 AI 金鑰的入口先藏起來（共用.js 的 EXTERNAL_AI_ENABLED） */
+html.local-ai-only :is(#engineBtn, #apiPanel, [data-external-ai]) { display:none !important; }
+html.local-ai-only .side-card:has(> #engineBtn) { display:none !important; }

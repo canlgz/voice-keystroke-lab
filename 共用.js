@@ -26,6 +26,12 @@ function voiceAddress(text, options = {}) {
 const icon = name => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON_PATHS[name] || ""}</svg>`;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+// 暫時只用本機的聲學分析：Gemini／OpenAI 金鑰的選項先藏起來，已存的金鑰不動也不使用。要恢復時改成 true。
+const EXTERNAL_AI_ENABLED = false;
+function localOnlyAiCfg(cfg) {
+  return EXTERNAL_AI_ENABLED ? cfg : { ...cfg, provider: "local", gemKey: "", oaiKey: "" };
+}
+if (!EXTERNAL_AI_ENABLED && typeof document !== "undefined" && document.documentElement?.classList) document.documentElement.classList.add("local-ai-only");
 document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll("[data-ic]").forEach(el => el.outerHTML = icon(el.dataset.ic));
   document.querySelectorAll("[data-calibration-script]").forEach(el => {

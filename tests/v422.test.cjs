@@ -87,7 +87,24 @@ test('v4.22 ②③ 明細表有時間與來源兩欄', () => {
 test('v4.22 四頁版本與快取網址', () => {
   for (const file of ['index.html','語調情緒解析室.html','打字語氣測試.html','情緒對話機器人.html']) {
     const page = read(file);
-    assert.match(page, /id="verPill"[^>]*>v4\.22</);
-    for (const [, url] of page.matchAll(/(?:src|href)="([^"]+\.(?:css|js)(?:\?[^"]*)?)"/g)) assert.match(url, /\?v=4\.22$/);
+    assert.match(page, /id="verPill"[^>]*>v4\.23</);
+    for (const [, url] of page.matchAll(/(?:src|href)="([^"]+\.(?:css|js)(?:\?[^"]*)?)"/g)) assert.match(url, /\?v=4\.23$/);
   }
+});
+
+test('v4.23 外部 AI 金鑰先藏起來：三頁固定用本機分析，已存的金鑰不使用也不覆蓋', () => {
+  const start = shared.indexOf('const EXTERNAL_AI_ENABLED');
+  const ctx = {};
+  vm.createContext(ctx);
+  vm.runInContext(shared.slice(start, shared.indexOf('if (!EXTERNAL_AI_ENABLED && typeof document')) + ';this.api={EXTERNAL_AI_ENABLED,localOnlyAiCfg};', ctx);
+  assert.equal(ctx.api.EXTERNAL_AI_ENABLED, false);
+  const cfg = ctx.api.localOnlyAiCfg({provider:'gemini', gemKey:'x'.repeat(30), oaiKey:'y'.repeat(30), gemModel:'m'});
+  assert.equal(cfg.provider, 'local'); assert.equal(cfg.gemKey, ''); assert.equal(cfg.oaiKey, ''); assert.equal(cfg.gemModel, 'm');
+  for (const file of ['index.html', '語調情緒解析室.html']) {
+    const page = read(file);
+    assert(page.includes('let aiCfg = localOnlyAiCfg(loadCfg());'), file);
+    assert.match(page, /function saveCfg\(\) \{\n  if \(!EXTERNAL_AI_ENABLED\) \{ renderProviderUI\(\); return; \}/);
+  }
+  assert(read('情緒對話機器人.html').includes('return localOnlyAiCfg(cfg);'));
+  assert(read('共用.css').includes('html.local-ai-only :is(#engineBtn, #apiPanel, [data-external-ai])'));
 });

@@ -201,9 +201,9 @@ test('v4.18 ① 完成後收合的第 4 步摘要仍顯示存檔與採用條件�
 
 test('v4.18 四頁版本、筆數模板與靜態資源快取版本一致',()=>{
   for(const file of ['語調情緒解析室.html','index.html','打字語氣測試.html','情緒對話機器人.html']){
-    const html=read(file);assert.match(html,/id="verPill"[^>]*>v4\.22<\/span>/);assert.doesNotMatch(html,/v4\.17|\?v=4\.17/);
-    for(const m of html.matchAll(/(?:src|href)="[^"?]+\.(?:js|css)\?v=([^"]+)"/g))assert.equal(m[1],'4.22');
-    if(['index.html','語調情緒解析室.html'].includes(file))assert.match(html,/`v4\.22 · \$\{j.count\} 筆`/);
+    const html=read(file);assert.match(html,/id="verPill"[^>]*>v4\.23<\/span>/);assert.doesNotMatch(html,/v4\.17|\?v=4\.17/);
+    for(const m of html.matchAll(/(?:src|href)="[^"?]+\.(?:js|css)\?v=([^"]+)"/g))assert.equal(m[1],'4.23');
+    if(['index.html','語調情緒解析室.html'].includes(file))assert.match(html,/`v4\.23 · \$\{j.count\} 筆`/);
   }
 });
 
