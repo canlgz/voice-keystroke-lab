@@ -170,7 +170,7 @@ test('v4.18 ③ 選完後 replyDock 存檔行在採用狀態上方，保存與 E
 
 test('v4.18 ② 重建分析卡保留存檔行；示範與上傳音檔不顯示本人送達狀態',()=>{
   const rec={uid:'r',inputMode:'microphone',emotionFeedback:'fits',confirmedEmotion:'真心開心'};
-  assert.match(ChatFlow.analysis(rec),/已記錄：真心開心。<\/p><p data-save-status="r"/);
+  assert.match(ChatFlow.analysis(rec),/<footer class="chat-analysis-footer"[\s\S]*data-save-status="r"/);
   for(const inputMode of ['preset','upload'])assert.doesNotMatch(ChatFlow.analysis({...rec,inputMode}),/data-save-status/);
 });
 
@@ -201,9 +201,9 @@ test('v4.18 ① 完成後收合的第 4 步摘要仍顯示存檔與採用條件�
 
 test('v4.18 四頁版本、筆數模板與靜態資源快取版本一致',()=>{
   for(const file of ['語調情緒解析室.html','index.html','打字語氣測試.html','情緒對話機器人.html']){
-    const html=read(file);assert.match(html,/id="verPill"[^>]*>v4\.38<\/span>/);assert.doesNotMatch(html,/v4\.17|\?v=4\.17/);
-    for(const m of html.matchAll(/(?:src|href)="[^"?]+\.(?:js|css)\?v=([^"]+)"/g))assert.equal(m[1],'4.38');
-    if(['index.html','語調情緒解析室.html'].includes(file))assert.match(html,/`v4\.38 · \$\{j.count\} 筆`/);
+    const html=read(file);assert.match(html,/id="verPill"[^>]*>v4\.39<\/span>/);assert.doesNotMatch(html,/v4\.17|\?v=4\.17/);
+    for(const m of html.matchAll(/(?:src|href)="[^"?]+\.(?:js|css)\?v=([^"]+)"/g))assert.equal(m[1],'4.39');
+    if(['index.html','語調情緒解析室.html'].includes(file))assert.match(html,/`v4\.39 · \$\{j.count\} 筆`/);
   }
 });
 

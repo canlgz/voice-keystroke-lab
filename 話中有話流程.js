@@ -79,7 +79,7 @@
         <div class="chat-three" data-conclusion></div>
         <p class="chat-verdict"><span data-agreement></span><span data-conflict></span></p>
       </div>
-      ${!rec.hasLexical ? lexical : ''}
+      <div class="chat-analysis-meta"><span data-baseline-comparison></span>${lexical}</div>
       <div class="chat-analysis-main">
       <section class="chat-mixer" aria-label="調調看">
         <h4>調調看：多看字面，還是多聽語氣？</h4>
@@ -97,27 +97,46 @@
             <tbody></tbody>
           </table>
         </div>
-        <p data-mix-note tabindex="0"><span data-weight-unavailable ${rec.hasLexical ? 'hidden' : ''}>補上你說的話，才能比較字面與語氣</span><span data-mix-formula></span></p>
+        <p data-mix-note data-evidence tabindex="0" aria-label="混合比例與判讀依據，聚焦或點擊可閱讀全文"><span data-weight-unavailable hidden></span><span data-mix-formula></span></p>
         <p class="chat-mixer-hint" tabindex="0" title="一開始：字面 35%／語氣 65%；拉動只改現在佔比與機器回覆，自己的校正不變。佔比是線索，不是準確率。"><span data-initial-weight>起始${100-MACHINE_INITIAL_WEIGHT}／${MACHINE_INITIAL_WEIGHT}</span>；只改佔比與回覆。佔比是線索，不是準確率。</p>
       </section>
       <div class="chat-replies" aria-label="字面、機器語氣與自己校正的三種回覆">
         <h4>對方會怎麼回</h4>
-        <section class="chat-reply-primary"><h5>照機器現在聽到的</h5><div class="bubble aware" data-aware-reply></div></section>
+        <section class="chat-reply-primary"><h5>照機器現在聽到的</h5><div class="bubble aware" data-aware-reply></div>
+          <div class="fit-bar" data-fit><span>這個回覆貼切嗎？</span>${[['good','貼切'],['mid','普通'],['miss','沒懂我']].map(([v,label])=>`<button type="button" class="fit-btn ${v}" data-v="${v}" aria-pressed="${rec.fitRating === v}">${label}</button>`).join('')}</div>
+        </section>
         <section class="chat-reply-secondary"><h5>只看字面</h5><div class="bubble" data-literal-reply tabindex="0"></div></section>
         <section class="chat-reply-secondary ${example || rec.emotionFeedback === 'unsure' || !emotions.includes(rec.confirmedEmotion) ? 'chat-reply-unconfirmed' : ''}"><h5>照自己校正</h5><div class="bubble confirmed" data-confirmed-reply tabindex="0"></div></section>
       </div>
       </div>
       <div class="chat-next"><button type="button" class="text-button" data-next-tone>同一情境換個語氣</button><button type="button" class="text-button" data-next-scene>換一個情境</button></div>
-      <details class="more-fold chat-advanced"><summary>更多：跟自己平常比、判讀依據、資料有沒有被採用</summary>
-        ${rec.hasLexical ? lexical : ''}
-        <h4>跟自己平常比</h4><div class="chat-three" data-baseline-comparison></div>
-        <h4>判讀依據</h4><div data-evidence></div>
-        <div class="mini-bars" data-mini-bars></div>
-        <div class="fit-bar" data-fit><span>聽語氣的回覆貼切嗎？</span>${[['good','貼切'],['mid','普通'],['miss','沒懂我']].map(([v,label])=>`<button type="button" class="fit-btn ${v}" data-v="${v}" aria-pressed="false">${label}</button>`).join('')}</div>
+      <footer class="chat-analysis-footer" aria-label="資料採用與存檔狀態">
         <p data-community-eligibility role="status"></p><p data-voice-community-progress role="status">目前沒有連線，看不到共同數據庫進度</p>
-        ${!example ? `<p data-feedback-status role="status">已記錄：${escape(rec.emotionFeedback === 'unsure' ? '說不準' : rec.confirmedEmotion)}。</p>${correctionUI.saveStatus(rec)}` : ''}
-      </details>
+        ${!example ? `<span data-feedback-status role="status" hidden>已記錄：${escape(rec.emotionFeedback === 'unsure' ? '說不準' : rec.confirmedEmotion)}。</span>${correctionUI.saveStatus(rec)}` : ''}
+      </footer>
     </section>`;
+  }
+
+  // 僅組合顯示文字；端點與有效權重都由既有 blend 提供，不重新判讀。
+  function mixExplanation(rec, b, literal, vocal, requestedWeight, calibrated) {
+    const top = track => emotions.slice().sort((a,c) => track.probs[c] - track.probs[a])[0];
+    let text = b.hasLexical
+      ? `字面偏向『${top(literal)}』，聲音偏向『${top(vocal)}』。`
+      : '機器沒聽清楚字，只能聽語氣。';
+    text += `現在＝字面 × ${100-b.vocalWeight}%＋語氣 × ${b.vocalWeight}%`;
+    if (b.hasLexical && b.vocalWeight < requestedWeight) text += `（這段聲音線索較弱，你拉到 ${requestedWeight}%，機器實際只算 ${b.vocalWeight}%）`;
+    text += '。';
+    const values = emotions.map(e => vocal.probs[e]);
+    if (Math.max(...values) - Math.min(...values) <= 15) text += '這段聲音的五種語氣差不多（線索弱），所以往語氣那邊拉，機器會越來越說不準。';
+    if (!calibrated) text += `${flow.example(rec) ? '示範音檔' : ''}沒有個人校準，聲音只能當弱線索。`;
+    // blend 的制式摘要已由上面的兩軌、公式和固定提示涵蓋，留下額外原因與限制。
+    const covered = /^(?:文字傾向|聲音候選|實際融合為|已依聲音證據強弱調整權重|比例是線索占比|並非正確率|僅依文字內容|候選傾向|尚無實際逐字稿|目前只有聲音線索|目前僅看聲音線索)/;
+    const baselineReason = /尚無個人平靜基準|沒有個人校準|未校準|未校正/;
+    const extras = [b.explain, ...(b.evidence?.reasons || [])].filter(Boolean)
+      .flatMap(reason => String(reason).split(/[。；;，]/)).map(reason => reason.trim()).filter(Boolean)
+      .filter(reason => !covered.test(reason) && !(baselineReason.test(reason) && !calibrated));
+    const unique = [...new Set(extras)].filter((reason,i,all) => !text.includes(reason) && !all.some((other,j) => i !== j && other.includes(reason)));
+    return text + (unique.length ? unique.join('；') + '。' : '');
   }
 
   function suggestedLine(scene, target, metadata) {
@@ -143,7 +162,7 @@
     rec.lexicalNote = lr.lexSummary;
     return true;
   }
-  const api = {MACHINE_INITIAL_WEIGHT, current, canAnalyze, journey, correction, analysis, suggestedLine, lexicalEditor, confirmLexical, replyForEmotion, literalReply, replyComparison, comparison:flow.comparison};
+  const api = {MACHINE_INITIAL_WEIGHT, current, canAnalyze, journey, correction, analysis, suggestedLine, lexicalEditor, confirmLexical, replyForEmotion, literalReply, replyComparison, mixExplanation, comparison:flow.comparison};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ChatFlow = api;
 })(typeof window !== 'undefined' ? window : globalThis);

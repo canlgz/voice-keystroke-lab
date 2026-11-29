@@ -8,14 +8,14 @@ if (/^https?:$/.test(location.protocol) && !/index\.html$/.test(location.pathnam
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>話中有話實驗</title>
-<link rel="stylesheet" href="共用.css?v=4.38">
-<script src="雲端設定.js?v=4.38"></script>
-<script src="共同模型.js?v=4.38"></script>
-<script src="語音校正.js?v=4.38"></script>
-<script src="共用.js?v=4.38"></script>
-<script src="聲音校準流程.js?v=4.38"></script>
-<script src="話中有話流程.js?v=4.38"></script>
-<script src="音檔/預設音檔庫.js?v=4.38"></script>
+<link rel="stylesheet" href="共用.css?v=4.39">
+<script src="雲端設定.js?v=4.39"></script>
+<script src="共同模型.js?v=4.39"></script>
+<script src="語音校正.js?v=4.39"></script>
+<script src="共用.js?v=4.39"></script>
+<script src="聲音校準流程.js?v=4.39"></script>
+<script src="話中有話流程.js?v=4.39"></script>
+<script src="音檔/預設音檔庫.js?v=4.39"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -229,13 +229,13 @@ if (/^https?:$/.test(location.protocol) && !/index\.html$/.test(location.pathnam
     .inline-ref { display:none; }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.38">
-<link rel="stylesheet" href="話中有話流程.css?v=4.38">
+<link rel="stylesheet" href="編排.css?v=4.39">
+<link rel="stylesheet" href="話中有話流程.css?v=4.39">
 </head>
 <body>
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">②</span><div class="page-heading-copy"><h1>話中有話實驗</h1><span class="page-subtitle">機器聽得出你的真心話嗎？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.38</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.39</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html"><i data-ic="wave"></i> ① 聲音校準室</a>
     <a href="index.html" aria-current="page"><i data-ic="mic"></i> ② 話中有話實驗</a>
@@ -657,7 +657,7 @@ const syncLocalFile = () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.38 · ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.39 · ${j.count} 筆`;
     }).catch(() => {});
   }
 };
@@ -1545,6 +1545,8 @@ function mountChatTurn(ecard, rec, sc) {
       if (!analysisMounted) {
         ecard.innerHTML = ChatFlow.analysis(rec);
         analysisMounted = true;
+        const mixNote = ecard.querySelector("[data-mix-note]");
+        mixNote.onclick = () => mixNote.focus();
         const rng = ecard.querySelector("[data-turn-range]");
         rng.oninput = e => { rec.sliderMoves = (rec.sliderMoves || 0) + 1; applyTurnWeight(e.target.value, false, false, true); };
         rng.onchange = e => { applyTurnWeight(e.target.value, false, true, true); ClassroomCloud.uploadRecord("voice", rec, {debounceMs:500}); };
@@ -1616,7 +1618,9 @@ function mountChatTurn(ecard, rec, sc) {
         confirmedReply.title = replies.confirmedReply;
       }
       ecard.querySelector("[data-conflict]").textContent = replies.conclusion;
-      if (!previewOnly) ecard.querySelector("[data-baseline-comparison]").innerHTML = CalibrationFlow.comparison(rec.acoustics, rec.personalBaseline).map((value,i)=>`<div><span>${["音高","語速","起伏"][i]}</span><b>${esc(value)}</b></div>`).join("");
+      if (!previewOnly) ecard.querySelector("[data-baseline-comparison]").textContent = CalibrationFlow.example(rec) || !VoiceCore.hasPersonalVoiceBaseline(rec.personalBaseline)
+        ? "跟自己平常比：沒有個人校準，無法比較"
+        : "跟自己平常比：" + CalibrationFlow.comparison(rec.acoustics, rec.personalBaseline).map((value,i)=>`${["音高","語速","起伏"][i]} ${value}`).join("・");
       const rng = ecard.querySelector("[data-turn-range]"); rng.value = clamped; rng.style.background = VoiceCore.rangeTrackStyle(clamped);
       ecard.querySelector("[data-weight-label]").textContent = `現在：字面 ${100-clamped}%／語氣 ${clamped}%`;
       ecard.querySelector("[data-reset-weight]").hidden = clamped === MACHINE_INITIAL_WEIGHT;
@@ -1630,21 +1634,10 @@ function mountChatTurn(ecard, rec, sc) {
         <th scope="row">${e}</th><td data-mix-lexical>${b.hasLexical ? `${literal.probs[e]}%` : '—'}</td>
         <td class="mix-current"><div class="mini-bar-track" aria-hidden="true"><div class="mini-bar-fill" style="width:${b.probs[e]}%;background:${EMO_COLOR[e]}"></div></div><span data-mix-value>${b.probs[e]}%</span>${e === b.topEmo ? '<strong class="mix-heard">← 機器聽成</strong>' : ''}</td>
         <td data-mix-vocal>${vocal.probs[e]}%</td></tr>`).join("");
-      let mixNote = "";
-      if (b.hasLexical) {
-        mixNote = `現在＝字面 × ${100-b.vocalWeight}%＋語氣 × ${b.vocalWeight}%`;
-        if (b.vocalWeight < clamped) mixNote += `（這段聲音線索較弱，你拉到 ${clamped}%，機器實際只算 ${b.vocalWeight}%）`;
-        const vocalValues = EMOS.map(e => vocal.probs[e]);
-        if (Math.max(...vocalValues) - Math.min(...vocalValues) <= 15) {
-          mixNote += "。這段聲音的五種語氣差不多（線索弱），所以往語氣那邊拉，機器會越來越說不準。";
-          const calibrated = b.evidence ? b.evidence.calibrated : VoiceCore.hasPersonalVoiceBaseline(rec.personalBaseline);
-          if (CalibrationFlow.example(rec) && !calibrated) mixNote += "示範音檔沒有個人校準，聲音只能當弱線索。";
-        }
-      }
+      const calibrated = b.evidence ? b.evidence.calibrated : VoiceCore.hasPersonalVoiceBaseline(rec.personalBaseline);
+      const mixNote = ChatFlow.mixExplanation(rec, b, literal, vocal, clamped, calibrated);
       ecard.querySelector("[data-mix-formula]").textContent = mixNote;
-      ecard.querySelector("[data-mix-note]").title = mixNote || "補上你說的話，才能比較字面與語氣";
-      ecard.querySelector("[data-mini-bars]").innerHTML = EMOS.slice().sort((a,c)=>b.probs[c]-b.probs[a]).map(e=>`<div class="mini-bar-row"><span>${e}</span><div class="mini-bar-track"><div class="mini-bar-fill" style="width:${b.probs[e]}%;background:${EMO_COLOR[e]}"></div></div><b>${b.probs[e]}%</b></div>`).join("");
-      ecard.querySelector("[data-evidence]").textContent = [b.explain, ...(b.evidence?.reasons || [])].filter(Boolean).join("；");
+      ecard.querySelector("[data-mix-note]").title = mixNote;
       if (!replied) { chatHistory.push({role:"assistant", text:rec.reply}); replied = true; }
     }
     scheduleSaveRecords(persistNow);

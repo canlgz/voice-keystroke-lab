@@ -62,20 +62,20 @@ test('v4.36 分析表位於滑桿下的 chat-mixer，使用真正表格、欄列
   h.rows().forEach(r=>assert.match(r.body,new RegExp(`<th scope="row">${r.emotion}</th>`)));
 });
 
-test('v4.36 input 即時改變中欄、mini-bars 與判讀依據；左右端點、起始結果、自己的校正不變', () => {
+test('v4.36 input 即時改變中欄與合併判讀依據；左右端點、起始結果、自己的校正不變', () => {
   const h = harness();h.apply();
-  const before=h.rows(), bars=h.node('[data-mini-bars]').innerHTML, evidence=h.node('[data-evidence]').textContent;
+  const before=h.rows(), evidence=h.note();
   const fixed=['[data-conclusion]','[data-literal-reply]','[data-confirmed-reply]'];
   const snapshot=()=>fixed.map(s=>[h.node(s).innerHTML,h.node(s).textContent]);
   const initial=snapshot();
   h.input(10);
   assert.notDeepEqual(h.rows().map(r=>r.current),before.map(r=>r.current));
   assert.deepEqual(h.rows().map(r=>[r.lexical,r.vocal]),before.map(r=>[r.lexical,r.vocal]));
-  assert.notEqual(h.node('[data-mini-bars]').innerHTML,bars);
-  assert.notEqual(h.node('[data-evidence]').textContent,evidence);
+  assert.notEqual(h.note(),evidence);
+  assert.match(h.note(),/字面偏向『真心開心』，聲音偏向『冷淡嘲諷』/);
   const b=h.blend(10);
-  assert.equal(h.node('[data-evidence]').textContent,[b.explain,...b.evidence.reasons||[]].join('；'));
-  for (const e of EMOS) assert.match(h.node('[data-mini-bars]').innerHTML,new RegExp(`<span>${e}</span>.*?<b>${b.probs[e]}%</b>`));
+  assert.match(h.note(),new RegExp(`現在＝字面 × ${100-b.vocalWeight}%＋語氣 × ${b.vocalWeight}%`));
+  assert.doesNotMatch(h.card.innerHTML,/data-mini-bars/);
   assert.deepEqual(snapshot(),initial);
   assert.equal(h.rec.confirmedEmotion,'冷淡嘲諷');assert.equal(h.rec.sliderMoves,1);
   assert.equal(h.uploads.length,0);assert.equal(h.saves.at(-1),false);
@@ -126,9 +126,9 @@ test('v4.36 白話公式使用 blend 的有效語氣權重；折扣說明即時�
   const h=harness({vocalEvidence:{valid:true,calibrated:true,reliability:0.55}});h.apply();
   const actual=h.blend(65).vocalWeight;
   assert.equal(actual,51);
-  assert.equal(h.note(),`現在＝字面 × 49%＋語氣 × 51%（這段聲音線索較弱，你拉到 65%，機器實際只算 51%）`);
-  h.input(0);assert.equal(h.note(),'現在＝字面 × 100%＋語氣 × 0%');
-  h.input(100);assert.equal(h.note(),'現在＝字面 × 0%＋語氣 × 100%');
+  assert.equal(h.note(),`字面偏向『真心開心』，聲音偏向『冷淡嘲諷』。現在＝字面 × 49%＋語氣 × 51%（這段聲音線索較弱，你拉到 65%，機器實際只算 51%）。`);
+  h.input(0);assert.match(h.note(),/現在＝字面 × 100%＋語氣 × 0%。$/);
+  h.input(100);assert.match(h.note(),/現在＝字面 × 0%＋語氣 × 100%。/);
 });
 
 test('v4.36 平坦語氣說明包含 15 百分點邊界，超過 15 不顯示；示範／上傳未校準另有提醒', () => {
@@ -136,7 +136,7 @@ test('v4.36 平坦語氣說明包含 15 百分點邊界，超過 15 不顯示；
   for (const values of [[20,20,20,20,20],[30,20,20,15,15],[30,20,20,16,14]]) {
     h.rec.vocalProbs=probs(values);h.apply();
     const flat=Math.max(...values)-Math.min(...values)<=15;
-    assert.equal(h.note().includes(flatNote),flat);assert.equal(h.note().includes(exampleNote),flat);
+    assert.equal(h.note().includes(flatNote),flat);assert(h.note().includes(exampleNote));
     h.input(90);assert.equal(h.note().includes(flatNote),flat);
   }
   h.rec.vocalProbs=probs([20,20,20,20,20]);h.rec.inputMode='upload';h.rec.isPreset=false;h.apply();
@@ -152,15 +152,14 @@ test('v4.36 沒字面時仍顯示表格、中欄等於語氣欄、拉桿停用�
   assert.deepEqual(h.rows().map(r=>r.current),h.rows().map(r=>r.vocal));
   assert(h.rows().every(r=>r.lexical==='—'));
   assert.equal(h.node('[data-weight-unavailable]').hidden,false);
-  assert.equal(h.note(),'');
-  const text='補上你說的話，才能比較字面與語氣';
-  assert.equal(h.card.innerHTML.split(text).length-1,1);
+  assert.match(h.note(),/^機器沒聽清楚字，只能聽語氣。現在＝字面 × 0%＋語氣 × 100%。/);
+  assert.doesNotMatch(h.note(),/字面偏向/);
   assert.match(h.card.innerHTML,/<p data-mix-note[^>]*><span data-weight-unavailable/);
   // 補字後沿用原本更新入口，表格和提示一併更新。
   assert(ChatFlow.confirmLexical(h.rec,'太棒了',h.ctx.VoiceCore));h.apply();
   assert.equal(h.node('[data-turn-range]').disabled,false);
   assert.equal(h.node('[data-weight-unavailable]').hidden,true);
-  assert(h.rows().every(r=>r.lexical!=='—'));assert.match(h.note(),/^現在＝字面/);
+  assert(h.rows().every(r=>r.lexical!=='—'));assert.match(h.note(),/^字面偏向/);
 });
 
 test('v4.36 校正前及重新編輯校正時，HTML 沒有表格或機器佔比數字', () => {
@@ -193,4 +192,44 @@ for (const inputMode of ['preset','upload']) test(`v4.37 ${inputMode} 實際更�
   h.input(0);
   assert.equal(h.node('[data-agreement]').textContent,'');
   assert.equal(h.node('[data-mix-note]').title,h.note());
+});
+
+test('v4.39 合併依據保留額外品質理由，去掉已解釋的融合、準確率與個人基準重複',()=>{
+  const h=harness({inputMode:'preset',vocalEvidence:{valid:false,calibrated:false,reliability:0,
+    reasons:['尚無個人平靜基準','有效片段太短','收音過弱','錄音嚴重削波','有效片段太短']}});
+  h.apply();
+  assert.match(h.note(),/字面偏向『真心開心』，聲音偏向『真心開心』/); // 聲音欄實際為五類同分，取表格固定順序第一項。
+  assert.match(h.note(),/沒有個人校準/);
+  assert.doesNotMatch(h.note(),/尚無個人平靜基準|文字傾向|實際融合為|並非正確率/);
+  for (const reason of ['有效片段太短','收音過弱','錄音嚴重削波']) assert.equal(h.note().split(reason).length-1,1);
+  const b=h.blend(65);
+  b.explain='字面內容已涵蓋；有效片段太短，尚無個人平靜基準；額外的錄音提示。';
+  const before=JSON.stringify(b);
+  const note=ChatFlow.mixExplanation(h.rec,b,h.blend(0),h.blend(100),65,false);
+  assert.match(note,/額外的錄音提示/);assert.equal(note.split('有效片段太短').length-1,1);
+  assert.doesNotMatch(note,/尚無個人平靜基準/);assert.equal(JSON.stringify(b),before);
+});
+
+test('v4.39 基準比較只更新一行文字，有校準列三項，示範或無基準用一句話',()=>{
+  const h=harness({personalBaseline:{featureVersion:'prosody-v2',meanF0:170,sylPerSec:4,semitones:5},
+    acoustics:{meanF0:340,sylPerSec:6,semitones:7}});
+  h.apply();
+  const line=h.node('[data-baseline-comparison]');
+  assert.equal(line.textContent,'跟自己平常比：'+CalibrationFlow.comparison(h.rec.acoustics,h.rec.personalBaseline).map((v,i)=>`${['音高','語速','起伏'][i]} ${v}`).join('・'));
+  assert.equal(line.innerHTML,'');assert.doesNotMatch(line.textContent,/\n/);
+  const initial=line.textContent;h.input(20);assert.equal(line.textContent,initial);
+  for (const r of [{personalBaseline:null},{inputMode:'preset'},{inputMode:'upload'}]) {
+    const other=harness(r);other.apply();
+    assert.equal(other.node('[data-baseline-comparison]').textContent,'跟自己平常比：沒有個人校準，無法比較');
+  }
+});
+
+test('v4.39 貼切度按鈕保留 fitRating 欄位，按下立即存檔與上傳',()=>{
+  const h=harness();let saved=0;h.ctx.saveRecords=()=>saved++;h.apply();
+  const button={dataset:{v:'mid'},setAttribute(k,v){this[k]=v;}};
+  h.card.querySelectorAll=selector=>selector==='.fit-btn'?[button]:[];
+  h.node('[data-fit]').onclick({target:{closest:()=>button}});
+  assert.equal(h.rec.fitRating,'mid');assert.equal(saved,1);assert.equal(h.uploads.length,1);
+  assert.equal(h.uploads[0][0],'voice');assert.equal(h.uploads[0][1],h.rec);assert.equal(button['aria-pressed'],'true');
+  assert.match(ChatFlow.analysis(h.rec),/data-v="mid" aria-pressed="true"/);
 });

@@ -143,10 +143,12 @@
 #view-chat .chat-analysis .mix-heard { display:inline; font-size:13px; margin-left:3px; }
 #view-chat .chat-analysis :is([data-mix-note],.chat-mixer-hint) { margin:6px 0 0; font-size:13px; color:#475569; }
 #view-chat .chat-analysis .chat-mixer-hint { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-/* 這一行在解釋「為什麼拉了變化不大」，不能被截掉；最多三行。 */
-#view-chat .chat-analysis [data-mix-note] { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }
-/* 聚焦可完整閱讀長公式；平常維持一行，也有 title 可查看。 */
-#view-chat .chat-analysis :is([data-mix-note],.chat-mixer-hint):focus-visible { white-space:normal; }
+/* 判讀依據最多四行；點擊或鍵盤聚焦即可閱讀全文。 */
+#view-chat .chat-analysis [data-mix-note] { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:4; overflow:hidden; }
+
+#view-chat .chat-analysis [data-mix-note] { white-space:normal; cursor:pointer; }
+#view-chat .chat-analysis [data-mix-note]:focus { -webkit-line-clamp:unset; overflow:visible; }
+#view-chat .chat-analysis .chat-mixer-hint:focus-visible { white-space:normal; }
 #view-chat .chat-analysis [data-initial-weight] { padding:0; border:0; background:none; }
 #view-chat .chat-analysis .chat-replies { display:grid; grid-template-columns:minmax(0,1fr); align-content:start; gap:8px; border-top:1px solid var(--line); padding-top:10px; }
 #view-chat .chat-analysis .chat-replies h4 { margin:0; }
@@ -161,11 +163,16 @@
 /* title 和鍵盤聚焦都能讀到次要回覆全文。 */
 #view-chat .chat-analysis .chat-reply-secondary .bubble:focus-visible { -webkit-line-clamp:unset; }
 #view-chat .chat-analysis .chat-next { display:flex; flex-wrap:wrap; margin-top:8px; gap:8px 16px; }
-#view-chat .chat-analysis .chat-advanced { margin:8px 0 0; padding:0; border:0; border-top:1px solid var(--line); border-radius:0; background:none; }
-#view-chat .chat-analysis .chat-advanced > summary { padding:7px 0 0; font-size:14px; }
-#view-chat .chat-analysis .chat-advanced > summary::before { font-size:13px; }
-#view-chat .chat-analysis .chat-advanced[open] > summary { margin-bottom:10px; padding-bottom:8px; }
-#view-chat .chat-analysis .chat-advanced h4 { margin-top:10px; }
+#view-chat .chat-analysis-meta { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 12px; margin-top:4px; color:#475569; font-size:13px; }
+#view-chat .chat-analysis-meta [data-baseline-comparison] { font-size:13px; }
+#view-chat .chat-analysis-meta .chat-lexical { flex-basis:100%; }
+#view-chat .chat-analysis-meta .chat-lexical:has(.chat-lexical-summary) { flex:0 1 auto; margin:0; padding:0; border:0; background:none; font-size:13px; }
+#view-chat .chat-analysis-meta .chat-lexical-summary .text-button { min-height:0; padding:0; font-size:13px; }
+#view-chat .chat-analysis .fit-bar { display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin:4px 0 0; font-size:13px; }
+#view-chat .chat-analysis .fit-btn { padding:2px 6px; min-height:26px; font-size:13px; }
+#view-chat .chat-analysis-footer { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 0; margin-top:3px; color:#475569; font-size:13px; }
+#view-chat .chat-analysis-footer > p { margin:0; font-size:13px; }
+#view-chat .chat-analysis-footer > :not([hidden]):not(:empty) ~ :not([hidden]):not(:empty)::before { content:'｜'; padding:0 4px; }
 #view-chat .chat-analysis .chat-lexical { margin:8px 0 0; padding:8px; border-width:1px; }
 #view-chat .chat-analysis .chat-lexical p { margin:0 0 6px; }
 #view-chat .chat-analysis .chat-lexical button { min-height:32px; padding:4px 8px; }
@@ -179,7 +186,6 @@
   #view-chat .chat-analysis .example-note { order:3; flex-basis:100%; }
   #view-chat .chat-analysis .chat-reply-secondary { grid-template-columns:minmax(0,1fr); gap:0; }
   #view-chat .chat-analysis .chat-reply-secondary h5 { padding-top:0; }
-  #view-chat .chat-analysis [data-baseline-comparison] { grid-template-columns:minmax(0,1fr); }
   #view-chat .chat-save-badge { order:3; max-width:100%; flex-basis:100%; }
   #view-chat .chat-analysis [data-conclusion] { display:grid; grid-template-columns:minmax(0,1fr); }
   #view-chat .chat-analysis .chat-mixer-labels { grid-template-columns:1fr 1fr; }

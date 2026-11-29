@@ -104,7 +104,7 @@ test('② 缺逐字稿的補字區在三回覆上方且不在摺疊區；有逐�
   assert.match(markup,/機器沒聽清楚你說的字。你剛才說的是？/);
   assert.match(markup,/就是這句：『同學說「&lt;很好&gt;」』/);
   assert.equal((markup.match(/data-turn-lex-inp/g)||[]).length,1);
-  assert.doesNotMatch(markup.slice(markup.indexOf('<details')),/data-turn-lex/);
+  assert.doesNotMatch(markup,/<details[^>]*chat-advanced/);
   assert.equal(JSON.stringify(rec),before);
   assert.doesNotMatch(Flow.analysis({...rec,suggestedLine:''}),/data-turn-lex-suggest|就是這句/);
   assert.doesNotMatch(Flow.analysis({...rec,hasLexical:true}),/data-turn-lexical|data-turn-lex-inp/);
