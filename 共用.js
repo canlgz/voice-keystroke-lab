@@ -32,6 +32,79 @@ function localOnlyAiCfg(cfg) {
   return EXTERNAL_AI_ENABLED ? cfg : { ...cfg, provider: "local", gemKey: "", oaiKey: "" };
 }
 if (!EXTERNAL_AI_ENABLED && typeof document !== "undefined" && document.documentElement?.classList) document.documentElement.classList.add("local-ai-only");
+// ===== 操作環境檢查：不符合建議的就在頁首提醒（v4.24） =====
+// 這一頁需要什麼：③ 只打字；④ 說話和打字都有；其他頁只說話。
+function envNeeds(pathname) {
+  let name = String(pathname || "");
+  try { name = decodeURIComponent(name); } catch (e) {}
+  if (name.includes("打字語氣測試")) return { voice: false, typing: true };
+  if (name.includes("情緒對話機器人")) return { voice: true, typing: true };
+  return { voice: true, typing: false };
+}
+// 純函式：依環境快照列出要提醒的事。level "warn" 會影響結果，"tip" 是建議。
+function envIssues(env, needs) {
+  const out = [];
+  if (needs.voice) {
+    if (!env.hasMic) out.push({ id: "no-mic", level: "warn", text: "這個瀏覽器不能錄音。請改用電腦版 Chrome 打開這一頁。" });
+    else if (env.micPermission === "denied") out.push({ id: "mic-denied", level: "warn", text: "麥克風被擋住了。請點網址列左邊的圖示，把麥克風改成「允許」，再重新整理。" });
+    if (!env.hasSpeech) out.push({ id: "no-speech", level: "warn", text: "這個瀏覽器不會把你說的話轉成文字，機器只聽得到語氣、看不到字。建議改用電腦版 Chrome。" });
+    if (env.hasMic && /built-?in|內建|internal|macbook/i.test(env.micLabel || "")) out.push({ id: "builtin-mic", level: "tip", text: `現在用的是內建麥克風（${env.micLabel}），容易收到鍵盤聲和旁邊的聲音。有耳機麥克風的話建議換上。` });
+  }
+  if (needs.typing && env.touchOnly) out.push({ id: "touch-typing", level: "warn", text: "看起來是手機或平板。螢幕鍵盤量不準打字節奏，建議改用有實體鍵盤的電腦。" });
+  else if (needs.voice && env.touchOnly) out.push({ id: "touch-voice", level: "tip", text: "看起來是手機或平板。可以錄音，但建議用電腦加耳機麥克風，數據比較穩。" });
+  if (!env.storageOk) out.push({ id: "no-storage", level: "warn", text: "這個視窗存不了資料（可能是無痕視窗）。校準和紀錄關掉就會不見，建議改用一般視窗。" });
+  if (!env.online) out.push({ id: "offline", level: "tip", text: "目前沒有網路。資料會先存在這台裝置，連上網後自動補送。" });
+  return out;
+}
+function envNoticeHtml(issues) {
+  if (!issues.length) return "";
+  const warn = issues.filter(x => x.level === "warn").length;
+  return `<b>${warn ? `同學，這台裝置有 ${warn} 件事會影響結果` : "同學，有個小建議"}</b>
+    <ul>${issues.map(x => `<li data-level="${x.level}">${x.level === "warn" ? "⚠️" : "💡"} ${esc(x.text)}</li>`).join("")}</ul>
+    <button type="button" class="btn btn-sm" data-env-dismiss>知道了</button>`;
+}
+async function readEnv() {
+  const env = { hasMic: Boolean(navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== "undefined" && window.isSecureContext !== false),
+    hasSpeech: Boolean(window.SpeechRecognition || window.webkitSpeechRecognition), micPermission: "", micLabel: "",
+    touchOnly: Boolean(navigator.userAgentData?.mobile) || (matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches),
+    storageOk: true, online: navigator.onLine !== false };
+  try { localStorage.setItem("env-check", "1"); localStorage.removeItem("env-check"); } catch (e) { env.storageOk = false; }
+  try { env.micPermission = (await navigator.permissions.query({ name: "microphone" })).state; } catch (e) {}
+  try {
+    const mics = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "audioinput" && d.label);
+    env.micLabel = (mics.find(d => d.deviceId === "default") || mics[0])?.label.replace(/^(Default|預設)\s*[-–—:：]\s*/i, "") || "";
+  } catch (e) {}
+  return env;
+}
+async function refreshEnvNotice() {
+  const header = document.querySelector("header.top");
+  if (!header) return;
+  let box = document.getElementById("envNotice");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "envNotice"; box.className = "env-notice"; box.setAttribute("role", "status");
+    box.onclick = e => {
+      if (!e.target.closest("[data-env-dismiss]")) return;
+      try { sessionStorage.setItem("env-dismissed", box.dataset.sig); } catch (err) {}
+      box.hidden = true;
+    };
+    header.appendChild(box);
+  }
+  const issues = envIssues(await readEnv(), envNeeds(location.pathname));
+  const sig = issues.map(x => x.id).join(",");
+  let dismissed = "";
+  try { dismissed = sessionStorage.getItem("env-dismissed") || ""; } catch (e) {}
+  box.dataset.sig = sig;
+  box.innerHTML = envNoticeHtml(issues);
+  box.hidden = !issues.length || dismissed === sig;
+}
+document.addEventListener("DOMContentLoaded", () => {
+  refreshEnvNotice();
+  window.addEventListener("online", refreshEnvNotice);
+  window.addEventListener("offline", refreshEnvNotice);
+  navigator.mediaDevices?.addEventListener?.("devicechange", refreshEnvNotice);
+  navigator.permissions?.query({ name: "microphone" }).then(p => { p.onchange = refreshEnvNotice; }).catch(() => {});
+});
 document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll("[data-ic]").forEach(el => el.outerHTML = icon(el.dataset.ic));
   document.querySelectorAll("[data-calibration-script]").forEach(el => {

@@ -340,3 +340,10 @@ mark { background:#ffe27a; color:inherit; border-radius:3px; padding:0 2px; }
 /* 暫時只用本機聲學分析：外部 AI 金鑰的入口先藏起來（共用.js 的 EXTERNAL_AI_ENABLED） */
 html.local-ai-only :is(#engineBtn, #apiPanel, [data-external-ai]) { display:none !important; }
 html.local-ai-only .side-card:has(> #engineBtn) { display:none !important; }
+
+/* v4.24：操作環境提醒，放在頁首最下面一整列 */
+.env-notice { flex:1 0 100%; grid-column:1 / -1; order:99; display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px;
+  background:#fffbeb; border:1.5px solid #fcd34d; border-radius:10px; padding:8px 12px; color:#78350f; font-size:14px; line-height:1.5; }
+.env-notice b { flex:1 0 100%; font-size:14.5px; }
+.env-notice ul { flex:1 1 320px; margin:0; padding:0; list-style:none; }
+.env-notice li[data-level="tip"] { color:#475569; }

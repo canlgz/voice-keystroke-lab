@@ -8,14 +8,14 @@ if (/^https?:$/.test(location.protocol) && !/index\.html$/.test(location.pathnam
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>話中有話實驗</title>
-<link rel="stylesheet" href="共用.css?v=4.23">
-<script src="雲端設定.js?v=4.23"></script>
-<script src="共同模型.js?v=4.23"></script>
-<script src="語音校正.js?v=4.23"></script>
-<script src="共用.js?v=4.23"></script>
-<script src="聲音校準流程.js?v=4.23"></script>
-<script src="話中有話流程.js?v=4.23"></script>
-<script src="音檔/預設音檔庫.js?v=4.23"></script>
+<link rel="stylesheet" href="共用.css?v=4.24">
+<script src="雲端設定.js?v=4.24"></script>
+<script src="共同模型.js?v=4.24"></script>
+<script src="語音校正.js?v=4.24"></script>
+<script src="共用.js?v=4.24"></script>
+<script src="聲音校準流程.js?v=4.24"></script>
+<script src="話中有話流程.js?v=4.24"></script>
+<script src="音檔/預設音檔庫.js?v=4.24"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -229,13 +229,13 @@ if (/^https?:$/.test(location.protocol) && !/index\.html$/.test(location.pathnam
     .inline-ref { display:none; }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.23">
-<link rel="stylesheet" href="話中有話流程.css?v=4.23">
+<link rel="stylesheet" href="編排.css?v=4.24">
+<link rel="stylesheet" href="話中有話流程.css?v=4.24">
 </head>
 <body>
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">②</span><div class="page-heading-copy"><h1>話中有話實驗</h1><span class="page-subtitle">機器聽得出你的真心話嗎？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.23</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.24</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html"><i data-ic="wave"></i> ① 聲音校準室</a>
     <a href="index.html" aria-current="page"><i data-ic="mic"></i> ② 話中有話實驗</a>
@@ -656,7 +656,7 @@ const syncLocalFile = () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.23 · ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.24 · ${j.count} 筆`;
     }).catch(() => {});
   }
 };
