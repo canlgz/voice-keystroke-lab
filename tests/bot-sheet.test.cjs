@@ -127,3 +127,15 @@ test('④ 立即重算成功後，聊天室標頭的同步筆數也照現在的�
   const body = html.slice(html.indexOf('ClassroomCloud.rebuildCommunity(pin)'), html.indexOf('let latestCommunityMap'));
   assert.match(body, /\$\("syncSheetModelBtn"\)\?\.onclick;\s+if \(resync\) await resync\(\);/);
 });
+
+test('④ 標頭只講雲端的全班共同模型；「更多」把雲端和這台裝置分成兩區', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', '情緒對話機器人.html'), 'utf8');
+  assert.doesNotMatch(html, /已同步使用者語音|已同步遠端數據庫/);
+  const menu = html.slice(html.indexOf('<div class="line-hdr-acts">'), html.indexOf('id="resetBotChatBtn"'));
+  const cloud = menu.indexOf('menuCloudTitle'), device = menu.indexOf('menuDeviceTitle');
+  assert(cloud > 0 && device > cloud);
+  for (const id of ['communityModelStatus', 'refreshCommunityBtn', 'refreshCommunityNote']) assert(menu.indexOf(`id="${id}"`) > cloud && menu.indexOf(`id="${id}"`) < device, id);
+  for (const id of ['deviceDataNote', 'communityTypingCount', 'syncSheetModelBtn', 'syncSheetNote']) assert(menu.indexOf(`id="${id}"`) > device, id);
+  assert.match(html, /window\.headerCommunityLine = !progress\.online \? "全班共同模型：目前沒有連線" : `全班共同模型：\$\{peopleLine\}`/);
+  assert.match(html, /試算表現在有：語音 \$\{voiceSheet\.length\} 筆・打字 \$\{typingSheet\.length\} 筆。/);
+});

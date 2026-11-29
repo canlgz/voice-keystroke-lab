@@ -78,6 +78,12 @@
     font-size:12px; color:#cbd5e1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:1px;
   }
   .line-hdr-acts { display:flex; align-items:center; gap:6px; flex:none; }
+  /* 「更多」選單分兩區：雲端的全班共同模型／只存在這台裝置的資料 */
+  .line-menu .line-hdr-acts { width:300px; max-width:78vw; gap:8px; }
+  .line-menu .menu-group { display:flex; flex-direction:column; gap:4px; padding:8px; border:1px solid #55637a; border-radius:8px; }
+  .line-menu .menu-group h3 { margin:0; font-size:13px; font-weight:650; color:#fff; line-height:1.5; }
+  .line-menu .menu-group :is(.community-status,.community-note) { margin:0; width:auto; max-width:none; font-size:13px; line-height:1.6; color:#e2e8f0; white-space:normal; }
+  .line-menu .menu-group .community-note:empty { display:none; }
   .line-ghost-btn {
     background:rgba(255,255,255,.12);
     color:#f8fafc;
@@ -439,15 +445,24 @@
           <span class="line-title">小聆</span>
           <span class="line-online" title="在線中"></span>
         </div>
-        <div class="line-sub" id="botSubTitle">語音與打字線索估計 · 可回饋是否符合你的感受</div>
+        <div class="line-sub" id="botSubTitle">全班共同模型：讀取中…</div>
       </div>
       <details class="line-menu">
         <summary>更多</summary>
         <div class="line-hdr-acts">
-        <p id="communityModelStatus" class="community-status">共同模型：讀取中…</p>
-        <p id="communityTypingCount" class="community-note"></p>
-        <button type="button" class="line-ghost-btn" id="refreshCommunityBtn">更新共同模型狀態</button>
-        <button type="button" class="line-ghost-btn" id="syncSheetModelBtn" title="從遠端的共同數據庫更新語音與打字基準，需要通行碼">☁️ 遠端同步數據庫</button>
+        <section class="menu-group" aria-labelledby="menuCloudTitle">
+          <h3 id="menuCloudTitle">☁️ 全班的共同模型（在雲端，大家都一樣）</h3>
+          <p id="communityModelStatus" class="community-status">共同模型：讀取中…</p>
+          <button type="button" class="line-ghost-btn" id="refreshCommunityBtn" title="只是再讀一次雲端現在的結果，不會重算">再讀一次雲端現況</button>
+          <p id="refreshCommunityNote" class="community-note" role="status"></p>
+        </section>
+        <section class="menu-group" aria-labelledby="menuDeviceTitle">
+          <h3 id="menuDeviceTitle">💻 只存在這台裝置的（刪試算表不會動到）</h3>
+          <p id="deviceDataNote" class="community-note"></p>
+          <p id="communityTypingCount" class="community-note"></p>
+          <button type="button" class="line-ghost-btn" id="syncSheetModelBtn" title="老師用，需要通行碼：把試算表現在的資料拉到這台裝置，和這台裝置自己存的合在一起當基準">老師：把試算表資料拉到這台裝置</button>
+          <p id="syncSheetNote" class="community-note" role="status"></p>
+        </section>
         <button type="button" class="line-ghost-btn" id="resetBotChatBtn">清空對話</button>
       </div>
       </details>
@@ -891,12 +906,18 @@ let botDefaultWeight = modelState.recWeight || 65;
 function updateHeaderSub(customMsg) {
   const el = $("botSubTitle");
   if (!el) return;
-  if (customMsg) { el.textContent = customMsg; return; }
-  const vk = modelState.cleanCount || 0;
-  const tk = typingModelState.cleanCount || 0;
-  el.textContent = (vk > 0 || tk > 0)
-    ? `已同步使用者語音 ${vk} 筆・打字 ${tk} 筆 · 實際採用依資料品質而定`
-    : `語音與打字線索估計 · 可回饋是否符合你的感受`;
+  // 標頭只講一件事：雲端的全班共同模型現在到哪。這台裝置自己存的資料放在「更多」裡分開講。
+  el.textContent = customMsg || window.headerCommunityLine || "全班共同模型：讀取中…";
+}
+function localStationCounts() {
+  const count = key => { try { const v = JSON.parse(localStorage.getItem(key) || "[]"); return Array.isArray(v) ? v.length : 0; } catch (e) { return 0; } };
+  return { voice: count(BASE_LOCAL_VOICE_KEY), typing: count(BASE_LOCAL_TYPING_KEY) };
+}
+function updateDeviceDataNote() {
+  const el = $("deviceDataNote");
+  if (!el) return;
+  const { voice, typing } = localStationCounts();
+  el.textContent = `在 ②③ 站做過的紀錄：語音 ${voice} 筆・打字 ${typing} 筆。`;
 }
 
 // ===== 3. 自然對話回覆生成（區分打字／語音、針對內容接話且不重複、若有金鑰則增強） =====
@@ -2078,8 +2099,11 @@ function renderCommunityProgress(status, online, typing) {
   const progress = VoiceCore.communityProgress(status, window.activeCommunityModel, online);
   const typingProgress = TypingCommunityUI.progress(typing, window.activeTypingCommunityModel, online);
   latestCommunityMap = VoiceCore.communityMap(status, window.activeCommunityModel, typing, window.activeTypingCommunityModel, online);
-  $("communityProgressSummary").textContent = !progress.online ? "小聆現在的位置｜目前沒有連線"
-    : `小聆現在的位置｜語音 ${progress.users}／10 位・${typingProgress.online ? `打字 ${typingProgress.users}／10 位` : "打字 —"}`;
+  const peopleLine = `語音 ${progress.users}／10 位・${typingProgress.online ? `打字 ${typingProgress.users}／10 位` : "打字 —"}`;
+  $("communityProgressSummary").textContent = !progress.online ? "小聆現在的位置｜目前沒有連線" : `小聆現在的位置｜${peopleLine}`;
+  window.headerCommunityLine = !progress.online ? "全班共同模型：目前沒有連線" : `全班共同模型：${peopleLine}`;
+  const headerSub = $("botSubTitle");
+  if (headerSub) headerSub.textContent = window.headerCommunityLine;
   drawCommunityMap();
   $("communityProgressState").textContent = progress.text;
   $("communityProgressState").title = progress.text;
@@ -2112,7 +2136,13 @@ async function refreshCommunityModel() {
     applyCommunityResponse(await ClassroomCloud.fetchCommunityModel());
   } catch(e) { renderCommunityProgress(null, false); }
 }
-$("refreshCommunityBtn").onclick = refreshCommunityModel;
+$("refreshCommunityBtn").onclick = async () => {
+  const note = $("refreshCommunityNote");
+  note.textContent = "正在讀取…";
+  await refreshCommunityModel();
+  const time = new Date().toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+  note.textContent = window.headerCommunityLine?.includes("沒有連線") ? `${time} 沒有連上雲端。` : `${time} 已讀到雲端現在的結果（這個按鈕不會重算）。`;
+};
 $("communityScopeBtn").onclick = loadCommunityScopeChoices;
 $("communityRebuildBtn").onclick = rebuildCommunity;
 $("communityScopeSelect").onchange = changeCommunityScope;
@@ -2126,7 +2156,7 @@ setInterval(refreshCommunityModel, 300000);
 $("syncSheetModelBtn").onclick = async () => {
   const btn = $("syncSheetModelBtn");
   btn.disabled = true;
-  updateHeaderSub("正在從試算表更新使用者語音與打字資料…");
+  $("syncSheetNote").textContent = "正在讀試算表…";
   try {
     const pin = ClassroomCloud.ensureAdminPin(false);
     if (!pin) throw new Error("已取消輸入通行碼。");
@@ -2175,13 +2205,11 @@ $("syncSheetModelBtn").onclick = async () => {
     await refreshCommunityModel();
     const vk = modelState.cleanCount || 0;
     const tk = typingModelState.cleanCount || 0;
-    updateHeaderSub(
-      (vk > 0 || tk > 0)
-        ? `✓ 已同步遠端數據庫：語音 ${vk} 筆・打字 ${tk} 筆基準`
-        : "試算表尚無同學實測資料，繼續使用內建先驗基準"
-    );
+    updateDeviceDataNote();
+    $("syncSheetNote").textContent = `試算表現在有：語音 ${voiceSheet.length} 筆・打字 ${typingSheet.length} 筆。`
+      + `和這台裝置自己存的合起來，可以當基準的是語音 ${vk} 筆・打字 ${tk} 筆。`;
   } catch (e) {
-    updateHeaderSub(`同步未完成：${e.message}`);
+    $("syncSheetNote").textContent = `沒有讀成功：${e.message}`;
   } finally {
     btn.disabled = false;
   }
@@ -2248,6 +2276,7 @@ $("resetBotChatBtn").onclick = resetBotChat;
 
 ClassroomCloud.mountHeaderCloudUI();
 updateHeaderSub();
+updateDeviceDataNote();
 resetBotChat();
 VoiceCore.autoUpgradeFileOrigin();
 VoiceCore.probeLocalStt();
