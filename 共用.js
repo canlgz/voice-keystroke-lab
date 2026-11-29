@@ -1439,6 +1439,40 @@ function voiceTargetEmotion(target) {
   if (VOICE_EMOTIONS.includes(target)) return target;
   return ({喜悅興奮:"真心開心", 真誠溫暖:"真心開心", 平靜中性:"平靜自然", 冷淡敷衍:"冷淡嘲諷", 反諷嘲弄:"冷淡嘲諷", 憤怒激動:"激動生氣", 壓抑不滿:"激動生氣", 委屈難過:"放棄委屈", 疲倦無奈:"放棄委屈"})[target] || "";
 }
+// v4.22：紀錄清單共用——這筆是誰的、什麼時候建的。純函式，不碰畫面。
+function recordOrigin(rec, currentWho) {
+  if (!rec) return "other";
+  if (rec.isPreset || rec.inputMode === "preset" || rec.isDemo) return "demo";
+  if (rec.pulledFromCloud === true) return "class";
+  if (rec.importedFromFile === true) return "file";
+  return rec.who === currentWho ? "mine" : "other";
+}
+function recordOriginLabel(rec, currentWho, mineText = "我錄的") {
+  const origin = recordOrigin(rec, currentWho);
+  if (origin === "other") return `這台裝置・${String(rec?.who || "沒寫代稱")}`;
+  return ({demo:"示範", class:"全班拉回", file:"匯入檔", mine:mineText})[origin];
+}
+function recordOriginChip(rec, currentWho, mineText) {
+  return `<span class="origin-chip" data-origin="${recordOrigin(rec, currentWho)}">${esc(recordOriginLabel(rec, currentWho, mineText))}</span>`;
+}
+function recordTimeText(iso, now = new Date()) {
+  const d = iso ? new Date(iso) : null;
+  if (!d || Number.isNaN(d.getTime())) return "時間不明";
+  const p = n => String(n).padStart(2, "0");
+  const clock = `${p(d.getHours())}:${p(d.getMinutes())}`;
+  const day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(now) - day(d)) / 86400000);
+  if (diff === 0) return `今天 ${clock}`;
+  if (diff === 1) return `昨天 ${clock}`;
+  return `${d.getMonth() + 1}/${d.getDate()} ${clock}`;
+}
+function recordOriginCounts(list, currentWho, mineText = "我錄的") {
+  const n = {mine:0, other:0, class:0, file:0, demo:0};
+  for (const r of list || []) n[recordOrigin(r, currentWho)]++;
+  const names = {mine:mineText, other:"這台裝置其他人", class:"全班拉回", file:"匯入檔", demo:"示範"};
+  return {counts:n, mixed:n.other + n.class + n.file > 0,
+    text:Object.keys(n).filter(k => n[k]).map(k => `${names[k]} ${n[k]}`).join("・")};
+}
 function renderVoiceJourney(bar, stage, calibrated) {
   if (!bar) return;
   const current = calibrated ? Math.max(2, stage) : 1;
@@ -1831,7 +1865,10 @@ window.TypingCommunityUI = (() => {
     setUploadState(rec.uid,{sending:true});
     await restoreSampleQueue();
     const previous=pendingSamples.get(rec.uid);
-    const item={uid:rec.uid,branch,record:JSON.parse(JSON.stringify(rec)),endpoint:getGasUrl(),revision:Date.now()+Math.random(),
+    const cleanRecord=JSON.parse(JSON.stringify(rec));
+    // 「全班拉回／匯入檔」只是這台裝置的顯示標記，不寫回雲端。
+    delete cleanRecord.pulledFromCloud;delete cleanRecord.importedFromFile;
+    const item={uid:rec.uid,branch,record:cleanRecord,endpoint:getGasUrl(),revision:Date.now()+Math.random(),
       options:{fileTag:opts.fileTag||previous?.options.fileTag||"",wav16kB64:opts.wav16kB64||previous?.options.wav16kB64||""}};
     pendingSamples.set(rec.uid,item);
     setUploadState(rec.uid,{sending:true});

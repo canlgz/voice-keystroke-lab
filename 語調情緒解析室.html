@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>聲音校準室</title>
-<link rel="stylesheet" href="共用.css?v=4.21">
-<script src="雲端設定.js?v=4.21"></script>
-<script src="共同模型.js?v=4.21"></script>
-<script src="語音校正.js?v=4.21"></script>
-<script src="共用.js?v=4.21"></script>
-<script src="音檔/預設音檔庫.js?v=4.21"></script>
+<link rel="stylesheet" href="共用.css?v=4.22">
+<script src="雲端設定.js?v=4.22"></script>
+<script src="共同模型.js?v=4.22"></script>
+<script src="語音校正.js?v=4.22"></script>
+<script src="共用.js?v=4.22"></script>
+<script src="音檔/預設音檔庫.js?v=4.22"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -75,7 +75,7 @@
   .hist-item.active { background:var(--accent-soft); border-color:var(--accent); }
   .hist-top { display:flex; align-items:center; justify-content:space-between; gap:6px; }
   .hist-name { font-weight:700; color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .hist-sub { font-size:11px; color:var(--mute); display:flex; justify-content:space-between; gap:6px; }
+  .hist-sub { font-size:12px; color:var(--mute); display:flex; justify-content:space-between; gap:6px; }
 
   /* 右側主舞台：視覺化流程報告 */
   .stage-shell { flex:1; height:100%; min-height:0; display:flex; flex-direction:column; background:var(--surface);
@@ -142,14 +142,14 @@
     .ac-3 { grid-template-columns:repeat(3,1fr); }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.21">
-<link rel="stylesheet" href="聲音校準流程.css?v=4.21">
-<script src="聲音校準流程.js?v=4.21"></script>
+<link rel="stylesheet" href="編排.css?v=4.22">
+<link rel="stylesheet" href="聲音校準流程.css?v=4.22">
+<script src="聲音校準流程.js?v=4.22"></script>
 </head>
 <body class="calibration-page">
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">①</span><div class="page-heading-copy"><h1>聲音校準室</h1><span class="page-subtitle">機器認得你平常的聲音嗎？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.21</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.22</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html" aria-current="page"><i data-ic="wave"></i> ① 聲音校準室</a>
     <a href="index.html"><i data-ic="mic"></i> ② 話中有話實驗</a>
@@ -184,7 +184,7 @@
 
     <section class="side-card hist-card">
       <h2>
-        <span>我的紀錄（<span id="histCount">0</span>）</span>
+        <span><span id="histTitle">我的紀錄</span>（<span id="histCount">0</span>）</span>
         <span style="display:inline-flex;gap:4px">
           <button type="button" class="btn btn-sm" id="pullProsodyBtn" style="min-height:22px;padding:0 6px;font-size:11px" title="老師用：從雲端拉取全班紀錄，需要通行碼">老師同步</button>
           <button type="button" class="btn btn-sm" id="exportCsvBtn" style="min-height:22px;padding:0 6px;font-size:11px">CSV</button>
@@ -192,6 +192,7 @@
         </span>
       </h2>
       <p id="historyStatus" role="status"></p>
+      <p id="histSummary" hidden></p>
       <div class="hist-list" id="histList">
         <div class="note" style="font-size:12.5px">尚無紀錄。錄音或上傳聲音後會列在此處。</div>
       </div>
@@ -458,6 +459,7 @@ function renderLabAssessment(rec, b) {
     saveRecords();
     ClassroomCloud.uploadRecord("prosody", rec);
     dispatchLab({type:"feedback", record:rec});
+    renderHistList();
     renderLabConclusion(rec, getRunBlended(rec.runs[rec.runs.length-1]));
     updateLabContribution(rec);
   }, {address:"self"});
@@ -551,7 +553,7 @@ function syncProsodyServer() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.21 · ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.22 · ${j.count} 筆`;
     }).catch(() => {});
   }
 }
@@ -1440,6 +1442,11 @@ function renderReport(rec) {
 function renderHistList() {
   $("histCount").textContent = records.length;
   const box = $("histList");
+  const me = labWho();
+  const tally = recordOriginCounts(records, me);
+  $("histTitle").textContent = tally.mixed ? "這台裝置上的紀錄" : "我的紀錄";
+  $("histSummary").hidden = !tally.mixed;
+  $("histSummary").textContent = tally.mixed ? tally.text : "";
   if (!records.length) {
     box.innerHTML = `<div class="note" style="font-size:12.5px">尚無紀錄。錄音或上傳聲音後會列在此處。</div>`;
     return;
@@ -1447,14 +1454,25 @@ function renderHistList() {
   box.innerHTML = records.map(r => {
     const run = r.runs[r.runs.length - 1];
     const col = EMO10_COLOR[run.topEmo] || "#475569";
+    const demo = recordOrigin(r, me) === "demo";
+    const intent = voiceTargetEmotion(r.selfIntent) || r.selfIntent || "";
+    const corrected = r.emotionFeedback === "unsure" ? "說不準" : r.confirmedEmotion || "還沒校正";
     return `
       <button type="button" class="hist-item ${r.uid === activeUid ? "active" : ""}" data-uid="${labEsc(r.uid)}">
         <div class="hist-top">
           <span class="hist-name">${labEsc(r.sourceName)}</span>
-          <span class="tag" style="background:${col};font-size:11px;padding:1px 6px">${run.topEmo} ${run.emotions[run.topEmo]}%</span>
+          ${recordOriginChip(r, me)}
         </div>
         <div class="hist-sub">
+          <span data-hist-time>${esc(recordTimeText(r.timestamp))}</span>
           <span>${r.acoustics.speechSpanSec}s · ${r.acoustics.meanF0 || "—"}Hz</span>
+        </div>
+        <div class="hist-emo">
+          ${demo && !intent ? "" : `<span>想演：<b>${labEsc(intent || "沒設定")}</b></span>`}
+          <span>機器聽到：<span class="tag" style="background:${col};font-size:12px;padding:1px 6px">${run.topEmo} ${run.emotions[run.topEmo]}%</span></span>
+          ${demo ? "" : `<span>我的校正：<b>${labEsc(corrected)}</b></span>`}
+        </div>
+        <div class="hist-sub">
           <span>${r.runs.length > 1 ? `${r.runs.length} 模型` : esc(run.engineLabel)}</span>
         </div>
         ${globalThis.ClassroomCloud?.isDemoRecord?.(r) ? '<div class="hist-sub" data-demo-local><span>示範音檔・只留在這台裝置，不送到雲端</span></div>' : ''}
@@ -1949,9 +1967,10 @@ $("pullProsodyBtn").onclick = async () => {
     let added = 0;
     for (const item of list.reverse()) {
       if (!item || !item.uid) continue;
-      if (!exist.has(item.uid)) { exist.add(item.uid); records.unshift(item); added++; }
+      if (!exist.has(item.uid)) { exist.add(item.uid); item.pulledFromCloud = true; records.unshift(item); added++; }
     }
     saveRecords();
+    renderHistList();
     if (records.length) {
       activeUid = records[0].uid;
       renderReport(records[0]);
@@ -1979,6 +1998,7 @@ document.querySelectorAll("[data-edit-step]").forEach(btn => btn.onclick = () =>
 renderProviderUI();
 ClassroomCloud.mountHeaderCloudUI({address:"self"});
 
+$("who").addEventListener("change", renderHistList);
 renderCalUI();
 drawIdleMiniWave();
 
