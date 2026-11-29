@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>聲音校準室</title>
-<link rel="stylesheet" href="共用.css?v=4.26">
-<script src="雲端設定.js?v=4.26"></script>
-<script src="共同模型.js?v=4.26"></script>
-<script src="語音校正.js?v=4.26"></script>
-<script src="共用.js?v=4.26"></script>
-<script src="音檔/預設音檔庫.js?v=4.26"></script>
+<link rel="stylesheet" href="共用.css?v=4.27">
+<script src="雲端設定.js?v=4.27"></script>
+<script src="共同模型.js?v=4.27"></script>
+<script src="語音校正.js?v=4.27"></script>
+<script src="共用.js?v=4.27"></script>
+<script src="音檔/預設音檔庫.js?v=4.27"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -142,14 +142,14 @@
     .ac-3 { grid-template-columns:repeat(3,1fr); }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.26">
-<link rel="stylesheet" href="聲音校準流程.css?v=4.26">
-<script src="聲音校準流程.js?v=4.26"></script>
+<link rel="stylesheet" href="編排.css?v=4.27">
+<link rel="stylesheet" href="聲音校準流程.css?v=4.27">
+<script src="聲音校準流程.js?v=4.27"></script>
 </head>
 <body class="calibration-page">
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">①</span><div class="page-heading-copy"><h1>聲音校準室</h1><span class="page-subtitle">機器認得你平常的聲音嗎？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.26</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.27</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html" aria-current="page"><i data-ic="wave"></i> ① 聲音校準室</a>
     <a href="index.html"><i data-ic="mic"></i> ② 話中有話實驗</a>
@@ -177,7 +177,7 @@
         <button type="button" class="btn btn-sm" id="labNextWho" style="min-height:26px;padding:2px 6px;font-size:11.5px;white-space:nowrap" title="共用電腦換下一位使用者">換人</button>
         <span class="mini-stat" data-cloud-room-label style="font-size:11px;background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:2px 6px;white-space:nowrap">課堂實測</span>
       </div>
-      <div style="font-size:11.5px;color:#1e40af;font-weight:700;margin-bottom:6px">錄音或上傳的聲音與分析會送到老師的雲端；示範音檔不會送。</div>
+      <div style="font-size:11.5px;color:#1e40af;font-weight:700;margin-bottom:6px">錄音或上傳的聲音與分析會送到遠端的共同數據庫；示範音檔不會送。</div>
 
     </section>
 
@@ -197,7 +197,7 @@
         <div class="note" style="font-size:12.5px">尚無紀錄。錄音或上傳聲音後會列在此處。</div>
       </div>
     </section>
-<details class="side-fold voice-advanced"><summary>示範與進階（不計入全班資料）</summary><div class="side-fold-body"><p id="advancedStatus" role="status"></p><p class="note">示範與上傳不計入全班資料；進階比較不會新增合格樣本。</p><div class="drop-zone" id="dropZone" role="button" tabindex="0" aria-label="點擊或拖放音訊檔案上傳">
+<details class="side-fold voice-advanced"><summary>示範與進階（不計入共同數據庫）</summary><div class="side-fold-body"><p id="advancedStatus" role="status"></p><p class="note">示範與上傳不計入共同數據庫；進階比較不會新增合格樣本。</p><div class="drop-zone" id="dropZone" role="button" tabindex="0" aria-label="點擊或拖放音訊檔案上傳">
         <b>點擊或拖放音訊檔上傳剖析</b>
         <span>.m4a / .wav / .mp3 / .webm（不限長度）</span>
       </div>
@@ -322,10 +322,10 @@
       <h2 id="stepTitle5" tabindex="-1">看分析波形</h2><span class="step-status" id="stepStatus5">尚未開始</span></div>
       <div class="step-summary" id="stepSummary5" hidden></div>
       <div class="step-body" id="stepBody5" hidden inert>
-      <p id="exampleNotice" hidden>示範／上傳：不計入全班資料，不需要校準與目標語氣。</p>
+      <p id="exampleNotice" hidden>示範／上傳：不計入共同數據庫，不需要校準與目標語氣。</p>
       <div id="reportStageWrap" class="stage-shell" hidden>
       <div id="reportStage" class="report-scroll"></div></div>
-      <p id="classProgress" role="status">目前沒有連線，看不到全班進度</p>
+      <p id="classProgress" role="status">目前沒有連線，看不到共同數據庫進度</p>
       <div class="next-actions">
       <button type="button" class="btn btn-primary" id="recordAgainBtn">再錄一句</button>
       <a class="text-btn" href="index.html">接著到 ② 話中有話實驗</a></div></div>
@@ -407,10 +407,10 @@ function renderLabFlow(focus = false) {
   document.querySelectorAll("[data-target-emotion]").forEach(btn => btn.setAttribute("aria-pressed", String(btn.dataset.targetEmotion === labState.target)));
   $("emptyState").hidden = labState.current === 5;
   $("exampleNotice").hidden = !CalibrationFlow.example(rec);
-  $("exampleNotice").textContent = "示範／上傳：不計入全班資料，不需要校準與目標語氣。" + (globalThis.ClassroomCloud?.demoNote?.(rec) || "");
+  $("exampleNotice").textContent = "示範／上傳：不計入共同數據庫，不需要校準與目標語氣。" + (globalThis.ClassroomCloud?.demoNote?.(rec) || "");
   if (rec) {
     const eligible = VoiceCore.communityEligibility(rec);
-    $("stepSummary4").textContent = CalibrationFlow.example(rec) ? "示範／上傳：免校正，不計入全班資料。" + (globalThis.ClassroomCloud?.demoNote?.(rec) || "") :
+    $("stepSummary4").textContent = CalibrationFlow.example(rec) ? "示範／上傳：免校正，不計入共同數據庫。" + (globalThis.ClassroomCloud?.demoNote?.(rec) || "") :
       `我的校正：${rec.emotionFeedback === "unsure" ? "說不準" : rec.confirmedEmotion || "尚未校正"}`;
     if (!CalibrationFlow.example(rec)) {
       if (CalibrationFlow.corrected(rec)) $("stepSummary4").innerHTML =
@@ -554,7 +554,7 @@ function syncProsodyServer() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.26 · ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.27 · ${j.count} 筆`;
     }).catch(() => {});
   }
 }
@@ -955,7 +955,7 @@ async function processAudioBlob(blob, sourceName, opts = {}) {
     busy = false;
     $("processingStatus").textContent = "";
     resetMicBtn();
-    if (opts.inputMode !== "microphone" && labState.record) $("advancedStatus").textContent = "音檔分析已完成，不計入全班資料。" + (globalThis.ClassroomCloud?.demoNote?.(labState.record) || "");
+    if (opts.inputMode !== "microphone" && labState.record) $("advancedStatus").textContent = "音檔分析已完成，不計入共同數據庫。" + (globalThis.ClassroomCloud?.demoNote?.(labState.record) || "");
     $("busyBadge").textContent = "待命";
   }
 }
@@ -1257,7 +1257,7 @@ function renderReport(rec) {
       <p class="layout-transcript" id="reportTranscript">「${labEsc(run.customLexText || run.transcript)}」</p>
     </section>
 
-    <details class="layout-details voice-advanced" id="voiceReportAdvanced"><summary>示範與進階（不計入全班資料）</summary>
+    <details class="layout-details voice-advanced" id="voiceReportAdvanced"><summary>示範與進階（不計入共同數據庫）</summary>
 <nav class="vflow-bar" id="labFlowBar" aria-label="剖析報告步驟導覽">
         <button type="button" class="vf-step clickable active" data-target="sec-wave"><span class="vf-n">1</span> 結論與聲波軌跡</button>
         <span class="vf-arr">→</span>

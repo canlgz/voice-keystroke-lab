@@ -171,7 +171,7 @@ test('舊端點未更新：保留語音進度，打字沒有假數字或錯誤�
  const {ctx,$}=uiHarness(),voice=require('../共同模型.js').build([]);
  ctx.ClassroomCloud={fetchCommunityModel:async()=>({ok:true,status:voice,model:null})};
  await ctx.refreshCommunityModel();
- assert.match($('communityTypingState').textContent,/雲端服務尚未更新，打字的全班進度暫時看不到/);
+ assert.match($('communityTypingState').textContent,/雲端服務尚未更新，共同數據庫的打字進度暫時看不到/);
  assert.match($('communityProgressSummary').textContent,/小聆現在的位置｜語音 0／10 位・打字 —/);
  assert.equal($('communityTypingMetrics').innerHTML,'');assert($('communityTypingMetrics').hidden);
  assert.doesNotMatch($('communityTypingState').textContent,/\d/);
@@ -189,7 +189,7 @@ test('打字並排右欄：缺模型或基準顯示原因，合格則五類比�
  const {ctx,storage}=uiHarness(),turn={modality:'typing',rec:{identity:{participantId:'anonymous'},metrics:metric},analysis:{rhythmProbs:{平靜自然:100}}};
  assert.match(ctx.renderCommunityComparison(turn),/先到 ③ 打字節奏站打平靜基準/);
  storage.set('keystroke-emotion-lab-v2',JSON.stringify([base]));
- assert.match(ctx.renderCommunityComparison(turn),/全班資料還不夠/);
+ assert.match(ctx.renderCommunityComparison(turn),/共同數據庫的資料還不夠/);
  ctx.activeTypingCommunityModel=model.build(syntheticUsers()).model;
  const result=ctx.typingCommunityComparison(turn);assert.deepEqual(plain(result.left),{平靜自然:100});
  assert.deepEqual(plain(result.right),model.predict(ctx.activeTypingCommunityModel,metric,metric).probs);
@@ -259,7 +259,7 @@ test('③ 實際送出與校正：未選先不送出，評完顯示狀態並等�
  h.submit({id:'B-2',g:'B',emo:'平靜基準',target:'同學我們明天見'});
  assert.equal(h.uploads.length,0);assert.equal(ctx.realRows.length,1);assert.equal(ctx.simSessionRecords.length,0);
  h.key('1');
- assert.match(h.lines[0].textContent,/✓ 這筆符合採用條件，可用來建立全班準則/);
+ assert.match(h.lines[0].textContent,/✓ 這筆符合採用條件，可用來建立共同準則/);
  assert.equal(ctx.simIndex,0);assert(!ctx.continued);
  assert.equal(h.uploads.length,1);assert.equal(h.uploads[0].immersion,3);
  $('typingContinueBtn').onclick();assert.equal(ctx.simIndex,1);assert(ctx.continued);

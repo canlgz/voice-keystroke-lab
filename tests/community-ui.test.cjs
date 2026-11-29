@@ -58,11 +58,11 @@ test('採用條件：品質邊界、舊基準、缺少匿名身分或 UID 都與
 
 test('進度：零筆與部分資料的文字、五類筆數及比例', () => {
   const zero = core.communityProgress(status(0, 0));
-  assert.equal(zero.summary, '全班資料 → 判斷準則｜語音 0／10 位・0／50 筆');
+  assert.equal(zero.summary, '共同數據庫 → 判斷準則｜語音 0／10 位・0／50 筆');
   assert.equal(zero.usersRatio, 0); assert.equal(zero.samplesRatio, 0); assert.match(zero.text, /累積中.*保守/);
   const input = status(3, 12); input.counts = Object.fromEntries(CommunityModel.labels.map((e, i) => [e, [4, 3, 2, 2, 1][i]]));
   const partial = core.communityProgress(input);
-  assert.equal(partial.summary, '全班資料 → 判斷準則｜語音 3／10 位・12／50 筆');
+  assert.equal(partial.summary, '共同數據庫 → 判斷準則｜語音 3／10 位・12／50 筆');
   assert.equal(partial.usersRatio, 0.3); assert.equal(partial.samplesRatio, 0.24);
   assert.deepEqual(plain(partial.counts), input.counts);
 });
@@ -85,10 +85,10 @@ test('進度：已啟用使用模型的驗證統計，進度條最多填滿', ()
   assert.match(result.text, /macro-F1）0\.68/); assert.match(result.text, /工程門檻不是準確率保證/);
 });
 
-test('進度：離線或缺少公開統計時不回傳數字與過期全班進度', () => {
+test('進度：離線或缺少公開統計時不回傳數字與過期共同數據庫進度', () => {
   for (const result of [core.communityProgress(status(12, 60), fakeModel, false), core.communityProgress(null), core.communityProgress({})]) {
     assert.equal(result.online, false);
-    assert.equal(result.text, '目前沒有連線，看不到全班進度');
+    assert.equal(result.text, '目前沒有連線，看不到共同數據庫進度');
     assert.doesNotMatch(result.summary + result.text, /\d/);
     assert.equal(result.usersRatio, null); assert.equal(result.samplesRatio, null); assert.equal(result.counts, null);
   }
@@ -107,7 +107,7 @@ test('並排對照：可接受的假模型產生五類比例，左欄沿用手�
 
 test('並排對照：無模型、無個人基準或品質不足顯示原因且不補比例', () => {
   for (const [sound, baseline, model, reason] of [
-    [ac, base, null, '全班資料還不夠'], [ac, null, fakeModel, '需要先做個人校準'],
+    [ac, base, null, '共同數據庫的資料還不夠'], [ac, null, fakeModel, '需要先做個人校準'],
     [ac, { ...base, featureVersion: 'old' }, fakeModel, '需要先做個人校準'],
     [{ ...ac, speechSpanSec: 0.2 }, base, fakeModel, '錄音品質不足，無法比較']
   ]) {
@@ -152,10 +152,10 @@ test('畫面流程：補標註／說不準即時更新採用狀態，沿用同�
   const turn = { modality: 'voice', cardEl: h.cardEl, replyEl: { ...h.cardEl, querySelector: () => ({}) },
     rec: { ac, baseline: base, inputMode: 'microphone', transcript: '今天來上課' }, analysis: { dsp, vocalProbs: dsp.emo5 } };
   scope.renderTurnEmoAndReply(turn); scope.saveBotSample(turn, 'synthetic-audio');
-  assert.match(h.cardEl.innerHTML, /手寫規則 vs\. 全班資料/);
+  assert.match(h.cardEl.innerHTML, /手寫規則 vs\. 共同數據庫/);
   assert.match(h.eligibility.textContent, /還沒標註自己的感受/);
   h.selfReport.value = '平靜自然'; h.selfReport.onchange();
-  assert.equal(h.eligibility.textContent, '✓ 這筆符合採用條件，可用來建立全班準則');
+  assert.equal(h.eligibility.textContent, '✓ 這筆符合採用條件，可用來建立共同準則');
   h.buttons[2].onclick(); assert.match(h.eligibility.textContent, /標了「說不準」/);
   h.buttons[0].onclick(); assert.match(h.eligibility.textContent, /✓/);
   const saved = JSON.parse(h.storage.get('bot-measurements-v1'));
@@ -195,8 +195,8 @@ test('畫面流程：進度刷新、保留舊模型、斷線清除全班數字�
 
 test('畫面流程：並排欄輸出五類比例；缺模型或缺基準時右欄沒有數字', () => {
   const { scope } = pageHarness(), turn = { rec: { ac, baseline: base } };
-  const right = html => html.split('<b>全班資料</b>')[1].split('</section>')[0];
-  assert.match(right(scope.renderCommunityComparison(turn)), /全班資料還不夠/);
+  const right = html => html.split('<b>共同數據庫</b>')[1].split('</section>')[0];
+  assert.match(right(scope.renderCommunityComparison(turn)), /共同數據庫的資料還不夠/);
   assert.doesNotMatch(right(scope.renderCommunityComparison(turn)), /\d|<progress/);
   scope.activeCommunityModel = fakeModel;
   const result = right(scope.renderCommunityComparison(turn));

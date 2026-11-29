@@ -72,7 +72,7 @@ test('v4.19 離線或語音統計讀不到時兩軌 offline，不繪製過期點
 
 test('v4.19 只有打字缺資料時語音照常，右側沿用三種缺資料原因', () => {
   const { ctx, $, map } = harness();
-  for (const [typing, reason] of [[undefined, /雲端服務尚未更新/], [{}, /全班打字進度暫時無法讀取/]]) {
+  for (const [typing, reason] of [[undefined, /雲端服務尚未更新/], [{}, /共同數據庫的打字進度暫時無法讀取/]]) {
     const result = map(status(), null, typing, null, true);
     assert.equal(result.voice.state, 'unknown'); assert.equal(result.typing.state, 'offline');
     const svg = ctx.renderCommunityMapSVG(result);
@@ -84,7 +84,7 @@ test('v4.19 只有打字缺資料時語音照常，右側沿用三種缺資料�
   }
   ctx.renderCommunityProgress(null, false);
   assert.equal($('communityProgressSummary').textContent, '小聆現在的位置｜目前沒有連線');
-  assert.equal($('communityTypingState').textContent, '目前沒有連線，看不到全班打字進度');
+  assert.equal($('communityTypingState').textContent, '目前沒有連線，看不到共同數據庫的打字進度');
 });
 
 test('v4.19 橫軸至少 12，涵蓋兩軌 15 位或更多同學；純函式不改輸入', () => {
@@ -139,7 +139,7 @@ test('v4.19 已啟用點外圈與標籤，重疊／接近上邊界的標籤不�
 test('v4.19 離線 SVG 仍有軸線與門檻、說明連線狀態，不產生點', () => {
   const { ctx, map } = harness();
   const svg = ctx.renderCommunityMapSVG(map(null, null, null, null, false));
-  for (const text of ['10 位', '0.55', '可以啟用', '目前沒有連線', '看不到全班進度']) assert(svg.includes(text));
+  for (const text of ['10 位', '0.55', '可以啟用', '目前沒有連線', '看不到共同數據庫進度']) assert(svg.includes(text));
   assert.doesNotMatch(svg, /data-map-point=/);
 });
 
@@ -194,9 +194,9 @@ test('v4.19 關閉按鈕與 Esc 收合、焦點回 summary；高度取聊天 70%
 test('v4.19 四頁 ver-pill、筆數模板、每個靜態資源版本一致', () => {
   for (const file of ['index.html', '語調情緒解析室.html', '打字語氣測試.html', '情緒對話機器人.html']) {
     const html = read(file);
-    assert.match(html, /id="verPill"[^>]*>v4\.26<\/span>/);
+    assert.match(html, /id="verPill"[^>]*>v4\.27<\/span>/);
     assert.doesNotMatch(html, /\?v=4\.18|>v4\.18<|`v4\.18 ·/);
-    for (const resource of html.matchAll(/(?:src|href)="[^"?]+\.(?:js|css)\?v=([^"]+)"/g)) assert.equal(resource[1], '4.26');
-    if (file === 'index.html' || file === '語調情緒解析室.html') assert.match(html, /`v4\.26 · \$\{j.count\} 筆`/);
+    for (const resource of html.matchAll(/(?:src|href)="[^"?]+\.(?:js|css)\?v=([^"]+)"/g)) assert.equal(resource[1], '4.27');
+    if (file === 'index.html' || file === '語調情緒解析室.html') assert.match(html, /`v4\.27 · \$\{j.count\} 筆`/);
   }
 });

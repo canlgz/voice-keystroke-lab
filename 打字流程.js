@@ -40,7 +40,7 @@ var TypingJourney = (() => {
     const machine = shared?.top || model.labels.slice().sort((a,b)=>probs[b]-probs[a])[0];
     const target = targetEmotion(record);
     const correction = record.emotionFeedback === 'unsure' ? '說不準／只是照打' : record.confirmedEmotion || '未校正';
-    return {target, machine, source:shared ? '全班準則' : '手寫規則', correction,
+    return {target, machine, source:shared ? '共同準則' : '手寫規則', correction,
       agrees:target === machine && machine === record.confirmedEmotion && record.emotionFeedback !== 'unsure', comparison:comparison(record, base)};
   }
   return {validBases, baseline, calibrationText, targetEmotion, comparison, feedback, analyze};

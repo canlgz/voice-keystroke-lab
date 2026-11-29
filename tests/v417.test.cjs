@@ -65,7 +65,7 @@ for(const [keys,value,confirmed,rating] of [[['1'],'fits','真心開心',3],[['2
   assert.equal(r.immersion,rating);assert.equal(r.selfRating,rating);assert.equal(r.emo,'開心');
   assert.equal(r.who,'同學甲');assert.equal(r.typed,'同學，謝謝你');assert.equal(r.typedText,r.typed);
   assert(h.$('typingContinueBtn').focused);assert.equal(h.ctx.simIndex,0);
-  assert.match(h.$('replyDock').innerHTML,/跟自己平常比/);assert.doesNotMatch(h.$('replyDock').innerHTML,/機器|全班準則<|<canvas|<svg|<progress/);
+  assert.match(h.$('replyDock').innerHTML,/跟自己平常比/);assert.doesNotMatch(h.$('replyDock').innerHTML,/機器|共同準則<|<canvas|<svg|<progress/);
   h.key('1');assert.equal(h.uploads.length,1); // stale events cannot resubmit
   h.$('typingContinueBtn').onclick();assert.equal(h.ctx.simIndex,1);
  });
@@ -79,7 +79,7 @@ for(const n of [1,2,3,4])test(`v4.17 展開後數字 ${n} 可選四種語氣，�
  assert.deepEqual(writes,[['differs',h.tones[n-1].dataset.correctionEmotion]]);
 });
 test('v4.17 三頁共用按鈕程式；打字文案、基準文案與鍵號清楚且沒有提前揭露判讀',()=>{
- for(const f of ['index.html','語調情緒解析室.html','打字語氣測試.html'])assert.match(read(f),/語音校正.js\?v=4.26/);
+ for(const f of ['index.html','語調情緒解析室.html','打字語氣測試.html'])assert.match(read(f),/語音校正.js\?v=4.27/);
  const normal=VoiceCorrection.render({},trial,'真心開心',{mode:'typing'});
  const base=VoiceCorrection.render({},b1,'平靜自然',{mode:'typing'});
  assert.match(normal,/對，我是帶著『真心開心』打的/);assert.match(normal,/說不準／只是照打/);
@@ -113,12 +113,12 @@ test('v4.17 跟自己比的三個數字、無基準與缺值處理',()=>{
 });
 const activeModel={schema:model.schema,version:'fixture',centroids:Object.fromEntries(model.labels.map((l,i)=>[l,[i,i,i,i,i]])),
  validation:{method:'leave-one-user-out',users:10,samples:50,macroF1:.8,recall:[.8,.8,.8,.8,.8]}};
-test('v4.17 有合格全班準則與個人基準才用全班，否則手寫；不採用未達門檻模型',()=>{
+test('v4.17 有合格共同準則與個人基準才用全班，否則手寫；不採用未達門檻模型',()=>{
  const {ctx}=stationHarness(),j=ctx.TypingJourney;
  const r={...trial,emotionFeedback:'fits',confirmedEmotion:'真心開心'};
  assert(model.accepts(activeModel));
- assert.equal(j.analyze(r,[b1,b2],activeModel).source,'全班準則');
- assert.equal(j.analyze(r,[b1],activeModel).source,'全班準則'); // 沿用單筆基準可比較其他回合的門檻
+ assert.equal(j.analyze(r,[b1,b2],activeModel).source,'共同準則');
+ assert.equal(j.analyze(r,[b1],activeModel).source,'共同準則'); // 沿用單筆基準可比較其他回合的門檻
  assert.equal(j.analyze(r,[b1,b2],activeModel).machine,model.predict(activeModel,r,model.baselineFor([b1,b2],'anonymous')).top);
  for(const [rows,m] of [[[],activeModel],[[b1,b2],null],[[b1,b2],{...activeModel,validation:{}}]])assert.equal(j.analyze(r,rows,m).source,'手寫規則');
 });
@@ -133,7 +133,7 @@ test('v4.17 完成表十列、三者欄位、不一致文字、採用數與後�
  assert.match($('simDone').innerHTML,/⑤ 看分析/);assert.match($('simDone').innerHTML,/這一輪 5 筆符合採用條件/);
  assert.match($('simDone').innerHTML,/再打一輪（保留校準）/);assert.match($('simDone').innerHTML,/接著到 ④ 小聆/);
  assert.doesNotMatch(table+$('simDone').innerHTML,/<canvas|<svg|<progress|type="range"/);
- ctx.typingActiveModel=activeModel;ctx.renderTypingAnalysis();assert.match($('typingAnalysis').innerHTML,/全班準則/);
+ ctx.typingActiveModel=activeModel;ctx.renderTypingAnalysis();assert.match($('typingAnalysis').innerHTML,/共同準則/);
  $('doneRestart').onclick();assert(ctx.restarted);assert(ctx.TypingJourney.baseline(ctx.realRows,'anonymous'));
  assert.match(read('打字流程.css'),/\.typing-analysis-scroll[^}]*overflow-x:auto/);
 });
@@ -144,7 +144,7 @@ test('v4.17 小聆共用抽檔結果符合 v4.16 固定輸入快照（含訓練�
   const state=engine.buildTypingModel(f.trained ? fixtures.trainingRecords : [],{room:'offline'});
   assert.deepEqual(plain(engine.analyzeTypingWithClassModel(f.metrics,f.opts,state)),f.expected);
  }
- for(const f of ['打字語氣測試.html','情緒對話機器人.html'])assert.match(read(f),/打字判讀.js\?v=4.26/);
+ for(const f of ['打字語氣測試.html','情緒對話機器人.html'])assert.match(read(f),/打字判讀.js\?v=4.27/);
  assert.doesNotMatch(read('情緒對話機器人.html'),/const TypingCalibrationEngine =/);
 });
 test('v4.17 稱呼只改介面與共用選項，代稱、劇本、輸入文字保留',()=>{

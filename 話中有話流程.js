@@ -69,7 +69,7 @@
       <h3 tabindex="-1" data-analysis-title>⑤ 看分析</h3>
       ${!flow.example(rec) ? '<button type="button" class="text-button" data-edit-correction>修改自己的校正</button>' : ''}
       ${!flow.example(rec) ? `<p data-feedback-status role="status">已記錄：${escape(rec.emotionFeedback === 'unsure' ? '說不準' : rec.confirmedEmotion)}。</p>${correctionUI.saveStatus(rec)}` : ''}
-      ${flow.example(rec) ? `<p class="example-note">示範／上傳音檔，不需要校正，也不計入全班資料。${escape(globalThis.ClassroomCloud?.demoNote?.(rec) || '')}</p>` : ''}
+      ${flow.example(rec) ? `<p class="example-note">示範／上傳音檔，不需要校正，也不計入共同數據庫。${escape(globalThis.ClassroomCloud?.demoNote?.(rec) || '')}</p>` : ''}
       <div class="chat-three" data-conclusion></div><p data-agreement></p>
       ${!rec.hasLexical || rec.lexicalText ? `<section class="chat-lexical" data-turn-lexical aria-label="補上自己說的話">${lexicalEditor(rec)}</section>` : ''}
       <div class="chat-replies" aria-label="字面、機器語氣與自己校正的三種回覆">
@@ -91,7 +91,7 @@
       </section><p data-conflict></p>
 
       <h4>跟自己平常比</h4><div class="chat-three" data-baseline-comparison></div>
-      <p data-community-eligibility role="status"></p><p data-voice-community-progress role="status">目前沒有連線，看不到全班進度</p>
+      <p data-community-eligibility role="status"></p><p data-voice-community-progress role="status">目前沒有連線，看不到共同數據庫進度</p>
       <details class="more-fold chat-advanced"><summary>情緒線索占比與判讀依據</summary>
         <h4>情緒線索占比</h4><p>占比是線索，不是準確率，也不是心情的定論。</p><div class="mini-bars" data-mini-bars></div>
         <h4>判讀依據</h4><div data-evidence></div>

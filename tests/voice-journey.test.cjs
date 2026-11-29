@@ -21,12 +21,12 @@ const pages = [
  ['語調情緒解析室.html','聲音校準室','機器認得你平常的聲音嗎？','① 聲音校準室'],
  ['index.html','話中有話實驗','機器聽得出你的真心話嗎？','② 話中有話實驗'],
  ['打字語氣測試.html','打字節奏站','打字藏得住心情嗎？','③ 打字節奏站'],
- ['情緒對話機器人.html','全班教出來的小聆','大家的資料，教會了它什麼？','④ 小聆']
+ ['情緒對話機器人.html','共同數據庫教出來的小聆','大家的資料，教會了它什麼？','④ 小聆']
 ];
 for (const [file,title,subtitle] of pages) test(`${file}：新標題、副標、桌面與手機頁籤順序及 v4.16`,()=>{
   const html=read(file);
   assert(html.includes(`<title>${title}</title>`));assert(html.includes(`<h1>${title}</h1>`));assert(html.includes(subtitle));
-  assert.match(html, /id="verPill"[^>]*>v4\.26<\/span>/);
+  assert.match(html, /id="verPill"[^>]*>v4\.27<\/span>/);
   for (const cls of ['tabs','mobile-links']) {
     const nav=html.match(new RegExp(`<nav class="${cls}"[^>]*>([\\s\\S]*?)</nav>`))[1];
     const links=[...nav.matchAll(/<a href="([^"]+)"([^>]*)>([\s\S]*?)<\/a>/g)];
@@ -86,13 +86,13 @@ test('聲音校準室未預選不帶入機器判讀，選五類前不保存「�
   assert.match(read('話中有話流程.js'), /correctionUI.render\(b, rec, rec.intendedEmo\)/);
   assert.doesNotMatch(read('語調情緒解析室.html'), /\$\("selfTag"\)\.value = tag/);
 });
-test('本人校正即時呈現採用條件與公開全班進度，離線清除數字',async()=>{
+test('本人校正即時呈現採用條件與公開共同數據庫進度，離線清除數字',async()=>{
   const h=correctionHarness('平靜自然');h.buttons[0].onclick();
   const status={users:3,usableSamples:12,counts:Object.fromEntries(CommunityModel.labels.map(e=>[e,2])),passed:false};
   h.scope.ClassroomCloud={fetchCommunityModel:async()=>({ok:true,status,model:null})};
   await h.scope.updateVoiceContribution(h.card,h.record);assert.match(h.eligibility.textContent,/✓ 符合採用條件/);assert.match(h.progress.textContent,/3／10 位・12／50 筆/);
   h.buttons[2].onclick();h.scope.ClassroomCloud.fetchCommunityModel=async()=>({ok:false});
-  await h.scope.updateVoiceContribution(h.card,h.record);assert.match(h.eligibility.textContent,/✗/);assert.match(h.progress.textContent,/看不到全班進度/);assert.doesNotMatch(h.progress.textContent,/\d/);
+  await h.scope.updateVoiceContribution(h.card,h.record);assert.match(h.eligibility.textContent,/✗/);assert.match(h.progress.textContent,/看不到共同數據庫進度/);assert.doesNotMatch(h.progress.textContent,/\d/);
   h.scope.ClassroomCloud.fetchCommunityModel=async()=>{throw Error('offline');};
   await h.scope.updateVoiceContribution(h.card,h.record);assert.doesNotMatch(h.progress.textContent,/\d/);
 });
@@ -102,7 +102,7 @@ test('三步導引以目前基準切換校準／錄音／校正；進階預設�
     scope.renderVoiceJourney(bar,stage,calibrated);assert.match(bar.innerHTML,new RegExp(`aria-current="step"><span class="vf-n">${current}</span>`));
   }
   for(const file of ['index.html','語調情緒解析室.html']){
-    const html=read(file);assert.match(html,/<details class="[^"]*(?:voice-advanced|side-fold)"[^>]*>\s*<summary>示範與進階（不計入全班資料）/);
+    const html=read(file);assert.match(html,/<details class="[^"]*(?:voice-advanced|side-fold)"[^>]*>\s*<summary>示範與進階（不計入共同數據庫）/);
     assert.doesNotMatch(html,/<details[^>]*voice-advanced[^>]*\bopen\b/);
     assert.match(html,/id="(?:uploadInput|fileInput)"/);assert.match(html,/id="engineBtn"/);
   }

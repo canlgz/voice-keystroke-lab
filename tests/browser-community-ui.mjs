@@ -91,9 +91,9 @@ try {
   await wait('botTurns.length===1 && !busy');
   assert.match(await ev('botTurns[0].cardEl.querySelector("[data-community-eligibility]").textContent'), /還沒標註自己的感受/);
   assert.equal(await ev('botTurns[0].cardEl.querySelector(".community-comparison").open'), false);
-  assert.match(await ev('botTurns[0].cardEl.querySelector("[data-community-comparison]").textContent'), /全班資料還不夠/);
+  assert.match(await ev('botTurns[0].cardEl.querySelector("[data-community-comparison]").textContent'), /共同數據庫的資料還不夠/);
   await ev(`const card=botTurns[0].cardEl;card.querySelector('[data-confirmed-emotion]').value='放棄委屈';card.querySelector('[data-confirmed-emotion]').dispatchEvent(new Event('change'))`);
-  assert.equal(await ev('botTurns[0].cardEl.querySelector("[data-community-eligibility]").textContent'), '✓ 這筆符合採用條件，可用來建立全班準則');
+  assert.equal(await ev('botTurns[0].cardEl.querySelector("[data-community-eligibility]").textContent'), '✓ 這筆符合採用條件，可用來建立共同準則');
   await ev(`botTurns[0].cardEl.querySelector('[data-emotion-feedback=unsure]').click()`);
   assert.match(await ev('botTurns[0].cardEl.querySelector("[data-community-eligibility]").textContent'), /標了「說不準」/);
   await ev(`botTurns[0].cardEl.querySelector('[data-emotion-feedback=fits]').click()`);
@@ -112,7 +112,7 @@ try {
   assert.match(await ev('document.querySelector("#communityProgressState").textContent'), /驗證未過（保留舊版）/);
   await ev(`ClassroomCloud.fetchCommunityModel=async()=>{throw Error('offline')};await refreshCommunityModel()`);
   assert.equal(await ev('document.querySelector("#communityProgressMetrics").innerHTML'), '');
-  assert.match(await ev('document.querySelector("#communityProgressState").textContent'), /目前沒有連線，看不到全班進度/);
+  assert.match(await ev('document.querySelector("#communityProgressState").textContent'), /目前沒有連線，看不到共同數據庫進度/);
   assert.equal(await ev('CommunityModel.accepts(window.activeCommunityModel)'), true);
 
   // v4.13: use a synthetic typing aggregate and local B rounds only. No real records or cloud.

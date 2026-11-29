@@ -1381,19 +1381,19 @@ document.addEventListener("DOMContentLoaded", () => {
     const count = n => Number.isFinite(n) && n >= 0;
     if (!online || !status || !count(status.users) || !count(status.usableSamples) ||
         !CommunityModel.labels.every(e => count(status.counts?.[e]))) {
-      const text = "目前沒有連線，看不到全班進度";
-      return { online: false, summary: `全班資料 → 判斷準則｜${text}`, text, usersRatio: null, samplesRatio: null, counts: null };
+      const text = "目前沒有連線，看不到共同數據庫進度";
+      return { online: false, summary: `共同數據庫 → 判斷準則｜${text}`, text, usersRatio: null, samplesRatio: null, counts: null };
     }
     const active = CommunityModel.accepts(activeModel);
     let text = "累積中：資料不夠時，小聆先保守判斷。";
     if (!status.passed && (Number.isFinite(status.macroF1) || /驗證.*(?:未過|未達)/.test(status.reason || ""))) {
       text = `驗證未過（${active ? "保留舊版" : "尚無可啟用版本"}），小聆先保守判斷。`;
-    } else if (active) text = "已啟用全班準則。";
+    } else if (active) text = "已啟用共同準則。";
     if (active) {
       const v = activeModel.validation;
       text += ` ${v.users} 位同學、${v.samples} 筆；留一同學驗證分數（macro-F1）${v.macroF1.toFixed(2)}。工程門檻不是準確率保證。`;
     }
-    return { online: true, summary: `全班資料 → 判斷準則｜語音 ${status.users}／10 位・${status.usableSamples}／50 筆`, text,
+    return { online: true, summary: `共同數據庫 → 判斷準則｜語音 ${status.users}／10 位・${status.usableSamples}／50 筆`, text,
       usersRatio: Math.min(1, status.users / 10), samplesRatio: Math.min(1, status.usableSamples / 50),
       users: status.users, usableSamples: status.usableSamples,
       counts: Object.fromEntries(CommunityModel.labels.map(e => [e, status.counts[e]])) };
@@ -1417,7 +1417,7 @@ document.addEventListener("DOMContentLoaded", () => {
     return { voice, typing: typed, xMax: Math.max(12, voice.x || 0, typed.x || 0),
       ariaLabel: voiceProgress.online
         ? describe("語音小聆", voice) + describe("打字小聆", typed, typingProgress.text)
-        : "目前沒有連線，看不到全班進度。語音小聆與打字小聆的位置暫時無法讀取。" };
+        : "目前沒有連線，看不到共同數據庫進度。語音小聆與打字小聆的位置暫時無法讀取。" };
   }
 
   function communityComparison(ac, baseline, model) {
@@ -1426,7 +1426,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!baseline || baseline.featureVersion !== "prosody-v2" || !(baseline.meanF0 > 50) || !(baseline.sylPerSec > 0)) {
       return { left, right: null, reason: "需要先做個人校準" };
     }
-    if (!CommunityModel.accepts(model)) return { left, right: null, reason: "全班資料還不夠" };
+    if (!CommunityModel.accepts(model)) return { left, right: null, reason: "共同數據庫的資料還不夠" };
     const prediction = CommunityModel.predict(model, ac, baseline);
     return { left, right: prediction?.probs || null, reason: prediction ? "" : "錄音品質不足，無法比較" };
   }
@@ -1636,19 +1636,19 @@ window.TypingCommunityUI = (() => {
     return TypingCommunityModel.baselineFor([...(window.syncedTypingBaselineRecords || []), ...localRecords()], participantId);
   }
   function progress(typing, model = null, online = true) {
-    const missing = "雲端服務尚未更新，打字的全班進度暫時看不到";
-    const offline = "目前沒有連線，看不到全班打字進度";
+    const missing = "雲端服務尚未更新，共同數據庫的打字進度暫時看不到";
+    const offline = "目前沒有連線，看不到共同數據庫的打字進度";
     const status = typing?.status, count = n => Number.isFinite(n) && n >= 0;
     if (!online || !typing || !status || !count(status.users) || !count(status.usableSamples) ||
         !TypingCommunityModel.labels.every(e => count(status.counts?.[e]))) {
-      const text = !online ? offline : !typing ? missing : "全班打字進度暫時無法讀取";
+      const text = !online ? offline : !typing ? missing : "共同數據庫的打字進度暫時無法讀取";
       return {online:false, summary:text, text, counts:null};
     }
     const active = TypingCommunityModel.accepts(model);
-    let text = "累積中：全班資料還不夠，小聆先用手寫規則。";
+    let text = "累積中：共同數據庫的資料還不夠，小聆先用手寫規則。";
     if (!status.passed && (Number.isFinite(status.macroF1) || /驗證.*(?:未過|未達)/.test(status.reason || ""))) {
       text = `驗證未過（${active ? "保留舊版" : "尚無可啟用版本"}）。`;
-    } else if (active) text = "已啟用全班打字準則。";
+    } else if (active) text = "已啟用共同打字準則。";
     if (active) {
       const v = model.validation;
       text += ` ${v.users} 位同學、${v.samples} 筆；留一同學驗證分數（macro-F1）${v.macroF1.toFixed(2)}。工程門檻不是準確率保證。`;
@@ -2081,7 +2081,7 @@ window.TypingCommunityUI = (() => {
     btn.type = "button";
     btn.id = "cloudPill";
     btn.className = "cloud-pill";
-    btn.title = "設定課堂代碼、Google 試算表／雲端硬碟收集與複製學生連結";
+    btn.title = "設定課堂代碼、Google 試算表／雲端硬碟收集與複製測試者連結";
 
     const roleBar = header.querySelector(".role-bar");
     const branchPill = header.querySelector(".branch-pill");
@@ -2101,24 +2101,24 @@ window.TypingCommunityUI = (() => {
           <button type="button" class="btn btn-sm" id="closeCloudModalBtn">關閉</button>
         </h3>
         <div class="voice-req-banner">
-          🎙️ 課堂實測需要收集每位同學的聲音檔（.wav）、打字毫秒節奏與拉桿調整數據；送出後會自動存入老師專屬 Google 雲端硬碟資料夾與試算表。
+          🎙️ 實測需要收集每位測試者的聲音檔（.wav）、打字毫秒節奏與拉桿調整數據；送出後會自動存入遠端的共同數據庫（Google 雲端硬碟資料夾與試算表）。
         </div>
         <div class="cloud-field">
-          <label for="cloudRoomInp">課堂代碼（同班同學填相同代碼，方便區分班級／場次）</label>
+          <label for="cloudRoomInp">課堂代碼（同一場次的測試者填相同代碼，方便區分場次）</label>
           <input type="text" id="cloudRoomInp" maxlength="24" value="${esc(getClassCode())}" placeholder="例如：1127-A班">
         </div>
         <div class="cloud-field">
-          <label for="cloudGasInp">老師 Apps Script 收集網址（部署一次後貼上，可產生全班自動連線網址）</label>
+          <label for="cloudGasInp">Apps Script 收集網址（部署一次後貼上，可產生所有測試者自動連線的網址）</label>
           <input type="url" id="cloudGasInp" value="${esc(getGasUrl())}" placeholder="https://script.google.com/macros/s/.../exec">
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
           <button type="button" class="btn btn-primary btn-sm" id="saveTestCloudBtn">儲存並測試連線</button>
-          <button type="button" class="btn btn-sm" id="copyStudentLinkBtn">📋 複製學生專屬連結</button>
+          <button type="button" class="btn btn-sm" id="copyStudentLinkBtn">📋 複製測試者專屬連結</button>
           ${sheetUrl ? `<a class="btn btn-sm" href="${esc(sheetUrl)}" target="_blank" rel="noopener">打開課堂試算表 ↗</a>` : ""}
         </div>
         <div id="cloudModalMsg" class="note" style="font-size:12.5px"></div>
         <details class="more-fold">
-          <summary>老師尚未部署 Apps Script？點看 3 步快速設定</summary>
+          <summary>尚未部署 Apps Script？點看 3 步快速設定</summary>
           <div class="fold-body" style="font-size:12.5px;line-height:1.55">
             1. 打開專案試算表 → 上方選單點「擴充功能」→「Apps Script」。<br>
             2. 清空原有程式，貼入資料夾內的 <code>雲端收集器_AppsScript.gs</code> 全文並儲存。<br>
@@ -2163,7 +2163,7 @@ window.TypingCommunityUI = (() => {
         statusMode = "ok";
         syncStatusPill();
         msgEl.style.color = "var(--ok)";
-        msgEl.textContent = `✓ 連線成功！（課堂「${room}」，試算表已就緒）現在可複製學生專屬連結發給全班！`;
+        msgEl.textContent = `✓ 連線成功！（課堂「${room}」，試算表已就緒）現在可複製測試者專屬連結發給所有測試者！`;
       } catch (err) {
         statusMode = "warn";
         syncStatusPill();
@@ -2181,7 +2181,7 @@ window.TypingCommunityUI = (() => {
       try {
         await navigator.clipboard.writeText(link);
         msgEl.style.color = "var(--ok)";
-        msgEl.textContent = `✓ 已複製學生專屬連結！全班點開即自動連到「${getClassCode()}」`;
+        msgEl.textContent = `✓ 已複製測試者專屬連結！所有測試者點開即自動連到「${getClassCode()}」`;
       } catch (e) {
         prompt(voiceAddress("請複製以下課堂連結發給同學：", opts), link);
       }

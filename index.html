@@ -8,14 +8,14 @@ if (/^https?:$/.test(location.protocol) && !/index\.html$/.test(location.pathnam
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>話中有話實驗</title>
-<link rel="stylesheet" href="共用.css?v=4.26">
-<script src="雲端設定.js?v=4.26"></script>
-<script src="共同模型.js?v=4.26"></script>
-<script src="語音校正.js?v=4.26"></script>
-<script src="共用.js?v=4.26"></script>
-<script src="聲音校準流程.js?v=4.26"></script>
-<script src="話中有話流程.js?v=4.26"></script>
-<script src="音檔/預設音檔庫.js?v=4.26"></script>
+<link rel="stylesheet" href="共用.css?v=4.27">
+<script src="雲端設定.js?v=4.27"></script>
+<script src="共同模型.js?v=4.27"></script>
+<script src="語音校正.js?v=4.27"></script>
+<script src="共用.js?v=4.27"></script>
+<script src="聲音校準流程.js?v=4.27"></script>
+<script src="話中有話流程.js?v=4.27"></script>
+<script src="音檔/預設音檔庫.js?v=4.27"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -229,13 +229,13 @@ if (/^https?:$/.test(location.protocol) && !/index\.html$/.test(location.pathnam
     .inline-ref { display:none; }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.26">
-<link rel="stylesheet" href="話中有話流程.css?v=4.26">
+<link rel="stylesheet" href="編排.css?v=4.27">
+<link rel="stylesheet" href="話中有話流程.css?v=4.27">
 </head>
 <body>
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">②</span><div class="page-heading-copy"><h1>話中有話實驗</h1><span class="page-subtitle">機器聽得出你的真心話嗎？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.26</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.27</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html"><i data-ic="wave"></i> ① 聲音校準室</a>
     <a href="index.html" aria-current="page"><i data-ic="mic"></i> ② 話中有話實驗</a>
@@ -284,9 +284,9 @@ if (/^https?:$/.test(location.protocol) && !/index\.html$/.test(location.pathnam
 
     <!-- 左卡 3：預設收合的現成語氣音檔庫與演法提示 -->
     <details class="side-fold" id="presetDrawer">
-      <summary>示範與進階（不計入全班資料）</summary>
+      <summary>示範與進階（不計入共同數據庫）</summary>
       <div class="side-fold-body">
-        <p class="note">示範與上傳可自由試聽；這些音檔不符合全班資料的採用條件。進階拉桿只供比較。</p>
+        <p class="note">示範與上傳可自由試聽；這些音檔不符合共同數據庫的採用條件。進階拉桿只供比較。</p>
 <button type="button" class="engine-btn warn" id="engineBtn" aria-expanded="false">設定 AI 聽音金鑰</button>
 <div class="api-panel" id="apiPanel" hidden>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
@@ -425,7 +425,7 @@ if (/^https?:$/.test(location.protocol) && !/index\.html$/.test(location.pathnam
     <h2 id="hAdminL">管理者後台 · 自認心情 vs. AI 聽辨與讀空氣表現</h2>
 
     <div class="cloud-sync-bar">
-      <span>☁️ 全班雲端資料：</span>
+      <span>☁️ 遠端共同數據庫：</span>
       <input type="text" id="cloudPullRoom" placeholder="課堂代碼（空白=全部）" aria-label="篩選課堂代碼">
       <button type="button" class="btn btn-primary btn-sm" id="cloudPullBtn">遠端同步數據庫（語音與錄音）</button>
       <span id="cloudPullMsg" class="note" style="font-size:12px"></span>
@@ -439,7 +439,7 @@ if (/^https?:$/.test(location.protocol) && !/index\.html$/.test(location.pathnam
     <div class="io-row">
       <button class="btn btn-primary btn-sm" id="exportCsvBtn">匯出 CSV（Excel／Python）</button>
       <button class="btn btn-sm" id="exportJsonBtn">匯出 JSON</button>
-      <button class="btn btn-sm" id="importJsonBtn">匯入合併全班 JSON</button>
+      <button class="btn btn-sm" id="importJsonBtn">匯入合併多人 JSON</button>
       <input type="file" id="importInput" accept=".json" multiple hidden>
       <button class="btn btn-sm" id="clearAllBtn" style="margin-left:auto">清空紀錄</button>
     </div>
@@ -656,7 +656,7 @@ const syncLocalFile = () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.26 · ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.27 · ${j.count} 筆`;
     }).catch(() => {});
   }
 };
@@ -1076,7 +1076,7 @@ function renderPromptDock() {
   $("promptToggleBtn").textContent = collapsed ? (justCorrected && !pendingCorrections.size ? "錄下一句" : "展開提詞") : "收合提詞";
   $("promptSummary").textContent = pendingCorrections.size
     ? "請先在上方完成校正，再錄下一句。"
-    : collapsed ? (justCorrected ? (CalibrationFlow.example(syncPromptCorrection.record) ? "示範／上傳分析已完成，不計入全班資料。" + (globalThis.ClassroomCloud?.demoNote?.(syncPromptCorrection.record) || "") + " 按「錄下一句」繼續。" : "✓ 這筆校正完成。看完結果，按「錄下一句」繼續。") : "提詞已收合，選好的心情仍保留。") : "② 在左側選情境，再選這次要用的語氣。";
+    : collapsed ? (justCorrected ? (CalibrationFlow.example(syncPromptCorrection.record) ? "示範／上傳分析已完成，不計入共同數據庫。" + (globalThis.ClassroomCloud?.demoNote?.(syncPromptCorrection.record) || "") + " 按「錄下一句」繼續。" : "✓ 這筆校正完成。看完結果，按「錄下一句」繼續。") : "提詞已收合，選好的心情仍保留。") : "② 在左側選情境，再選這次要用的語氣。";
 }
 
 function syncPromptCorrection(rec) {
@@ -1595,7 +1595,7 @@ function mountChatTurn(ecard, rec, sc) {
       if (!previewOnly) {
         const initiallyHeard = initial.available ? initial.topEmo : "說不準";
         ecard.querySelector("[data-conclusion]").innerHTML = [["自己想表達的",rec.intendedEmo || "未設定"],[`機器聽到的（一開始：字面 ${100-MACHINE_INITIAL_WEIGHT}%／語氣 ${MACHINE_INITIAL_WEIGHT}%）`,initiallyHeard],["自己的校正",corrected]].map(([label,value]) => `<div><span>${label}</span><b>${esc(value)}</b></div>`).join("");
-        ecard.querySelector("[data-agreement]").textContent = CalibrationFlow.example(rec) ? "示範／上傳僅供比較，不計入全班資料。" + (globalThis.ClassroomCloud?.demoNote?.(rec) || "") : corrected === "說不準" ? "這次說不準，暫時無法確認是否一致。" : rec.intendedEmo === initiallyHeard && initiallyHeard === corrected ? "三者一致。" : "三者不一致，可以重聽聲音找線索。";
+        ecard.querySelector("[data-agreement]").textContent = CalibrationFlow.example(rec) ? "示範／上傳僅供比較，不計入共同數據庫。" + (globalThis.ClassroomCloud?.demoNote?.(rec) || "") : corrected === "說不準" ? "這次說不準，暫時無法確認是否一致。" : rec.intendedEmo === initiallyHeard && initiallyHeard === corrected ? "三者一致。" : "三者不一致，可以重聽聲音找線索。";
         ecard.querySelector("[data-literal-reply]").textContent = replies.literalReply;
       }
       const discountNote = b.hasLexical && b.vocalWeight < clamped
@@ -1945,7 +1945,7 @@ function inspectRecord(r) {
       ${url
         ? `<audio controls src="${url}" style="width:100%;height:38px"></audio>`
         : r.driveFileId
-          ? `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="note" style="font-size:12.5px">正在從老師 Google Drive 載入原始錄音…</span>${r.driveViewUrl ? `<a class="btn btn-sm" href="${esc(r.driveViewUrl)}" target="_blank" rel="noopener">開啟 Drive 原檔 ↗</a>` : ""}</div>`
+          ? `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="note" style="font-size:12.5px">正在從遠端 Google Drive 載入原始錄音…</span>${r.driveViewUrl ? `<a class="btn btn-sm" href="${esc(r.driveViewUrl)}" target="_blank" rel="noopener">開啟 Drive 原檔 ↗</a>` : ""}</div>`
           : `<p class="note" style="margin:0">（重新整理頁面後本機暫存不保留原音，但當時的情緒成分與對話完整保存。）</p>`}
     </div>
     <div class="dual-mixer" style="margin-bottom:10px">

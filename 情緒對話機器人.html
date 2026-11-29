@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>全班教出來的小聆</title>
-<link rel="stylesheet" href="共用.css?v=4.26">
-<script src="雲端設定.js?v=4.26"></script>
-<script src="打字共同模型.js?v=4.26"></script>
-<script src="共用.js?v=4.26"></script>
-<script src="打字判讀.js?v=4.26"></script>
-<script src="共同模型.js?v=4.26"></script>
+<title>共同數據庫教出來的小聆</title>
+<link rel="stylesheet" href="共用.css?v=4.27">
+<script src="雲端設定.js?v=4.27"></script>
+<script src="打字共同模型.js?v=4.27"></script>
+<script src="共用.js?v=4.27"></script>
+<script src="打字判讀.js?v=4.27"></script>
+<script src="共同模型.js?v=4.27"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -396,13 +396,13 @@
     .msg-row { max-width:94%; }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.26">
+<link rel="stylesheet" href="編排.css?v=4.27">
 </head>
 <body class="line-page">
 
 <header class="top">
-  <div class="page-heading"><span class="page-step-badge" aria-hidden="true">④</span><div class="page-heading-copy"><h1>全班教出來的小聆</h1><span class="page-subtitle">大家的資料，教會了它什麼？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.26</span>
+  <div class="page-heading"><span class="page-step-badge" aria-hidden="true">④</span><div class="page-heading-copy"><h1>共同數據庫教出來的小聆</h1><span class="page-subtitle">大家的資料，教會了它什麼？</span></div></div>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.27</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html"><i data-ic="wave"></i> ① 聲音校準室</a>
     <a href="index.html"><i data-ic="mic"></i> ② 話中有話實驗</a>
@@ -459,12 +459,12 @@
               <section aria-labelledby="communityVoiceTitle">
                 <h2 id="communityVoiceTitle">○ 語音小聆</h2>
                 <div id="communityProgressMetrics" hidden></div>
-                <p id="communityProgressState" role="status">正在讀取全班進度…</p>
+                <p id="communityProgressState" role="status">正在讀取共同數據庫進度…</p>
               </section>
               <section aria-labelledby="communityTypingTitle">
                 <h2 id="communityTypingTitle">◇ 打字小聆</h2>
                 <div id="communityTypingMetrics" hidden></div>
-                <p id="communityTypingState" role="status">正在讀取全班打字進度…</p>
+                <p id="communityTypingState" role="status">正在讀取共同數據庫的打字進度…</p>
               </section>
             </div>
           </div>
@@ -1258,7 +1258,7 @@ function resetBotChat() {
       <div class="msg-col">
         <div class="bubble-line-wrap">
           <div class="bubble">
-            嗨！我是<b>小聆</b> 👋 直接按下「說話」或打字跟我聊聊都行——說話會依<b>語音聲調</b>、打字會依你的<b>打字節奏（按鍵停留・停頓・刪改）</b>，先回應你的內容，也會列出這一句的判讀線索。雲端收集開啟時，錄音、文字、節奏與回饋會送到老師的雲端，供改善判讀。
+            嗨！我是<b>小聆</b> 👋 直接按下「說話」或打字跟我聊聊都行——說話會依<b>語音聲調</b>、打字會依你的<b>打字節奏（按鍵停留・停頓・刪改）</b>，先回應你的內容，也會列出這一句的判讀線索。雲端收集開啟時，錄音、文字、節奏與回饋會送到遠端的共同數據庫，供改善判讀。
           </div>
           <div class="msg-meta"><span>${timeNow()}</span></div>
         </div>
@@ -1282,7 +1282,7 @@ function typingCommunityComparison(turn) {
   const left = turn.analysis.handwrittenProbs || turn.analysis.rhythmProbs;
   const base = TypingCommunityUI.baseline(rec.identity?.participantId);
   if (!base) return {left, right:null, reason:"先到 ③ 打字節奏站打平靜基準"};
-  if (!TypingCommunityModel.accepts(window.activeTypingCommunityModel)) return {left, right:null, reason:"全班資料還不夠"};
+  if (!TypingCommunityModel.accepts(window.activeTypingCommunityModel)) return {left, right:null, reason:"共同數據庫的資料還不夠"};
   const m = rec.metrics;
   if (m.pasted || m.keyCount < 8 || m.charCount <= 3) return {left, right:null, reason:"這筆是貼上的或太短，沒有足夠節奏線索"};
   const result = TypingCommunityModel.predict(window.activeTypingCommunityModel, m, base);
@@ -1295,8 +1295,8 @@ function renderCommunityComparison(turn) {
   const column = (title, probs, reason) => `<section><b>${title}</b>${probs ? EMOS.map(e =>
     `<div class="community-proportion"><span>${e}</span><b>${probs[e]}%</b><progress max="100" value="${probs[e]}" aria-label="${e}"></progress></div>`
   ).join("") : `<p>${esc(reason)}</p>`}</section>`;
-  return `<div class="community-comparison-grid">${column("手寫規則", result.left, "錄音品質不足，無法比較")}${column("全班資料", result.right, result.reason)}</div>
-    <p class="community-note">${typing ? "同一段打字、只比節奏線索" : "同一段聲音、只比語音線索"}；比例是線索占比，不是準確率。${result.reason === "全班資料還不夠" ? "目前沒有通過驗證的全班準則。" : ""}</p>`;
+  return `<div class="community-comparison-grid">${column("手寫規則", result.left, "錄音品質不足，無法比較")}${column("共同數據庫", result.right, result.reason)}</div>
+    <p class="community-note">${typing ? "同一段打字、只比節奏線索" : "同一段聲音、只比語音線索"}；比例是線索占比，不是準確率。${result.reason === "共同數據庫的資料還不夠" ? "目前沒有通過驗證的共同準則。" : ""}</p>`;
 }
 
 function updateCommunityEligibility(turn, record = { ...turn.rec.identity, ...turn.rec, acoustics: turn.rec.ac }) {
@@ -1307,7 +1307,7 @@ function updateCommunityEligibility(turn, record = { ...turn.rec.identity, ...tu
     el.textContent = result.eligible ? "✓ 這筆符合採用條件" : `✗ ${result.reason}`;
   } else {
     const result = VoiceCore.communityEligibility(record);
-    el.textContent = result.eligible ? "✓ 這筆符合採用條件，可用來建立全班準則" : `✗ 這筆不會被採用：${result.reason}`;
+    el.textContent = result.eligible ? "✓ 這筆符合採用條件，可用來建立共同準則" : `✗ 這筆不會被採用：${result.reason}`;
   }
 }
 
@@ -1347,7 +1347,7 @@ function renderTurnEmoAndReply(turn) {
     <div class="comp-legend">${legHtml}</div>
       </details>
     <details class="layout-turn community-comparison">
-      <summary>手寫規則 vs. 全班資料</summary>
+      <summary>手寫規則 vs. 共同數據庫</summary>
       <div data-community-comparison>${renderCommunityComparison(turn)}</div>
     </details>
     <p class="community-eligibility" data-community-eligibility role="status"></p>`;
@@ -1640,7 +1640,7 @@ function renderTypedTurnEmoAndReply(turn) {
   const strengthText = {
     weak: "弱，還沒有你平常的打字節奏可以比。",
     medium: analysis.hasSyncedBaseline ? "中，跟你同步過的個人打字基準比。" : "中，跟你這次對話前幾句比。",
-    strong: "強，用了全班準則和你的個人基準。"
+    strong: "強，用了共同準則和你的個人基準。"
   };
   cardEl.innerHTML = `
     ${blended.uncertain ? `<div><strong>說不準</strong><p class="typing-note">${blended.reason}</p></div>` : ""}
@@ -1660,7 +1660,7 @@ function renderTypedTurnEmoAndReply(turn) {
     <div class="comp-legend">${legHtml}</div>
     </details>${isShort ? hintHtml : ""}
     <details class="layout-turn community-comparison">
-      <summary>手寫規則 vs. 全班資料</summary>
+      <summary>手寫規則 vs. 共同數據庫</summary>
       <div data-community-comparison>${renderCommunityComparison(turn)}</div>
     </details>
     <details class="va-detail"><summary>回饋這次判讀</summary>
@@ -1749,7 +1749,7 @@ async function handleTextOnlySend(text) {
   $("chatFeed").scrollTop = $("chatFeed").scrollHeight;
 }
 
-// ===== 5. 麥克風錄音控制與全班試算表同步 =====
+// ===== 5. 麥克風錄音控制與共同數據庫同步 =====
 function syncWaveCanvas(c) {
   const dpr = window.devicePixelRatio || 1;
   const w = Math.max(90, Math.round(c.clientWidth || 110));
@@ -1907,7 +1907,7 @@ function renderCommunityMapSVG(map, width = 420) {
     <text x="${(left+right)/2}" y="252" text-anchor="middle">有合格資料的同學（位）</text>
     ${hasUnknown ? `<rect class="community-map-unknown-band" x="0" y="267" width="${w}" height="82" rx="8"/>
     <text x="10" y="287">還沒辦法驗證（未滿 10 位）</text>` : ""}
-    ${map.voice.state === "offline" ? `<text x="${(left+right)/2}" y="120" text-anchor="middle"><tspan x="${(left+right)/2}">目前沒有連線，</tspan><tspan x="${(left+right)/2}" dy="23">看不到全班進度</tspan></text>` : ""}
+    ${map.voice.state === "offline" ? `<text x="${(left+right)/2}" y="120" text-anchor="middle"><tspan x="${(left+right)/2}">目前沒有連線，</tspan><tspan x="${(left+right)/2}" dy="23">看不到共同數據庫進度</tspan></text>` : ""}
     ${points.map(p => `<g class="community-map-${p.key}"><path class="community-map-leader" d="M ${p.x} ${p.y} L ${p.lx} ${p.ly-5}"/></g>`).join("")}
     ${[...points].reverse().map(p => `<g class="community-map-${p.key}" data-map-point="${p.key}" data-state="${p.state}">${p.state === "active" ? shape(p, p.key === "voice" ? 11 : 14, "community-map-ring") : ""}${shape(p, p.key === "voice" ? 5 : 9, p.state === "unknown" ? "community-map-hollow" : "community-map-dot")}</g>`).join("")}
     ${points.map(p => `<text class="community-map-point-label community-map-${p.key}" data-map-label="${p.key}" x="${p.lx}" y="${p.ly}">${p.label}</text>`).join("")}

@@ -161,7 +161,7 @@ test('v4.21 第四句才用前三句當個人參考，同步個人基準則可�
   assert.match(first.cardEl.innerHTML,/同步過的個人打字基準/);
 });
 
-test('v4.21 通過驗收且適用本句的全班準則沿用舊混合與反差，並排仍顯示原始手寫規則', async () => {
+test('v4.21 通過驗收且適用本句的共同準則沿用舊混合與反差，並排仍顯示原始手寫規則', async () => {
   const {ctx,core,send} = harness();
   const turn = await send('太棒了謝謝你幫忙');
   ctx.activeTypingCommunityModel = {
@@ -186,7 +186,7 @@ test('v4.21 通過驗收且適用本句的全班準則沿用舊混合與反差�
     assert.equal(turn.analysis.modelVersion,'offline-test');
     assert.deepEqual(plain(turn.analysis.rhythmProbs),predicted);
     assert.equal(turn.analysis.handwrittenProbs['真心開心'],100);
-    assert.match(turn.cardEl.innerHTML,/線索強度：強，用了全班準則和你的個人基準/);
+    assert.match(turn.cardEl.innerHTML,/線索強度：強，用了共同準則和你的個人基準/);
   }
 });
 
@@ -304,10 +304,10 @@ test('v4.21 語音示範 20 段逐一比對 v4.20 的五類與十類字面比例
 test('v4.21 四頁版本、快取網址與筆數模板', () => {
   for (const file of ['index.html','語調情緒解析室.html','打字語氣測試.html','情緒對話機器人.html']) {
     const page = read(file);
-    assert.match(page,/id="verPill"[^>]*>v4\.26</);
+    assert.match(page,/id="verPill"[^>]*>v4\.27</);
     for (const [,url] of page.matchAll(/(?:src|href)="([^"]+\.(?:css|js)(?:\?[^"]*)?)"/g)) {
-      assert.match(url,/\?v=4\.26$/);
+      assert.match(url,/\?v=4\.27$/);
     }
-    if (['index.html','語調情緒解析室.html'].includes(file)) assert(page.includes('v4.26 · ${j.count} 筆'));
+    if (['index.html','語調情緒解析室.html'].includes(file)) assert(page.includes('v4.27 · ${j.count} 筆'));
   }
 });

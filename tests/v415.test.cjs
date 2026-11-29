@@ -74,7 +74,7 @@ for(const mode of ['preset','upload']) test(`② ${mode} 直接分析、不經�
   const h=harness();Object.assign(h.rec,{inputMode:mode,isPreset:mode==='preset'});
   assert.equal(Flow.current({calibrated:false,record:h.rec}),5);
   h.c.mountChatTurn(h.card,h.rec,{})(65,false);
-  assert.match(h.card.innerHTML,/不計入全班資料/);assert.doesNotMatch(h.card.innerHTML,/data-voice-correction/);
+  assert.match(h.card.innerHTML,/不計入共同數據庫/);assert.doesNotMatch(h.card.innerHTML,/data-voice-correction/);
   assert.equal(h.c.VoiceCore.communityEligibility(h.rec).eligible,false);
 });
 
