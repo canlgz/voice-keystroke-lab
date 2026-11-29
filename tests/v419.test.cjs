@@ -149,8 +149,9 @@ test('v4.19 實際 render 保留兩軌計數、既有狀態與本機輪數，移
   ctx.renderCommunityProgress(s, true, { status: s });
   assert.equal($('communityProgressSummary').textContent, '小聆現在的位置｜語音 1／10 位・打字 1／10 位');
   for (const id of ['communityProgressMetrics', 'communityTypingMetrics']) {
-    assert.match($(id).innerHTML, /1／10 位・2／50 筆/);
-    for (const count of ['開心 1', '平靜 0', '嘲諷 1', '生氣 0', '委屈 0']) assert($(id).innerHTML.includes(count));
+    const text = $(id).innerHTML.replace(/<[^>]+>/g,'');
+    assert.match(text, /1／10 位[\s\S]*2／50 筆/);
+    for (const count of ['開心1 筆', '平靜0 筆', '嘲諷1 筆', '生氣0 筆', '委屈0 筆']) assert(text.includes(count), count);
     assert.doesNotMatch($(id).innerHTML, /<progress/);
   }
   assert.equal($('communityProgressState').textContent, ctx.VoiceCore.communityProgress(s).text);
@@ -159,7 +160,7 @@ test('v4.19 實際 render 保留兩軌計數、既有狀態與本機輪數，移
   assert.match($('communityTypingCount').textContent, /已存 1 輪/);
   const panel = read('情緒對話機器人.html').split('<details class="community-progress"')[1].split('</details>')[0];
   assert.doesNotMatch(panel, /<progress|community-note|每種心情至少要 3 位同學/);
-  assert(panel.includes('進到右上角還要再過三關才啟用：滿 50 筆、每種語氣至少 3 位同學、每種語氣都不能太差。這是工程門檻，不是準確率保證。'));
+  assert(panel.includes('長條上的直線是門檻。人數、資料、考試三關都過，而且每種語氣都至少認得出 3 成，才會啟用。這是工程門檻，不是準確率保證。'));
 });
 
 test('v4.19 關閉按鈕與 Esc 收合、焦點回 summary；高度取聊天 70% 且不蓋輸入列', () => {
@@ -194,9 +195,9 @@ test('v4.19 關閉按鈕與 Esc 收合、焦點回 summary；高度取聊天 70%
 test('v4.19 四頁 ver-pill、筆數模板、每個靜態資源版本一致', () => {
   for (const file of ['index.html', '語調情緒解析室.html', '打字語氣測試.html', '情緒對話機器人.html']) {
     const html = read(file);
-    assert.match(html, /id="verPill"[^>]*>v4\.28<\/span>/);
+    assert.match(html, /id="verPill"[^>]*>v4\.29<\/span>/);
     assert.doesNotMatch(html, /\?v=4\.18|>v4\.18<|`v4\.18 ·/);
-    for (const resource of html.matchAll(/(?:src|href)="[^"?]+\.(?:js|css)\?v=([^"]+)"/g)) assert.equal(resource[1], '4.28');
-    if (file === 'index.html' || file === '語調情緒解析室.html') assert.match(html, /`v4\.28 · \$\{j.count\} 筆`/);
+    for (const resource of html.matchAll(/(?:src|href)="[^"?]+\.(?:js|css)\?v=([^"]+)"/g)) assert.equal(resource[1], '4.29');
+    if (file === 'index.html' || file === '語調情緒解析室.html') assert.match(html, /`v4\.29 · \$\{j.count\} 筆`/);
   }
 });

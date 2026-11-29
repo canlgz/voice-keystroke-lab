@@ -21,22 +21,64 @@ const fakeModel = { schema: CommunityModel.schema, version: 'synthetic-only',
 const status = (users, usableSamples, extra = {}) => ({ users, usableSamples,
   counts: Object.fromEntries(CommunityModel.labels.map(e => [e, usableSamples / 5])), passed: false, ...extra });
 
-test('位置圖白話說明：位於搬移節點內、預設收合並含六個小標', () => {
+test('位置圖不另加說明區塊；範圍列在搬移節點內，數字的意思寫在卡片上', () => {
   const html = fs.readFileSync(path.join(__dirname, '../情緒對話機器人.html'), 'utf8');
-  const start = html.indexOf('<div id="communityMapContent">');
-  assert(start >= 0);
-  let depth = 0, content = '';
-  for (const tag of html.slice(start).matchAll(/<\/?div\b[^>]*>/g)) {
-    depth += tag[0].startsWith('</') ? -1 : 1;
-    if (depth === 0) { content = html.slice(start, start + tag.index); break; }
-  }
-  const explain = content.match(/<details\b([^>]*\bclass="community-map-explain"[^>]*)>([\s\S]*?)<\/details>/);
-  assert(explain, '說明必須在 communityMapContent 內，才能隨位置圖搬移');
-  assert.doesNotMatch(explain[1], /\bopen(?:\s|=|$)/);
-  assert.match(content, /<p class="community-map-note">[^<]*<\/p>\s*<details class="community-map-explain">/);
-  assert.match(explain[2], /<summary>這張圖怎麼看？（方法與原理）<\/summary>/);
-  assert.deepEqual([...explain[2].matchAll(/<h3>([^<]+)<\/h3>/g)].map(m => m[1]),
-    ['這張圖在回答什麼', '圖怎麼看', '小聆怎麼長大', '小聆怎麼學', '怎麼考試', '要小心']);
+  assert.doesNotMatch(html, /community-map-explain|這張圖怎麼看/);
+  const content = html.slice(html.indexOf('<div id="communityMapContent">'), html.indexOf('<div class="line-feed"'));
+  for (const id of ['communityScopeLabel', 'communityScopeBtn', 'communityScopeSelect', 'communityScopeNote']) assert(content.includes(`id="${id}"`), id);
+  assert.match(content, /<select id="communityScopeSelect"[^>]*hidden/);
+  const card = html.slice(html.indexOf('function renderCommunityCard('), html.indexOf('let communityScope'));
+  for (const words of ['亂猜', '及格', '全對', '輪流留一位同學當考生', '不是「100 句對幾句」', '每種至少 3 成', '足跡']) assert(card.includes(words), words);
+  assert.doesNotMatch(card, /macro-F1|<progress/);
+});
+
+test('語音 GENERATED 鏡像與共同模型.js 完全一致；雲端只在統計裡多存足跡', () => {
+  const gas = fs.readFileSync(path.join(__dirname, '../雲端收集器_AppsScript.gs'), 'utf8');
+  const src = fs.readFileSync(path.join(__dirname, '../共同模型.js'), 'utf8');
+  assert.equal(gas.split('// BEGIN GENERATED COMMUNITY MODEL — source: 共同模型.js\n')[1].split('// END GENERATED COMMUNITY MODEL')[0], src + '\n');
+  assert.doesNotMatch(src, /\|\|=|&&=|\?\?=/);
+  assert.match(gas, /review\.history = history;/); assert.match(gas, /typingReview\.history = TypingCommunityModel\.footprints\(typingRecords\);/);
+});
+
+test('卡片資料：成績、每種語氣幾成與足跡；和現在同人數的那一步不重複', () => {
+  const history = [{ users: 10, samples: 50, macroF1: 0.5 }, { users: 11, samples: 55, macroF1: 0.62 }, { users: 12, samples: 60, macroF1: 0.6 }];
+  const s = status(12, 60, { passed: true, macroF1: 0.6, recall: [0.9, 0.8, 0.7, 0.6, 0.5], history });
+  const card = plain(core.communityCard(s, fakeModel, CommunityModel.accepts));
+  assert.deepEqual(card.trail, [{ x: 10, y: 0.5 }, { x: 11, y: 0.62 }]);
+  assert.equal(card.trend, 'down'); assert.equal(card.score, 0.6); assert.deepEqual(card.recall, [0.9, 0.8, 0.7, 0.6, 0.5]);
+  const up = core.communityCard({ ...s, macroF1: 0.7 }, fakeModel, CommunityModel.accepts);
+  assert.equal(up.trend, 'up');
+  assert.equal(core.communityCard({ ...s, macroF1: 0.625 }, fakeModel, CommunityModel.accepts).trend, 'flat');
+  // 舊服務沒有 history：不編造足跡，也不改變位置圖原本的資料形狀。
+  const old = core.communityCard(status(12, 60, { passed: true }), fakeModel, CommunityModel.accepts);
+  assert.equal(old.hasHistory, false); assert.equal(old.trail.length, 0); assert.equal(old.score, 0.68); assert.equal(old.trend, '');
+  assert.equal(core.communityCard(status(3, 12), null, CommunityModel.accepts).score, null);
+  assert.equal(core.communityCard(null, null, CommunityModel.accepts), null);
+  const map = core.communityMap(s, fakeModel, null, null, true);
+  assert.deepEqual(plain(map.voice.trail), [{ x: 10, y: 0.5 }, { x: 11, y: 0.62 }]);
+  assert.match(map.ariaLabel, /比上一步退步/);
+  assert.equal('trail' in core.communityMap(status(12, 60, { passed: true }), fakeModel, null, null, true).voice, false);
+});
+
+test('足跡：依時間重播、只回傳彙總數字，最多八步且最後一步等於現在', () => {
+  const L = CommunityModel.labels, recs = [];
+  let t = 0;
+  for (let u = 0; u < 24; u++) for (let k = 0; k < 5; k++) recs.push({ uid: `fp-${u}-${k}`, timestamp: new Date(1e12 + (t++) * 1000).toISOString(),
+    participantId: `fp-user-${u}`, inputMode: 'microphone', confirmedEmotion: L[k], emotionFeedback: 'fits', personalBaseline: base,
+    acoustics: { ...ac, meanF0: 170 * Math.pow(2, (k * 2 + Math.sin(u)) / 12), semitones: 4 + k * 3, tailSt: k * 2 - 4, pauseCount: k, envCv: 0.3 + k * 0.2 } });
+  const steps = CommunityModel.footprints(recs), now = CommunityModel.build(recs);
+  assert(steps.length >= 2 && steps.length <= 8);
+  assert.deepEqual(Object.keys(steps[0]), ['users', 'samples', 'macroF1', 'passed']);
+  assert.equal(steps[0].users, 10);
+  const last = steps[steps.length - 1];
+  assert.equal(last.users, now.users); assert.equal(last.samples, now.usableSamples); assert.equal(last.macroF1, Math.round(now.macroF1 * 1000) / 1000);
+  for (let i = 1; i < steps.length; i++) assert(steps[i].users > steps[i - 1].users);
+  assert.doesNotMatch(JSON.stringify(steps), /fp-|participantId|timestamp/);
+  // 打亂輸入順序結果相同；未滿 10 位沒有足跡。
+  assert.deepEqual(CommunityModel.footprints(recs.slice().reverse()), steps);
+  assert.deepEqual(CommunityModel.footprints(recs.slice(0, 40)), []);
+  assert.deepEqual(CommunityModel.footprints(null), []);
+  assert.equal(typeof require('../打字共同模型.js').footprints, 'function');
 });
 
 for (const [name, change, reason] of [
@@ -100,7 +142,7 @@ test('進度：已啟用使用模型的驗證統計，進度條最多填滿', ()
   const result = core.communityProgress(status(12, 60, { passed: true }), fakeModel);
   assert.equal(result.usersRatio, 1); assert.equal(result.samplesRatio, 1);
   assert.match(result.text, /已啟用/); assert.match(result.text, /12 位同學、60 筆/);
-  assert.match(result.text, /macro-F1）0\.68/); assert.match(result.text, /工程門檻不是準確率保證/);
+  assert.match(result.text, /留一位同學當考生，考出 0\.68 分（及格 0\.55）/); assert.doesNotMatch(result.text, /macro-F1/); assert.match(result.text, /工程門檻不是準確率保證/);
 });
 
 test('進度：離線或缺少公開統計時不回傳數字與過期共同數據庫進度', () => {
@@ -190,7 +232,7 @@ test('畫面流程：進度刷新、保留舊模型、斷線清除全班數字�
   scope.ClassroomCloud.fetchCommunityModel = async () => ({ ok: true, status: status(3, 12), model: null });
   await scope.refreshCommunityModel();
   assert.match($('communityProgressSummary').textContent, /小聆現在的位置｜語音 3／10 位・打字 —/);
-  assert.match($('communityProgressMetrics').innerHTML, /3／10 位・12／50 筆/);
+  assert.match($('communityProgressMetrics').innerHTML.replace(/<[^>]+>/g,''), /3／10 位[\s\S]*12／50 筆[\s\S]*還沒考/);
   assert.match($('communityMapChart').innerHTML, /data-state="unknown"/);
   assert.doesNotMatch($('communityProgressMetrics').innerHTML, /<progress/);
   assert.match($('communityTypingCount').textContent, /已存 2 輪/);

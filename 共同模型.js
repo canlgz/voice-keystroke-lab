@@ -75,11 +75,35 @@ var CommunityModel = (() => {
     return {...status,passed,macroF1,recall,reason:passed?"通過分使用者驗證":"跨使用者驗證未達發布門檻，保留既有模型。",
       model:passed?{schema,version:new Date().toISOString(),centroids:centroids(sampled),validation:{method:status.method,users:users.length,samples:sampled.length,macroF1,recall}}:null};
   }
+  // 足跡：照紀錄時間重播，每多幾位同學就重算一次驗證成績。只回傳彙總數字，不含任何個人資料。
+  // 後來才補的本人標註會算在原本那一筆的時間上，所以這是「用現在的標註回頭看」的近似。
+  function footprints(records, max) {
+    const limit=max>1?max:8,unique=new Map();
+    for(const r of records||[]) if(r&&r.uid) unique.set(r.uid,r);
+    const sorted=[...unique.values()].map((r,i)=>({r,i,t:Date.parse(r.timestamp)||0})).sort((a,b)=>a.t-b.t||a.i-b.i).map(o=>o.r);
+    const seen=new Set();let cuts=[];
+    sorted.forEach((r,i)=>{
+      if(!r.participantId||seen.has(r.participantId))return;
+      // 新同學出現前的那一刻是一步；未滿 10 位不可能驗證，不必算。
+      if(seen.size>=10)cuts.push(i);
+      seen.add(r.participantId);
+    });
+    cuts.push(sorted.length);
+    if(cuts.length>limit){const all=cuts;cuts=[];for(let k=0;k<limit;k++)cuts.push(all[Math.round(k*(all.length-1)/(limit-1))]);}
+    const steps=[];
+    for(const cut of [...new Set(cuts)]) {
+      const s=build(sorted.slice(0,cut));
+      if(!Number.isFinite(s.macroF1))continue;
+      const step={users:s.users,samples:s.usableSamples,macroF1:Math.round(s.macroF1*1000)/1000,passed:s.passed};
+      if(steps.length&&steps[steps.length-1].users===step.users)steps[steps.length-1]=step;else steps.push(step);
+    }
+    return steps;
+  }
   function accepts(model) {
     return model?.schema===schema && model.validation?.method==="leave-one-user-out" && model.validation.users>=10 && model.validation.samples>=50 && Number.isFinite(model.validation.macroF1) && model.validation.macroF1>=0.55 && model.validation.macroF1<=1 &&
       Array.isArray(model.validation.recall)&&model.validation.recall.length===5&&model.validation.recall.every(x=>Number.isFinite(x)&&x>=0.3&&x<=1)&&
       labels.every(k=>Array.isArray(model.centroids?.[k])&&model.centroids[k].length===scale.length&&model.centroids[k].every(Number.isFinite));
   }
-  return {labels,schema,features,predict,build,accepts};
+  return {labels,schema,features,predict,build,accepts,footprints};
 })();
 if(typeof module!=="undefined")module.exports=CommunityModel;

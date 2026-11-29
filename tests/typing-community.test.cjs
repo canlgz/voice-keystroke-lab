@@ -133,7 +133,7 @@ test('打字 GENERATED 鏡像完全一致；不含 GS 不接受的邏輯指定�
 });
 test('公開服務同時讀取兩套資料；語音欄位保持原樣且新增 typing，沒有原始紀錄',()=>{
  const h=service(syntheticUsers()),r=h.ctx.communityModelResponse_();
- assert.deepEqual(plain({ok:r.ok,model:r.model,status:r.status}),{ok:true,model:null,status:plain(require('../共同模型.js').build([]))});
+ assert.deepEqual(plain({ok:r.ok,model:r.model,status:r.status}),{ok:true,model:null,status:{...plain(require('../共同模型.js').build([])),history:[]}});
  assert(model.accepts(plain(r.typing.model)));assert.equal(r.typing.status.usableSamples,50);
  assert.deepEqual(h.reads,['② 話中有話（含④小聆語音）','① 聲音校準室','③ 打字節奏站（含④小聆打字）']);
  assert.doesNotMatch(JSON.stringify(r),/synthetic-|participantId|typedText/);
@@ -178,7 +178,7 @@ test('舊端點未更新：保留語音進度，打字沒有假數字或錯誤�
  const typing=model.build(syntheticUsers());
  ctx.ClassroomCloud.fetchCommunityModel=async()=>({ok:true,status:voice,typing:{status:typing,model:typing.model}});
  await ctx.refreshCommunityModel();assert.match($('communityProgressSummary').textContent,/打字 10／10 位/);
- assert.match($('communityTypingMetrics').innerHTML,/10／10 位・50／50 筆/);
+ assert.match($('communityTypingMetrics').innerHTML.replace(/<[^>]+>/g,''),/10／10 位[\s\S]*50／50 筆/);
  assert.doesNotMatch($('communityTypingMetrics').innerHTML,/<progress/);
  assert.match($('communityTypingState').textContent,/已啟用.*工程門檻不是準確率保證/);
  ctx.ClassroomCloud.fetchCommunityModel=async()=>{throw Error('offline');};await ctx.refreshCommunityModel();
@@ -205,11 +205,12 @@ test('③ 完成頁只顯示進度文字；舊服務不補數字',async()=>{
  const finish=html.slice(html.indexOf('function finishSimulation('),html.indexOf('// =====',html.indexOf('function finishSimulation(')));
  assert.match(finish,/這一輪.*筆符合採用條件/);assert.doesNotMatch(finish,/<progress|<canvas|<svg/);
 });
-test('升級初次讀取重建既有打字表；未 dirty 的語音模型與狀態不重建',()=>{
+test('升級初次讀取重建既有打字表；未 dirty 的語音模型與狀態不重建，只補上足跡',()=>{
  const voiceStatus={passed:true,users:10,usableSamples:50,reason:'existing'};
  const h=service(syntheticUsers(),{COMMUNITY_DIRTY:'',COMMUNITY_STATUS:JSON.stringify(voiceStatus),COMMUNITY_ACTIVE:'{"version":"existing-voice"}'});
  const r=h.ctx.communityModelResponse_();assert(model.accepts(plain(r.typing.model)));
- assert.deepEqual(h.reads,['③ 打字節奏站（含④小聆打字）']);assert.deepEqual(plain(r.status),voiceStatus);assert.equal(r.model.version,'existing-voice');
+ assert.deepEqual(h.reads,['② 話中有話（含④小聆語音）','① 聲音校準室','③ 打字節奏站（含④小聆打字）']);assert.deepEqual(plain(r.status),{...voiceStatus,history:[]});assert.equal(Array.isArray(r.typing.status.history),true);
+ const again=h.ctx.communityModelResponse_();assert.deepEqual(plain(again.status),{...voiceStatus,history:[]});assert.equal(r.model.version,'existing-voice');
 });
 test('fetchCommunityModel 原樣帶出 typing，舊回應保留缺欄位',async()=>{
  const src=read('共用.js'),start=src.indexOf('  async function fetchCommunityModel()'),end=src.indexOf('  async function fetchDriveAudioUrl',start);

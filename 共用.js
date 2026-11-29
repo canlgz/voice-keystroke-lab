@@ -1391,12 +1391,29 @@ document.addEventListener("DOMContentLoaded", () => {
     } else if (active) text = "已啟用共同準則。";
     if (active) {
       const v = activeModel.validation;
-      text += ` ${v.users} 位同學、${v.samples} 筆；留一同學驗證分數（macro-F1）${v.macroF1.toFixed(2)}。工程門檻不是準確率保證。`;
+      text += ` ${v.users} 位同學、${v.samples} 筆；輪流留一位同學當考生，考出 ${v.macroF1.toFixed(2)} 分（及格 0.55）。工程門檻不是準確率保證。`;
     }
     return { online: true, summary: `共同數據庫 → 判斷準則｜語音 ${status.users}／10 位・${status.usableSamples}／50 筆`, text,
       usersRatio: Math.min(1, status.users / 10), samplesRatio: Math.min(1, status.usableSamples / 50),
       users: status.users, usableSamples: status.usableSamples,
       counts: Object.fromEntries(CommunityModel.labels.map(e => [e, status.counts[e]])) };
+  }
+
+  // 位置圖卡片用的純資料：考試成績、每種語氣認得出幾成，以及足跡（只含人數與成績）。
+  function communityCard(status, model, accepts, readable = true) {
+    if (!readable || !status) return null;
+    const active = accepts(model);
+    const evaluated = Number.isFinite(status.macroF1);
+    const score = evaluated ? status.macroF1 : active ? model.validation.macroF1 : null;
+    const recall = evaluated ? (Array.isArray(status.recall) ? status.recall : null) : active ? model.validation.recall : null;
+    // 和現在同樣人數的那一步就是現在的位置，不重複算成足跡。
+    const trail = (Array.isArray(status.history) ? status.history : [])
+      .filter(s => s && Number.isFinite(s.users) && Number.isFinite(s.macroF1) && s.users !== status.users)
+      .map(s => ({ x: s.users, y: s.macroF1 }));
+    const last = trail[trail.length - 1];
+    const delta = score !== null && last ? score - last.y : null;
+    return { active, score, recall, trail, delta, hasHistory: Array.isArray(status.history),
+      trend: delta === null ? "" : delta >= 0.01 ? "up" : delta <= -0.01 ? "down" : "flat" };
   }
 
   // 純資料投影：沿用公開統計的可讀性檢查，不把未驗證當作零分。
@@ -1408,12 +1425,15 @@ document.addEventListener("DOMContentLoaded", () => {
       const active = accepts(model);
       const y = Number.isFinite(status.macroF1) ? status.macroF1
         : active ? model.validation.macroF1 : null;
-      return { x: status.users, y, state: active ? "active" : y === null ? "unknown" : "scored" };
+      const card = communityCard(status, model, accepts);
+      const point = { x: status.users, y, state: active ? "active" : y === null ? "unknown" : "scored" };
+      // 有足跡才帶出，沒有時維持原本的資料形狀。
+      return card.trail.length && y !== null ? { ...point, trail: card.trail, trend: card.trend } : point;
     };
     const voice = track(voiceStatus, voiceModel, voiceProgress.online, CommunityModel.accepts);
     const typed = track(typing?.status, typingModel, voiceProgress.online && typingProgress.online, TypingCommunityModel.accepts);
     const describe = (name, point, reason) => point.state === "offline" ? `${name}：${reason}。`
-      : `${name}：${point.x} 位同學，${point.y === null ? "還沒辦法驗證" : `驗證成績 ${point.y}`}${point.state === "active" ? "，已啟用" : ""}。`;
+      : `${name}：${point.x} 位同學，${point.y === null ? "還沒辦法驗證" : `驗證成績 ${point.y}`}${point.state === "active" ? "，已啟用" : ""}${point.trend ? `，比上一步${{ up: "進步", down: "退步", flat: "持平" }[point.trend]}` : ""}。`;
     return { voice, typing: typed, xMax: Math.max(12, voice.x || 0, typed.x || 0),
       ariaLabel: voiceProgress.online
         ? describe("語音小聆", voice) + describe("打字小聆", typed, typingProgress.text)
@@ -1436,6 +1456,7 @@ document.addEventListener("DOMContentLoaded", () => {
     communityEligibility,
     communityProgress,
     communityMap,
+    communityCard,
     communityComparison,
     sampleIdentity,
     CAL_SCRIPT_LINE: CAL_SCRIPT_LINES.join(""),
@@ -1651,7 +1672,7 @@ window.TypingCommunityUI = (() => {
     } else if (active) text = "已啟用共同打字準則。";
     if (active) {
       const v = model.validation;
-      text += ` ${v.users} 位同學、${v.samples} 筆；留一同學驗證分數（macro-F1）${v.macroF1.toFixed(2)}。工程門檻不是準確率保證。`;
+      text += ` ${v.users} 位同學、${v.samples} 筆；輪流留一位同學當考生，考出 ${v.macroF1.toFixed(2)} 分（及格 0.55）。工程門檻不是準確率保證。`;
     }
     return {online:true, summary:`打字 ${status.users}／10 位・${status.usableSamples}／50 筆`, text,
       users:status.users, usableSamples:status.usableSamples, counts:status.counts,

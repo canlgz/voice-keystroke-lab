@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>共同數據庫教出來的小聆</title>
-<link rel="stylesheet" href="共用.css?v=4.28">
-<script src="雲端設定.js?v=4.28"></script>
-<script src="打字共同模型.js?v=4.28"></script>
-<script src="共用.js?v=4.28"></script>
-<script src="打字判讀.js?v=4.28"></script>
-<script src="共同模型.js?v=4.28"></script>
+<link rel="stylesheet" href="共用.css?v=4.29">
+<script src="雲端設定.js?v=4.29"></script>
+<script src="打字共同模型.js?v=4.29"></script>
+<script src="共用.js?v=4.29"></script>
+<script src="打字判讀.js?v=4.29"></script>
+<script src="共同模型.js?v=4.29"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -396,13 +396,13 @@
     .msg-row { max-width:94%; }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.28">
+<link rel="stylesheet" href="編排.css?v=4.29">
 </head>
 <body class="line-page">
 
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">④</span><div class="page-heading-copy"><h1>共同數據庫教出來的小聆</h1><span class="page-subtitle">大家的資料，教會了它什麼？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.28</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.29</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html"><i data-ic="wave"></i> ① 聲音校準室</a>
     <a href="index.html"><i data-ic="mic"></i> ② 話中有話實驗</a>
@@ -453,6 +453,12 @@
       <div class="community-progress-body" id="mapOverlay">
         <div class="community-map-heading"><b>小聆現在的位置</b><button type="button" id="closeCommunityProgress" aria-label="關閉小聆位置圖">關閉</button></div>
         <div id="communityMapContent">
+          <div class="community-scope">
+            <span id="communityScopeLabel">共同模型範圍：全部課程</span>
+            <button type="button" id="communityScopeBtn" title="需要管理者通行碼">管理者選範圍</button>
+            <select id="communityScopeSelect" aria-label="共同模型範圍" hidden></select>
+          </div>
+          <p id="communityScopeNote" class="community-map-note" role="status" hidden></p>
           <div class="community-map-layout">
             <div id="communityMapChart" class="community-map-chart"></div>
             <div class="community-map-info">
@@ -468,53 +474,7 @@
               </section>
             </div>
           </div>
-          <p class="community-map-note">進到右上角還要再過三關才啟用：滿 50 筆、每種語氣至少 3 位同學、每種語氣都不能太差。這是工程門檻，不是準確率保證。</p>
-          <details class="community-map-explain">
-            <summary>這張圖怎麼看？（方法與原理）</summary>
-            <section>
-              <h3>這張圖在回答什麼</h3>
-              <p>小聆學到的判斷準則，能不能用在沒見過的同學身上？</p>
-            </section>
-            <section>
-              <h3>圖怎麼看</h3>
-              <ul>
-                <li>往右：資料來自越多位同學。未滿 10 位還不能驗證。</li>
-                <li>往上：拿沒看過的同學來考，考得越好。0.55 是及格線。</li>
-                <li>右上綠色區：人數夠、成績也及格。</li>
-                <li>圓點是語音小聆，菱形是打字小聆；外面多一圈代表已經啟用。</li>
-              </ul>
-            </section>
-            <section>
-              <h3>小聆怎麼長大</h3>
-              <ol>
-                <li>累積中：未滿 10 位同學，還不能驗證。</li>
-                <li>可以驗證：滿 10 位、50 筆，每種語氣至少 3 位同學。</li>
-                <li>啟用：成績達 0.55，而且每種語氣至少認得出三成。</li>
-              </ol>
-              <p>每次有新資料就重算。新成績不及格時，留著上一個及格的版本。</p>
-            </section>
-            <section>
-              <h3>小聆怎麼學</h3>
-              <ol>
-                <li>先跟自己比：每位同學先留一段平靜的樣子當基準，之後看的是「比你平常高多少、快多少」。</li>
-                <li>每種語氣算一個典型樣子：把大家的同一種語氣平均起來，每位同學份量一樣。</li>
-                <li>離誰最近就像誰：新的一句話，看它最接近哪一種語氣的典型樣子。</li>
-              </ol>
-              <p>語音看六項：音高、語速、音高起伏、句尾升降、停頓、音量起伏。打字看五項：打字速度、按鍵停留、節奏穩不穩、停頓、刪改多寡。</p>
-            </section>
-            <section>
-              <h3>怎麼考試</h3>
-              <p>先把一位同學的資料全部拿開，用其他人學，再來猜這位同學的每一句。每位同學輪流當一次考生，所以考的是「遇到新同學準不準」。</p>
-              <p>成績（macro-F1）是五種語氣各打一個分數再平均，全部猜同一種拿不到高分。亂猜大約 0.2，全對是 1。</p>
-            </section>
-            <section>
-              <h3>要小心</h3>
-              <ul>
-                <li>分數不是準確率：0.73 不代表 100 句對 73 句，只代表過了工程門檻。</li>
-                <li>共同數據庫裡如果有模擬或重複的資料，分數會比真實情況好看。</li>
-              </ul>
-            </section>
-          </details>
+          <p class="community-map-note">長條上的直線是門檻。人數、資料、考試三關都過，而且每種語氣都至少認得出 3 成，才會啟用。這是工程門檻，不是準確率保證。</p>
         </div>
       </div>
     </details>
@@ -1949,15 +1909,105 @@ function renderCommunityMapSVG(map, width = 420) {
     ${[0, 0.55, 1].map(y => `<line class="community-map-${y === 0.55 ? "threshold" : "grid"}" x1="${left}" y1="${py(y)}" x2="${right}" y2="${py(y)}"/><text x="${left-7}" y="${py(y)+5}" text-anchor="end">${y}</text>`).join("")}
     <path class="community-map-axis" d="M ${left} ${top} V ${bottom} H ${right}"/>
     <line class="community-map-threshold" x1="${px(10)}" y1="${top}" x2="${px(10)}" y2="${bottom}"/>
+    <line class="community-map-chance" x1="${left}" y1="${py(0.2)}" x2="${right}" y2="${py(0.2)}"/>
+    <text class="community-map-guide" x="${left+5}" y="${py(0.2)-4}">亂猜</text>
+    <text class="community-map-guide" x="${left+5}" y="${py(0.55)-4}">及格線</text>
     ${ticks.map(x => `<text x="${px(x)}" y="230" text-anchor="middle">${x === 10 ? "10 位" : x}</text>`).join("")}
     <text x="${(left+right)/2}" y="252" text-anchor="middle">有合格資料的同學（位）</text>
     ${hasUnknown ? `<rect class="community-map-unknown-band" x="0" y="267" width="${w}" height="82" rx="8"/>
     <text x="10" y="287">還沒辦法驗證（未滿 10 位）</text>` : ""}
     ${map.voice.state === "offline" ? `<text x="${(left+right)/2}" y="120" text-anchor="middle"><tspan x="${(left+right)/2}">目前沒有連線，</tspan><tspan x="${(left+right)/2}" dy="23">看不到共同數據庫進度</tspan></text>` : ""}
+    ${points.filter(p => p.trail && p.y !== null).map(p => `<g class="community-map-${p.key}" data-map-trail="${p.key}"><polyline class="community-map-trail" points="${[...p.trail.map(t => [px(t.x), py(t.y)]), [p.x, p.y]].map(t => `${t[0].toFixed(1)},${t[1].toFixed(1)}`).join(" ")}"/>${p.trail.map(t => `<circle class="community-map-step" cx="${px(t.x).toFixed(1)}" cy="${py(t.y).toFixed(1)}" r="3"/>`).join("")}</g>`).join("")}
     ${points.map(p => `<g class="community-map-${p.key}"><path class="community-map-leader" d="M ${p.x} ${p.y} L ${p.lx} ${p.ly-5}"/></g>`).join("")}
     ${[...points].reverse().map(p => `<g class="community-map-${p.key}" data-map-point="${p.key}" data-state="${p.state}">${p.state === "active" ? shape(p, p.key === "voice" ? 11 : 14, "community-map-ring") : ""}${shape(p, p.key === "voice" ? 5 : 9, p.state === "unknown" ? "community-map-hollow" : "community-map-dot")}</g>`).join("")}
     ${points.map(p => `<text class="community-map-point-label community-map-${p.key}" data-map-label="${p.key}" x="${p.lx}" y="${p.ly}">${p.label}</text>`).join("")}
   </svg>`;
+}
+
+// 位置圖旁的卡片：三關各一條量尺、五種語氣各一條長條、最後一行足跡。數字的意思直接寫在旁邊。
+function renderCommunityCard(data, card) {
+  const pct = x => `${Math.max(0, Math.min(100, x * 100)).toFixed(1)}%`;
+  const gate = (name, value, need, unit) => {
+    const max = Math.max(value, need * 1.6);
+    return `<div class="cm-gate" data-pass="${value >= need}"><span class="cm-name">${name}</span>
+      <span class="cm-bar" aria-hidden="true"><i style="width:${pct(value / max)}"></i><b style="left:${pct(need / max)}"></b></span>
+      <span class="cm-val"><b>${value}</b>／${need} ${unit}</span></div>`;
+  };
+  const scored = card.score !== null;
+  const score = scored ? `<div class="cm-gate" data-pass="${card.score >= 0.55}"><span class="cm-name">考試</span>
+      <span class="cm-bar cm-score" aria-hidden="true"><i style="width:${pct(card.score)}"></i><em style="left:20%"></em><b style="left:55%"></b></span>
+      <span class="cm-val"><b>${card.score.toFixed(2)}</b>／0.55 分</span></div>
+    <div class="cm-scale" aria-hidden="true"><span style="left:20%">亂猜</span><span style="left:55%">及格</span><span style="left:100%">全對</span></div>
+    <p class="cm-hint">考法：輪流留一位同學當考生，用其他人教出的準則來猜他的每一句。0.2 大約是亂猜，1 是全對；這個分數不是「100 句對幾句」。</p>`
+    : `<div class="cm-gate" data-pass="false"><span class="cm-name">考試</span>
+      <span class="cm-bar cm-score" aria-hidden="true"><em style="left:20%"></em><b style="left:55%"></b></span>
+      <span class="cm-val">還沒考</span></div>
+    <p class="cm-hint">人數和資料都夠了才考試：輪流留一位同學當考生，用其他人教出的準則來猜他。</p>`;
+  const shortNames = ["開心", "平靜", "嘲諷", "生氣", "委屈"];
+  const maxCount = Math.max(1, ...EMOS.map(e => data.counts[e]));
+  const emos = EMOS.map((e, i) => {
+    const r = card.recall ? card.recall[i] : null;
+    return r === null
+      ? `<div class="cm-emo"><span class="cm-name">${shortNames[i]}</span><span class="cm-bar" aria-hidden="true"><i style="width:${pct(data.counts[e] / maxCount)}"></i></span><span class="cm-val">${data.counts[e]} 筆</span></div>`
+      : `<div class="cm-emo" data-pass="${r >= 0.3}"><span class="cm-name">${shortNames[i]}</span><span class="cm-bar" aria-hidden="true"><i style="width:${pct(r)}"></i><b style="left:30%"></b></span><span class="cm-val"><b>${Math.round(r * 10)} 成</b>・${data.counts[e]} 筆</span></div>`;
+  }).join("");
+  const steps = card.trail.slice(-3).map(t => `${t.x} 位 ${t.y.toFixed(2)}`);
+  const trendText = { up: "↑ 比上一步進步", down: "↓ 比上一步退步", flat: "→ 和上一步差不多" }[card.trend];
+  const trail = !scored ? ""
+    : card.trail.length ? `<p class="cm-trail" data-trend="${card.trend}"><span class="cm-name">足跡</span>${card.trail.length > 3 ? "… → " : ""}${steps.join(" → ")} → <b>現在 ${data.users} 位 ${card.score.toFixed(2)}</b><em>${trendText}${card.trend === "flat" ? "" : ` ${Math.abs(card.delta).toFixed(2)}`}</em></p>`
+    : `<p class="cm-trail"><span class="cm-name">足跡</span>${card.hasHistory ? "目前只有這一步，等更多同學加入，就看得出進步還是退步。" : "雲端服務更新後，才看得到之前走過的位置。"}</p>`;
+  return `<div class="cm-gates">${gate("同學", data.users, 10, "位")}${gate("資料", data.usableSamples, 50, "筆")}${score}</div>
+    <p class="cm-title">${card.recall ? "五種語氣，各認得出幾成（每種至少 3 成）" : "五種語氣，各收到幾筆"}</p>
+    <div class="cm-emos">${emos}</div>${trail}`;
+}
+
+let communityScope = null, communityScopeRecords = null;
+function updateCommunityScopeLabel() {
+  $("communityScopeLabel").textContent = communityScope
+    ? `共同模型範圍：只用「${communityScope.code}」（只在這台裝置，重新整理後回到全部）`
+    : "共同模型範圍：全部課程";
+}
+const recordClassCode = r => String(r?.classCode || "").trim() || "（沒有課程代碼）";
+// 只在管理者這台裝置上，用指定課程的資料重算共同模型；算法和雲端同一份。
+function applyCommunityScope(code) {
+  if (!code || !communityScopeRecords) {
+    communityScope = null;
+    window.activeCommunityModel = null; window.activeTypingCommunityModel = null;
+    return refreshCommunityModel();
+  }
+  const build = (Model, rows) => {
+    const picked = rows.filter(r => recordClassCode(r) === code);
+    const review = Model.build(picked);
+    const model = review.passed && Model.accepts(review.model) ? review.model : null;
+    delete review.model;
+    review.history = Model.footprints(picked);
+    return { status: review, model };
+  };
+  communityScope = { code, voice: build(CommunityModel, communityScopeRecords.voice), typing: build(TypingCommunityModel, communityScopeRecords.typing) };
+  return refreshCommunityModel();
+}
+async function loadCommunityScopeChoices() {
+  const btn = $("communityScopeBtn"), note = $("communityScopeNote"), select = $("communityScopeSelect");
+  btn.disabled = true; note.hidden = false; note.textContent = "正在讀取各課程的資料…";
+  try {
+    const pin = ClassroomCloud.ensureAdminPin(false);
+    if (!pin) throw new Error("已取消輸入通行碼。");
+    const [voice, typing, prosody] = await Promise.all(["voice", "typing", "prosody"].map(b => ClassroomCloud.pullClassRecords(b, "", pin)));
+    communityScopeRecords = { voice: [...voice, ...prosody], typing };
+    const people = new Map();
+    for (const r of [...communityScopeRecords.voice, ...typing]) {
+      const code = recordClassCode(r);
+      if (!people.has(code)) people.set(code, new Set());
+      if (r?.participantId) people.get(code).add(r.participantId);
+    }
+    select.replaceChildren(new Option("全部課程（雲端共同模型）", ""),
+      ...[...people].sort((a, b) => b[1].size - a[1].size).map(([code, set]) => new Option(`${code}（${set.size} 位）`, code)));
+    select.value = communityScope && people.has(communityScope.code) ? communityScope.code : "";
+    select.hidden = false; btn.textContent = "重新讀取課程";
+    note.textContent = `讀到 ${people.size} 個課程代碼。選一個，位置圖和這台裝置上的小聆就只用那個課程的資料。`;
+  } catch (e) {
+    note.textContent = `讀取未完成：${e.message}`;
+  } finally { btn.disabled = false; }
 }
 
 let latestCommunityMap = null;
@@ -2006,13 +2056,16 @@ function renderCommunityProgress(status, online, typing) {
   $("communityModelStatus").textContent = progress.text;
   $("communityTypingState").textContent = typingProgress.text;
   $("communityTypingState").title = typingProgress.text;
-  const shortNames = ["開心", "平靜", "嘲諷", "生氣", "委屈"];
-  for (const [id, data] of [["communityProgressMetrics", progress], ["communityTypingMetrics", typingProgress]]) {
+  const cards = [
+    ["communityProgressMetrics", progress, VoiceCore.communityCard(status, window.activeCommunityModel, CommunityModel.accepts, progress.online)],
+    ["communityTypingMetrics", typingProgress, VoiceCore.communityCard(typing?.status, window.activeTypingCommunityModel, TypingCommunityModel.accepts, typingProgress.online)]
+  ];
+  for (const [id, data, card] of cards) {
     const metrics = $(id);
     metrics.hidden = !data.online;
-    metrics.innerHTML = data.online ? `<p class="community-map-totals">${data.users}／10 位・${data.usableSamples}／50 筆</p>
-      <div class="community-counts">${EMOS.map((e, i) => `<span>${shortNames[i]} ${data.counts[e]}</span>`).join("")}</div>` : "";
+    metrics.innerHTML = data.online ? renderCommunityCard(data, card) : "";
   }
+  updateCommunityScopeLabel();
   updateCommunityTypingCount();
   for (const turn of botTurns) {
     if (turn.modality === "typing") {
@@ -2025,6 +2078,11 @@ function renderCommunityProgress(status, online, typing) {
 }
 
 async function refreshCommunityModel() {
+  if (communityScope) {
+    window.activeCommunityModel = communityScope.voice.model;
+    window.activeTypingCommunityModel = communityScope.typing.model;
+    return renderCommunityProgress(communityScope.voice.status, true, communityScope.typing);
+  }
   try {
     const data = await ClassroomCloud.fetchCommunityModel();
     if (data.ok && CommunityModel.accepts(data.model)) window.activeCommunityModel = data.model;
@@ -2033,6 +2091,8 @@ async function refreshCommunityModel() {
   } catch(e) { renderCommunityProgress(null, false); }
 }
 $("refreshCommunityBtn").onclick = refreshCommunityModel;
+$("communityScopeBtn").onclick = loadCommunityScopeChoices;
+$("communityScopeSelect").onchange = e => applyCommunityScope(e.target.value);
 initCommunityMapPanel();
 const chatLayoutQuery = window.matchMedia("(min-width: 1180px)");
 chatLayoutQuery.addEventListener("change", event => setChatLayout(event.matches));
