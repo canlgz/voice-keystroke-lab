@@ -97,7 +97,7 @@
 
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">⓪</span><div class="page-heading-copy"><h1>直接問 AI</h1><span class="page-subtitle">AI 聽得出、看得出你的心情嗎？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.45</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.46</span>
   <nav class="tabs" aria-label="實驗五支線切換">
     <a href="直接問AI.html" aria-current="page"><i data-ic="ear"></i> ⓪ 直接問 AI</a>
     <a href="語調情緒解析室.html"><i data-ic="wave"></i> ① 聲音校準室</a>
@@ -118,7 +118,7 @@
 <main class="direct">
 
 <p class="lead">同學，先什麼都不教它。說一句話，或打一句話，看現成的 AI 會怎麼猜、怎麼回你。</p>
-<p class="small">這一頁不存檔：錄音和打的字會經過老師的雲端服務轉給 AI 判斷這一次，不進試算表，也不進共同數據庫。</p>
+<p class="small">你說的話和打的字，只會經過老師的雲端服務送給 AI 判斷這一次，不會被存下來。</p>
 <div class="gate wait" id="gate" role="status"><span id="gateText">正在確認這一頁能不能用…</span><button type="button" id="gateRetry" hidden>再試一次</button></div>
 
 <fieldset id="stage" disabled>
@@ -150,22 +150,26 @@
 
 <p class="msg" id="status" role="status"></p>
 
-<div id="result" hidden>
-  <h2><b>2</b>辨識：AI 猜你的心情</h2>
+<h2 id="step2"><b>2</b>辨識：AI 猜你的心情</h2>
+<p class="small" id="empty2">送出一句話之後，這裡會出現 AI 猜的主要情緒、次要情緒，和五種情緒各佔幾成。</p>
+<div id="out2" hidden>
   <p class="heard" id="heard"></p>
   <p class="verdict" id="verdict"></p>
   <div class="bars" id="bars"></div>
-  <p class="small">這些百分比是模型自己報的把握，不是準確率。</p>
+  <p class="small">這些百分比是 AI 自己報的把握，不是準確率。</p>
   <ul class="cues" id="cues"></ul>
   <div class="facts" id="facts"></div>
+</div>
 
-  <h2><b>3</b>回應：AI 照這個心情回你</h2>
+<h2><b>3</b>回應：AI 照這個心情回你</h2>
+<p class="small" id="empty3">AI 會照它猜到的心情回你一段話，出現在這裡。</p>
+<div id="out3" hidden>
   <p class="reply" id="reply"></p>
-  <p class="small">它猜對了嗎？回得貼切嗎？記住這個感覺，再去 <a href="情緒對話機器人.html">④ 小聆</a> 說同一句話比比看。</p>
+  <p class="small">它猜對了嗎？回得貼切嗎？先記住這個感覺。走完 ① ② ③ ④ 之後，回來用同一句話再試一次。</p>
 </div>
 
 <h2><b>A</b>情意運算是什麼</h2>
-<p>情意運算（Affective Computing）是 1990 年代由麻省理工學院的 Rosalind Picard 提出的研究方向：讓電腦能<strong>感測</strong>人的情緒線索、<strong>辨識</strong>那可能是什麼情緒，再<strong>回應</strong>得合適一點。你剛剛在上面做的 1、2、3，就是這三步。</p>
+<p>情意運算（Affective Computing）是 1990 年代由麻省理工學院的 Rosalind Picard 提出的研究方向：讓電腦能<strong>感測</strong>人的情緒線索、<strong>辨識</strong>那可能是什麼情緒，再<strong>回應</strong>得合適一點。這一頁上面的 1、2、3，就是照這三步排的。</p>
 <figure>
 <div class="scroll"><svg viewBox="0 0 780 200" role="img" aria-label="情意運算的三個步驟：感測、辨識、回應，回應之後人又有新的反應">
   <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5b6472"/></marker></defs>
@@ -173,7 +177,7 @@
   <g class="arrow"><path d="M244 76H274" marker-end="url(#ah)"/><path d="M504 76H534" marker-end="url(#ah)"/><path d="M650 132V166H130V134" marker-end="url(#ah)"/></g>
   <g class="t-title"><text x="40" y="58">1　感測</text><text x="300" y="58">2　辨識</text><text x="560" y="58">3　回應</text></g>
   <g class="t-body"><text x="40" y="86">收下聲音、表情、按鍵</text><text x="300" y="86">猜是哪一種情緒</text><text x="560" y="86">照情緒調整怎麼回</text></g>
-  <g class="t-note"><text x="40" y="110">這一頁：錄音、按鍵時間</text><text x="300" y="110">這一頁：主、副情緒與佔比</text><text x="560" y="110">這一頁：AI 回你的那句話</text>
+  <g class="t-note"><text x="40" y="110">這一頁：錄音、按鍵時間</text><text x="300" y="110">這一頁：主要、次要情緒和比例</text><text x="560" y="110">這一頁：AI 回你的那句話</text>
   <text x="390" y="188" text-anchor="middle">人聽了回應，又有新的反應，再回到第 1 步</text></g>
 </svg></div>
 <figcaption>三步裡最難的是第 2 步：機器看不到你的心情，只能從外面的線索去推。</figcaption>
@@ -204,14 +208,16 @@
   <tr><td>停頓</td><td>句子中間停幾次、停多久</td><td>多：猶豫、話中有話</td><td>換氣</td></tr>
   <tr><td>音色</td><td>緊繃、沙啞、帶不帶笑</td><td>緊繃：生氣</td><td>感冒、麥克風不好</td></tr>
 </table>
+<p>這些線索要<strong>和你自己平常的聲音比</strong>才有意義：天生聲音高的人，不是一直在開心。這一頁的 AI 沒聽過你平常怎麼講話。</p>
+<p>機器用這些線索的方式有兩種：</p>
 <div class="why">
   <section>
-    <h3>老方法：先量再分類</h3>
-    <p>人先決定要量哪些線索（像上面那張表），算成數字，再用一批「已經標好情緒」的錄音教機器分類。① 和 ② 走的是這條路，而且會先量你平常的聲音來比。</p>
+    <h3>傳統做法：先量再分類</h3>
+    <p>人先決定要量哪些線索（像上面那張表），算成數字，再用一批「已經標好情緒」的錄音教機器分類。後面的 ① 和 ② 走的是這條路，而且會先量你平常的聲音來比。</p>
   </section>
   <section>
-    <h3>這一頁：整段交給大模型</h3>
-    <p>錄音被切成很短的小段，每一段變成一串數字，和字的意思一起交給模型。它在訓練時聽過大量人聲，自己學到「聲音長這樣時，人們多半怎麼形容」。它是在比對像不像聽過的樣子。</p>
+    <h3>這一頁：整段交給 AI</h3>
+    <p>錄音被切成很短的小段，每一段變成一串數字，和字的意思一起交給 AI。它在訓練時聽過大量人聲，自己學到「聲音長這樣時，人們多半怎麼形容」。它是在比對像不像聽過的樣子。</p>
   </section>
 </div>
 
@@ -241,35 +247,25 @@
 </table>
 <p>請注意中間那一欄寫的都是「變短、變多、變大」，意思是<strong>和你自己平常比起來</strong>有變化。打得慢本身不代表難過；比你平常慢，才算一條線索。這一頁的 AI 沒有你平常的資料，也沒有真的看你打字；是網頁把按鍵時間量成數字，再用文字告訴它。</p>
 
-<div class="limit">
-  <strong>兩種都只是推測。</strong>聲音和打字留下的是「身體和手的狀態」，不是心情本身。同樣的線索可以來自很多原因，所以研究上從節奏猜情緒，比用節奏辨識「是誰在打字」弱很多。
-</div>
-
 <h2><b>D</b>為什麼後面還有 ①②③④</h2>
-<p>這一頁是<strong>對照組</strong>：什麼都不教，看現成的 AI 能做到哪裡。你剛剛應該已經發現它缺了幾樣東西。後面四站每一站補上一樣，最後再回來比。</p>
+<div class="limit">
+  <strong>上面兩種都只是推測。</strong>聲音和打字留下的是「身體和手的狀態」，不是心情本身，同樣的線索可以來自很多原因。所以從節奏猜情緒，比用節奏辨識「是誰在打字」弱很多。
+</div>
+<p>這一頁的 AI 不一定猜得準，因為它缺了四樣東西。後面四站每一站補上一樣，所以這一頁是<strong>對照組</strong>：先看什麼都不教的 AI 能做到哪裡，走完四站再回來比。</p>
 <ol class="steps">
   <li><a class="badge" href="語調情緒解析室.html">①</a><div><h3>聲音校準室</h3>
-    <p class="lack">⓪ 缺的：它不認識你，分不出「你本來就大聲」和「你在生氣」。</p>
+    <p class="lack">這一頁缺的：AI 不認識你，分不出「你本來就大聲」和「你在生氣」。</p>
     <p>這一站補的：先錄下你平常的聲音，之後都拿你自己來比。</p></div></li>
   <li><a class="badge" href="index.html">②</a><div><h3>話中有話實驗</h3>
-    <p class="lack">⓪ 缺的：沒有人知道你真正想表達什麼，AI 猜對猜錯無從檢查。</p>
+    <p class="lack">這一頁缺的：沒有人知道你真正想表達什麼，AI 猜對猜錯無從檢查。</p>
     <p>這一站補的：你照指定的心情說，再親自校正機器的答案，於是有了標準答案。</p></div></li>
   <li><a class="badge" href="打字語氣測試.html">③</a><div><h3>打字節奏站</h3>
-    <p class="lack">⓪ 缺的：打字也一樣，不知道你平常多快，慢不一定是難過。</p>
+    <p class="lack">這一頁缺的：打字也一樣，不知道你平常多快，慢不一定是難過。</p>
     <p>這一站補的：先量你平常怎麼打，再照不同心情打同樣的句子，自己校正。</p></div></li>
   <li><a class="badge" href="情緒對話機器人.html">④</a><div><h3>小聆</h3>
-    <p class="lack">⓪ 缺的：教它的資料是模型公司的，我們看不到，也改不了。</p>
-    <p>這一站補的：用全班在 ①②③ 留下、通過檢查的資料教出一個小聆，依據都攤開。再拿同一句話回來和 ⓪ 比。</p></div></li>
+    <p class="lack">這一頁缺的：教 AI 的資料是別人公司的，我們看不到，也改不了。</p>
+    <p>這一站補的：用全班在 ① ② ③ 留下、通過檢查的資料教出一個小聆，它用了哪些依據都看得到。</p></div></li>
 </ol>
-
-<h2><b>↔</b>和 ④ 小聆差在哪</h2>
-<table>
-  <tr><th></th><th>⓪ 這一頁</th><th>④ 小聆</th></tr>
-  <tr><td>認識你嗎</td><td>不認識，第一次聽就猜</td><td>先在 ① 量過你平常的聲音和打字</td></tr>
-  <tr><td>誰教它的</td><td>模型公司的大量資料，看不到內容</td><td>同學在 ②③ 自己錄、自己校正的資料</td></tr>
-  <tr><td>看得到依據嗎</td><td>只有它自己寫的理由</td><td>量到的數字和採用條件都攤開</td></tr>
-  <tr><td>你的資料去哪</td><td>只轉給 AI 判斷這一次，不留</td><td>合格的會進共同數據庫</td></tr>
-</table>
 
 <details class="teacher" id="teacher">
   <summary>老師設定</summary>
@@ -325,6 +321,7 @@ async function cloud(payload) {
   return j;
 }
 
+function showOut(on) { for (const id of ["out2", "out3"]) $(id).hidden = !on; for (const id of ["empty2", "empty3"]) $(id).hidden = on; }
 function setStatus(text, isErr) { $("status").textContent = text; $("status").className = "msg" + (isErr ? " err" : ""); }
 
 // 這一頁現在能不能用：開放中才解鎖輸入區
@@ -332,7 +329,7 @@ function applyState(s) {
   const ready = Boolean(s && s.enabled && s.hasKey);
   $("stage").disabled = !ready;
   $("gate").hidden = ready; $("gate").className = "gate"; $("gateRetry").hidden = true;
-  if (!ready) $("result").hidden = true;
+  if (!ready) showOut(false);
   if (!ready) $("gateText").textContent =!s.hasKey ? "老師還沒有放金鑰，這一頁暫時不能用。" : "老師目前關閉了這一頁。";
   $("tState").textContent = `現在：${ready ? "開放中，同學可以用" : s.enabled ? "還不能用（沒有金鑰）" : "已關閉"}；金鑰：${s.hasKey ? "已儲存" : "沒有"}。`;
 }
@@ -384,8 +381,8 @@ function showResult(kind, r, factsHtml) {
   const litLine = lit ? `只看字面的話，它會猜「${esc(lit)}」${lit === top.e ? "，和上面一樣。" : `；加上${kind === "voice" ? "語氣" : "打字節奏"}之後改成「${esc(top.e)}」。`}` : "";
   $("facts").innerHTML = [litLine, factsHtml].filter(Boolean).join("<br>") + mineViz(kind);
   $("reply").textContent = r.reply || "（它沒有回話）";
-  $("result").hidden = false;
-  $("result").scrollIntoView({ behavior:"smooth", block:"start" });
+  showOut(true);
+  $("step2").scrollIntoView({ behavior:"smooth", block:"start" });
 }
 
 // 把「機器收到的」畫出來：聲音畫大小起伏，打字畫每一次按鍵落在什麼時間
@@ -411,14 +408,14 @@ function mineViz(kind) {
 async function run(kind, payload, factsHtml) {
   if (busy) return;
   busy = true; $("voiceSend").disabled = $("typeSend").disabled = true;
-  $("result").hidden = true; // 不留上一次的結果，免得出錯時被誤認成這一次的
+  showOut(false); // 不留上一次的結果，免得出錯時被誤認成這一次的
   setStatus(kind === "voice" ? "AI 正在聽…" : "AI 正在看…");
   try {
     const j = await cloud({ action:"direct_ai", kind, ...payload });
     showResult(kind, j.result, factsHtml);
     setStatus("");
   } catch (e) {
-    $("result").hidden = true; setStatus("沒有成功：" + e.message, true);
+    showOut(false); setStatus("沒有成功：" + e.message, true);
     if (e.code === "off" || e.code === "nokey") refreshState(); // 老師中途關掉了
   }
   busy = false; $("voiceSend").disabled = $("typeSend").disabled = false;
