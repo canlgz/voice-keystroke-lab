@@ -86,8 +86,17 @@
           <div class="chat-range-scale"><span data-initial-marker>一開始</span></div>
         </div>
         <button type="button" class="text-button" data-reset-weight hidden>回到一開始的比例</button>
-        <p>只會改變中間那一格『照機器聽到的語氣』的回覆。你自己的校正不會變。</p>
-        <p data-weight-unavailable ${rec.hasLexical ? 'hidden' : ''}>補上你說的話，才能比較字面與語氣</p>
+        <div class="chat-mix-scroll" role="region" aria-label="字面與語氣佔比對照表，可左右捲動" tabindex="0">
+          <table class="chat-mix-table" data-mix-table>
+            <caption class="sr-only">五種情緒的字面、目前混合比例與語氣線索佔比</caption>
+            <colgroup><col class="mix-emotion"><col class="mix-endpoint"><col class="mix-current"><col class="mix-endpoint"></colgroup>
+            <thead><tr><th scope="col">情緒</th><th scope="col">只看字面</th><th scope="col" class="mix-current">現在這個比例</th><th scope="col">只聽語氣</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p data-mix-note><span data-weight-unavailable ${rec.hasLexical ? 'hidden' : ''}>補上你說的話，才能比較字面與語氣</span><span data-mix-formula></span></p>
+        <p>占比是線索，不是準確率，也不是心情的定論。</p>
+        <p>拉動只會改變上面『現在這個比例』那一欄，和中間那一格『照機器聽到的語氣』的回覆。你自己的校正不會變。</p>
       </section><p data-conflict></p>
 
       <h4>跟自己平常比</h4><div class="chat-three" data-baseline-comparison></div>

@@ -294,11 +294,11 @@ test('② 實際融合0／65／100：第2格按融合主判，字面與校正固
   }
 });
 
-test('v4.16 拉桿保留三格語氣摘要、線索圖、依據與採用條件，只更新中間回覆和結論',()=>{
+test('v4.36 拉桿保留起始摘要、自己校正與採用條件；線索圖和依據可即時更新',()=>{
   const h=harness();Object.assign(h.rec,{emotionFeedback:'fits',confirmedEmotion:'放棄委屈'});
   h.c.mountChatTurn(h.card,h.rec,{})(65,false);
   const fixed=['[data-literal-reply]','[data-confirmed-reply]','[data-conclusion]','[data-agreement]',
-    '[data-mini-bars]','[data-evidence]','[data-community-eligibility]'];
+    '[data-community-eligibility]'];
   const before=fixed.map(s=>[h.node(s).innerHTML,h.node(s).textContent]);
   const eligibility=h.c.VoiceCore.communityEligibility(h.rec);
   h.node('[data-turn-range]').oninput({target:{value:'100'}});
