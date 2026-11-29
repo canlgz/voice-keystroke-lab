@@ -43,7 +43,17 @@ function service(branches={},initial={},failSnapshot=false) {
  return {ctx,props,sheets,ss,moves,get:p=>JSON.parse(ctx.doGet({parameter:p}).text),advance:ms=>{now+=ms;},review:()=>{props.set('COMMUNITY_DIRTY','1');props.delete('COMMUNITY_REVIEW_AT');return ctx.communityModelResponse_();},released:()=>released,
   replace:(branch,records)=>{const rows=sheets.get(names[branch]).rows;rows.splice(1,rows.length,...records.map(r=>[r.classCode||'',JSON.stringify(r)]));}};
 }
-test('v4.34 isSimulated 只認課程前綴；isHoldout FNV-1a 決定性、約20%、瀏覽器與 GS 相同',()=>{
+test('isSimulated 也認代稱前綴：課程代碼不是 AI模擬 開頭、代稱是的也算模擬',()=>{
+ const c={};vm.createContext(c);vm.runInContext(gas,c);
+ for(const M of [V,T,c.CommunityModel,c.TypingCommunityModel]){
+  assert(M.isSimulated({classCode:'claude與codex模擬30位測試者',who:'AI模擬07'}));
+  assert(M.isSimulated({classCode:'codex模擬10位測試者',who:' AI模擬03#R2'}));
+  assert.equal(M.isSimulated({classCode:'1203-真人A',who:'同學甲'}),false);
+  assert.equal(M.isSimulated({classCode:'1203-真人A',who:'真人AI模擬'}),false);
+  assert.equal(M.holdoutOf({participantId:'u-x',classCode:'codex模擬10位測試者',who:'AI模擬01'}),false);
+ }
+});
+test('v4.34 isSimulated 認課程前綴；isHoldout FNV-1a 決定性、約20%、瀏覽器與 GS 相同',()=>{
  assert(V.isSimulated({classCode:'AI模擬30位測試者'}));assert(V.isSimulated({classCode:' AI模擬-測試 '}));
  for(const r of [{},{classCode:'真人AI模擬'},{classCode:'1203-真人A'},null])assert.equal(V.isSimulated(r),false);
  assert.equal(V.isHoldout(''),false);assert.equal(V.isHoldout(null),false);

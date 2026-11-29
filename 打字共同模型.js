@@ -192,7 +192,8 @@ var TypingCommunityModel = (() => {
     return sampled;
   }
   function isSimulated(record) {
-    return String(record?.classCode || "").trim().startsWith("AI模擬");
+    // 課程代碼或代稱是「AI模擬」開頭都算模擬（有些模擬批次的課程代碼沒照命名規則）。
+    return String(record?.classCode || "").trim().startsWith("AI模擬") || String(record?.who || "").trim().startsWith("AI模擬");
   }
   // FNV-1a：逐一混入 UTF-16 字元，以 32 位無號整數運算；固定取餘數 0 的同學。
   function isHoldout(participantId) {
