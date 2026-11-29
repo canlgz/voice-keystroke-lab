@@ -8,7 +8,7 @@ const labels = CommunityModel.labels;
 const status = (users = 1, extra = {}) => ({ users, usableSamples: 2,
   counts: Object.fromEntries(labels.map((e, i) => [e, i === 0 || i === 2 ? 1 : 0])), ...extra });
 const model = (typing = false) => ({ schema: typing ? TypingCommunityModel.schema : CommunityModel.schema,
-  version: 'synthetic-v419', centroids: Object.fromEntries(labels.map((e, i) => [e, Array(typing ? 5 : 6).fill(i)])),
+  version: 'synthetic-v419', centroids: Object.fromEntries(labels.map((e, i) => [e, typing ? [Array(7).fill(i)] : Array(6).fill(i)])),
   validation: { method: 'leave-one-user-out', users: 12, samples: 60, macroF1: 0.68, recall: [0.6, 0.6, 0.6, 0.6, 0.6] } });
 const plain = x => JSON.parse(JSON.stringify(x));
 function harness() {
@@ -195,9 +195,9 @@ test('v4.19 關閉按鈕與 Esc 收合、焦點回 summary；高度取聊天 70%
 test('v4.19 四頁 ver-pill、筆數模板、每個靜態資源版本一致', () => {
   for (const file of ['index.html', '語調情緒解析室.html', '打字語氣測試.html', '情緒對話機器人.html']) {
     const html = read(file);
-    assert.match(html, /id="verPill"[^>]*>v4\.30<\/span>/);
+    assert.match(html, /id="verPill"[^>]*>v4\.31<\/span>/);
     assert.doesNotMatch(html, /\?v=4\.18|>v4\.18<|`v4\.18 ·/);
-    for (const resource of html.matchAll(/(?:src|href)="[^"?]+\.(?:js|css)\?v=([^"]+)"/g)) assert.equal(resource[1], '4.30');
-    if (file === 'index.html' || file === '語調情緒解析室.html') assert.match(html, /`v4\.30 · \$\{j.count\} 筆`/);
+    for (const resource of html.matchAll(/(?:src|href)="[^"?]+\.(?:js|css)\?v=([^"]+)"/g)) assert.equal(resource[1], '4.31');
+    if (file === 'index.html' || file === '語調情緒解析室.html') assert.match(html, /`v4\.31 · \$\{j.count\} 筆`/);
   }
 });

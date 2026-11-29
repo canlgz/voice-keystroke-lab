@@ -59,7 +59,7 @@ test('一筆 B 僅能校準別筆；兩筆以上排除自己、各欄取真正�
  assert.equal(model.build([base,b2]).usableSamples,2);
  assert.deepEqual(model.baselineFor([base,b2,b3],'anonymous'),{msPerChar:600,meanDwell:180,rhythmCV:45,pausePer10:1.2,delRatio:12});
  const excluding=model.baselineFor([base,b2],'anonymous','base');
- assert.deepEqual(model.features(base,excluding),[Math.log(0.5),Math.log(0.5),-20,-1,-10]);
+ assert.deepEqual(model.features(base,excluding),[Math.log(0.5),Math.log(0.5),-20,-1,-10,0,0]);
  // 截取實際建模 rows 驗證 build 使用的也確實是排除自己的基準。
  const source=read('打字共同模型.js').replace('    // 先按紀錄時間排列','    globalThis.observedRows = rows;\n    // 先按紀錄時間排列');
  const ctx={};vm.createContext(ctx);vm.runInContext(source,ctx);ctx.TypingCommunityModel.build([base,b2]);
@@ -114,8 +114,8 @@ test('留一使用者：每折整人隔離，類別中心先每人平均再全�
  }
  const expose=read('打字共同模型.js').replace('return {labels,schema,EMO_MAP','return {centroids,labels,schema,EMO_MAP');
  const eq={};vm.createContext(eq);vm.runInContext(expose,eq);
- const rows=model.labels.flatMap(label=>[{user:'one',label,x:[0,0,0,0,0]},...Array.from({length:20},()=>({user:'two',label,x:[10,10,10,10,10]}))]);
- assert.deepEqual(plain(eq.TypingCommunityModel.centroids(rows)[model.labels[0]]),[5,5,5,5,5]);
+ const rows=model.labels.flatMap(label=>[{user:'one',label,sub:label,x:Array(7).fill(0)},...Array.from({length:20},()=>({user:'two',label,sub:label,x:Array(7).fill(10)}))]);
+ assert.deepEqual(plain(eq.TypingCommunityModel.centroids(rows)[model.labels[0]]),[Array(7).fill(5)]);
 });
 
 const gas=read('雲端收集器_AppsScript.gs');
@@ -164,6 +164,65 @@ test('範圍：沒有通行碼不能看清單也不能改；管理者一改就�
  assert.equal(a.typing.status.users,10);assert(model.accepts(plain(a.typing.model)));assert(Array.isArray(a.typing.status.history));
  const back=get({action:'set_community_scope',classCode:'',pin});
  assert.equal(back.scope,'');assert.equal(back.typing.status.users,14);assert.equal(h.data.has('COMMUNITY_SCOPE'),false);
+});
+// v2：劇本裡打法相反的兩種心情（敷衍快、嘲諷慢；焦慮快又改、猶豫慢又停）併在同一類時的合成資料。
+function opposedUsers(n=12){
+ const rows=[];
+ const station=(user,id,emo,g,k)=>({...metric,participantId:`op-${user}`,keyCount:20,charCount:10,uid:`op-${user}-${id}`,g,emo,immersion:2,matchRatio:1,
+  timestamp:new Date(1e12+(user*20+k)*1000).toISOString(),preLatency:800,maxPauseMs:600});
+ for(let user=0;user<n;user++){
+  const speed=200+user*25,wob=1+0.04*Math.sin(user*3);
+  const at=(row,f,cv,pause,del,pre=800)=>({...row,msPerChar:speed*f*wob,meanDwell:80*Math.sqrt(f),rhythmCV:30+cv,pausePer10:1+pause,delRatio:5+del,preLatency:pre,maxPauseMs:600*(1+pause)});
+  rows.push(at(station(user,'B-1','平靜基準','B',0),1,0,0,0),at(station(user,'B-2','平靜基準','B',1),1.03,1,0.1,0.5));
+  rows.push(at(station(user,'E-7','平靜基準','R',2),0.98,-1,0,0));
+  rows.push(at(station(user,'E-1','開心','P',3),0.8,-8,-0.5,0));
+  rows.push(at(station(user,'E-2','嘲諷','P',4),1.5,5,1.5,2,2500),at(station(user,'E-3','敷衍','P',5),0.6,-5,-0.8,-4,300));
+  rows.push(at(station(user,'E-4','生氣','C',6),0.7,20,-0.6,6));
+  rows.push(at(station(user,'E-5','焦慮','C',7),0.75,30,0.5,18),at(station(user,'E-8','猶豫無奈','R',8),1.6,10,2.5,3,3000));
+ }
+ return rows;
+}
+test('v2：打法相反的劇本心情各留一個典型樣子，不再被平均成「跟平常一樣」',()=>{
+ const rows=opposedUsers(),result=model.build(rows);
+ assert.equal(result.schema,'community-typing-v2');assert(result.passed,JSON.stringify(result.recall));
+ assert.equal(result.model.centroids['冷淡嘲諷'].length,2);assert.equal(result.model.centroids['放棄委屈'].length,2);
+ assert.equal(result.model.centroids['真心開心'].length,1);assert.equal(result.model.centroids['平靜自然'].length,1);
+ assert(model.accepts(plain(result.model)));
+ // 同一批資料改回「每類只留一個平均」：成績明顯較差，證明差別來自子類別而不是資料。
+ const src=read('打字共同模型.js').replace('const subOf = (r, label) => isStation(r) && EMO_MAP[r.emo] === label ? r.emo : label;','const subOf = (r, label) => label;');
+ const merged={};vm.createContext(merged);vm.runInContext(src,merged);
+ const flat=merged.TypingCommunityModel.build(rows);
+ assert(result.macroF1>flat.macroF1+0.1,`${result.macroF1} vs ${flat.macroF1}`);
+ // 不到 3 位同學打過的劇本心情不自成一類。
+ const few=model.build(rows.filter(r=>r.emo!=='敷衍'||Number(r.participantId.slice(3))<2));
+ assert.equal(few.usableSamples>0,true);
+});
+test('v2：同學另有平靜樣本時，校準回合只當基準；沒有時沿用校準回合，舊資料不會整類消失',()=>{
+ const rows=opposedUsers(),withCalm=model.build(rows),onlyCalib=model.build(rows.filter(r=>r.uid.slice(-3)!=='E-7'));
+ assert.equal(withCalm.counts['平靜自然'],12);assert.equal(onlyCalib.counts['平靜自然'],24);
+ assert.equal(model.eligibility(rows[0],rows).eligible,true);
+});
+test('v2：新特徵選填、尺度從資料估並有上下限；三個讀數只說急緩、猶豫、修改',()=>{
+ const base={msPerChar:300,meanDwell:90,rhythmCV:30,pausePer10:1,delRatio:5,preLatency:700,maxPauseMs:500};
+ const x=model.features({...base,preLatency:2700,maxPauseMs:500},base);
+ assert.equal(x.length,7);assert.equal(x[5],Math.log(3));assert.equal(x[6],0);
+ const {preLatency,maxPauseMs,...five}=base;
+ assert.deepEqual(model.features({...base,preLatency:9999},five).slice(5),[0,0]);
+ assert.deepEqual(model.features(five,base).slice(5),[0,0]);
+ assert.deepEqual(Object.keys(model.baselineFor(opposedUsers(),'op-0')),['msPerChar','meanDwell','rhythmCV','pausePer10','delRatio','preLatency','maxPauseMs']);
+ const built=model.build(opposedUsers()).model;
+ built.scale.forEach((v,i)=>assert(v>=model.scale[i]*0.5-1e-9&&v<=model.scale[i]*2+1e-9,String(i)));
+ assert.notDeepEqual(built.scale,model.scale);
+ assert.equal(model.accepts({...plain(built),scale:[1,2,3]}),false);
+ const {scale,...noScale}=plain(built);assert(model.accepts(noScale));assert(model.predict(noScale,{...base,msPerChar:200},base));
+ assert.equal(model.accepts({...plain(built),centroids:Object.fromEntries(model.labels.map(l=>[l,[1,2,3,4,5]]))}),false);
+ const calm=model.readings(base,base);
+ assert.deepEqual(calm.map(r=>[r.key,r.level,r.text]),[['pace',0,'和平常差不多'],['wait',0,'和平常差不多'],['edit',0,'和平常差不多']]);
+ const tense=model.readings({...base,msPerChar:200,pausePer10:3,delRatio:25},base);
+ assert.deepEqual(tense.map(r=>r.level),[1,1,1]);assert.match(tense[0].text,/比平常快 33%/);assert.match(tense[2].text,/多 20 個百分點/);
+ assert.equal(model.readings({...base,msPerChar:450},base)[0].text,'比平常慢 50%');
+ assert.equal(model.readings({},base),null);
+ assert.doesNotMatch(JSON.stringify(tense),/開心|生氣|嘲諷|委屈/);
 });
 test('打字啟用版獨立保存前版；驗證失敗及數量不足都保留啟用版',()=>{
  const h=service(syntheticUsers(),{TYPING_COMMUNITY_ACTIVE:'{"version":"old-typing"}',COMMUNITY_ACTIVE:'{"version":"old-voice"}'});

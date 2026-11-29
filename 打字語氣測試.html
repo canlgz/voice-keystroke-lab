@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>打字節奏站</title>
-<link rel="stylesheet" href="共用.css?v=4.30">
-<script src="雲端設定.js?v=4.30"></script>
-<script src="打字共同模型.js?v=4.30"></script>
-<script src="共用.js?v=4.30"></script>
-<script src="語音校正.js?v=4.30"></script>
-<script src="打字判讀.js?v=4.30"></script>
-<script src="打字流程.js?v=4.30"></script>
+<link rel="stylesheet" href="共用.css?v=4.31">
+<script src="雲端設定.js?v=4.31"></script>
+<script src="打字共同模型.js?v=4.31"></script>
+<script src="共用.js?v=4.31"></script>
+<script src="語音校正.js?v=4.31"></script>
+<script src="打字判讀.js?v=4.31"></script>
+<script src="打字流程.js?v=4.31"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -243,13 +243,13 @@
     .flow-preview, .mini-highlights { grid-template-columns:1fr; }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.30">
-<link rel="stylesheet" href="打字流程.css?v=4.30">
+<link rel="stylesheet" href="編排.css?v=4.31">
+<link rel="stylesheet" href="打字流程.css?v=4.31">
 </head>
 <body>
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">③</span><div class="page-heading-copy"><h1>打字節奏站</h1><span class="page-subtitle">打字藏得住心情嗎？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.30</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.31</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html"><i data-ic="wave"></i> ① 聲音校準室</a>
     <a href="index.html"><i data-ic="mic"></i> ② 話中有話實驗</a>
@@ -322,7 +322,7 @@
       <div class="side-fold-body">
         <div class="side-form" style="margin-bottom:8px">
           <select id="scriptPickSel" aria-label="選擇測試劇本範圍">
-            <option value="full" selected>完整 4 段對話（推薦・共 10 回合）</option>
+            <option value="full" selected>完整 4 段對話（推薦・共 11 回合）</option>
             <option value="S1">只測劇本 1｜日常聯絡（平靜基準・2回合）</option>
             <option value="S2">只測劇本 2｜活動籌備群組（稱讚句・3回合）</option>
             <option value="S3">只測劇本 3｜報告截稿前夕（質問句・3回合）</option>
@@ -953,13 +953,13 @@ function buildSimQueue(pick) {
     const j = Math.floor(Math.random() * (i + 1));
     [others[i], others[j]] = [others[j], others[i]];
   }
-  // S4 的 E-7 與 B-1/B-2 同為平靜基準，完整模式精選 10 回合（S1:2 + S2:3 + S3:3 + S4 的 E-8/C-1:2 = 10 回合）
+  // 完整模式 11 回合（S1:2 + S2:3 + S3:3 + S4:3）。S4 的 E-7 是「平靜地婉拒」，和 E-8 同一句話；
+  // 有了它，平靜就有不靠校準回合互比的樣本（校準回合 B-1/B-2 只當個人基準）。
   const queue = [];
   for (const t of SCRIPTS.S1.turns) queue.push({ scriptKey: "S1", sc: SCRIPTS.S1, turn: t });
   for (const k of others) {
     const sc = SCRIPTS[k];
-    const turns = k === "S4" ? sc.turns.filter(t => t.id !== "E-7") : sc.turns;
-    for (const t of turns) queue.push({ scriptKey: k, sc, turn: t });
+    for (const t of sc.turns) queue.push({ scriptKey: k, sc, turn: t });
   }
   return queue;
 }

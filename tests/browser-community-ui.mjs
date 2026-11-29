@@ -118,8 +118,8 @@ try {
   assert.equal(await ev('CommunityModel.accepts(window.activeCommunityModel)'), true);
 
   // v4.13: use a synthetic typing aggregate and local B rounds only. No real records or cloud.
-  const typingModel = { ...model, schema: 'community-typing-v1',
-    centroids: Object.fromEntries(labels.map((e, i) => [e, [i / 5, i / 10, i * 5, i / 2, i * 3]])) };
+  const typingModel = { ...model, schema: 'community-typing-v2',
+    centroids: Object.fromEntries(labels.map((e, i) => [e, [[i / 5, i / 10, i * 5, i / 2, i * 3, 0, 0]]])) };
   const typingStatus = { ...status, users: 10, usableSamples: 50, passed: true };
   await ev(`ClassroomCloud.fetchCommunityModel=async()=>({ok:true,status:${JSON.stringify(status)},model:${JSON.stringify(model)},typing:{model:${JSON.stringify(typingModel)},status:${JSON.stringify(typingStatus)}}});await refreshCommunityModel();
     typingCapture={...createFreshTypingCapture(),keys:Array.from({length:20},(_,i)=>({down:i*150,up:i*150+80,del:false}))};

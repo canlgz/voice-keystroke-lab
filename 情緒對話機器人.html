@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>共同數據庫教出來的小聆</title>
-<link rel="stylesheet" href="共用.css?v=4.30">
-<script src="雲端設定.js?v=4.30"></script>
-<script src="打字共同模型.js?v=4.30"></script>
-<script src="共用.js?v=4.30"></script>
-<script src="打字判讀.js?v=4.30"></script>
-<script src="共同模型.js?v=4.30"></script>
+<link rel="stylesheet" href="共用.css?v=4.31">
+<script src="雲端設定.js?v=4.31"></script>
+<script src="打字共同模型.js?v=4.31"></script>
+<script src="共用.js?v=4.31"></script>
+<script src="打字判讀.js?v=4.31"></script>
+<script src="共同模型.js?v=4.31"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -396,13 +396,13 @@
     .msg-row { max-width:94%; }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.30">
+<link rel="stylesheet" href="編排.css?v=4.31">
 </head>
 <body class="line-page">
 
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">④</span><div class="page-heading-copy"><h1>共同數據庫教出來的小聆</h1><span class="page-subtitle">大家的資料，教會了它什麼？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.30</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.31</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html"><i data-ic="wave"></i> ① 聲音校準室</a>
     <a href="index.html"><i data-ic="mic"></i> ② 話中有話實驗</a>
@@ -1295,6 +1295,18 @@ function typingCommunityComparison(turn) {
   return {left, right:result?.probs || null, reason:result ? "" : "節奏資料不完整"};
 }
 
+// 節奏本身只回答三件事：比平常急還是緩、猶豫多不多、修改多不多。是哪一種心情，要連字面一起看。
+function renderRhythmReadings(turn) {
+  const m = turn.rec.metrics || {};
+  const base = TypingCommunityUI.baseline(turn.rec.identity?.participantId);
+  const title = `<b>節奏只看得出這三件事</b>`;
+  if (!base) return `${title}<p>先到 ③ 打字節奏站打平靜基準，才看得出這一句比你平常急還是緩。</p>`;
+  const list = m.pasted || m.keyCount < 8 || m.charCount <= 3 ? null : TypingCommunityModel.readings(m, base);
+  if (!list) return `${title}<p>這筆是貼上的或太短，沒有足夠的節奏線索。</p>`;
+  return `${title}<ul>${list.map(r => `<li data-level="${r.level}"><span>${r.name}</span><i aria-hidden="true">${r.level > 0 ? "▲" : r.level < 0 ? "▼" : "＝"}</i>${r.text}</li>`).join("")}</ul>
+    <p>開心和生氣都可能打得又快又順，所以是哪一種心情，要連字面一起看。</p>`;
+}
+
 function renderCommunityComparison(turn) {
   const typing = turn.modality === "typing";
   const result = typing ? typingCommunityComparison(turn) : VoiceCore.communityComparison(turn.rec.ac, turn.rec.baseline, window.activeCommunityModel);
@@ -1665,6 +1677,7 @@ function renderTypedTurnEmoAndReply(turn) {
     <div class="comp-stack-bar${blended.uncertain ? " typing-reference" : ""}">${segsHtml}</div>
     <div class="comp-legend">${legHtml}</div>
     </details>${isShort ? hintHtml : ""}
+    <div class="layout-turn rhythm-readings" data-rhythm-readings>${renderRhythmReadings(turn)}</div>
     <details class="layout-turn community-comparison">
       <summary>手寫規則 vs. 共同數據庫</summary>
       <div data-community-comparison>${renderCommunityComparison(turn)}</div>

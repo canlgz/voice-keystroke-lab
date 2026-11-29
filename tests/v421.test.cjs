@@ -167,7 +167,7 @@ test('v4.21 通過驗收且適用本句的共同準則沿用舊混合與反差�
   ctx.activeTypingCommunityModel = {
     schema:model.schema, version:'offline-test',
     validation:{method:'leave-one-user-out',users:10,samples:50,macroF1:.7,recall:[.7,.7,.7,.7,.7]},
-    centroids:Object.fromEntries(keys.map(k=>[k,Array(5).fill(k === '冷淡嘲諷' ? 0 : 8)]))
+    centroids:Object.fromEntries(keys.map(k=>[k,[Array(7).fill(k === '冷淡嘲諷' ? 0 : 8)]]))
   };
   ctx.renderTypedTurnEmoAndReply(turn);
   assert.equal(turn.blended.strength,'weak');
@@ -304,10 +304,10 @@ test('v4.21 語音示範 20 段逐一比對 v4.20 的五類與十類字面比例
 test('v4.21 四頁版本、快取網址與筆數模板', () => {
   for (const file of ['index.html','語調情緒解析室.html','打字語氣測試.html','情緒對話機器人.html']) {
     const page = read(file);
-    assert.match(page,/id="verPill"[^>]*>v4\.30</);
+    assert.match(page,/id="verPill"[^>]*>v4\.31</);
     for (const [,url] of page.matchAll(/(?:src|href)="([^"]+\.(?:css|js)(?:\?[^"]*)?)"/g)) {
-      assert.match(url,/\?v=4\.30$/);
+      assert.match(url,/\?v=4\.31$/);
     }
-    if (['index.html','語調情緒解析室.html'].includes(file)) assert(page.includes('v4.30 · ${j.count} 筆'));
+    if (['index.html','語調情緒解析室.html'].includes(file)) assert(page.includes('v4.31 · ${j.count} 筆'));
   }
 });

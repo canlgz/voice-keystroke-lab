@@ -1,12 +1,17 @@
 // 共用的純資料模型：瀏覽器與 Apps Script 使用同一份程式；不讀取 DOM、儲存空間或網路。
 var TypingCommunityModel = (() => {
   const labels = ["真心開心", "平靜自然", "冷淡嘲諷", "激動生氣", "放棄委屈"];
-  const schema = "community-typing-v1";
+  const schema = "community-typing-v2";
   const EMO_MAP = {"平靜基準":"平靜自然", "開心":"真心開心", "生氣":"激動生氣", "嘲諷":"冷淡嘲諷", "敷衍":"冷淡嘲諷", "猶豫無奈":"放棄委屈", "焦慮":"放棄委屈"};
   // log 耗時比、log 停留比的尺度約為 22%、14%；後三項沿用頁面單位：CV 百分點、次/10字、刪改百分點。
   // 這些是距離的固定尺度，不是從驗證組估出的參數，也不代表情緒的準確率。
-  const scale = [0.22, 0.14, 14, 0.65, 7.5];
+  // 後兩項是 v2 新增：log 起手等待比、log 最長停頓比（各加 300 毫秒緩衝，避免極小值放大）。
+  // 固定尺度是資料不足時的預設值，也是「從資料估尺度」的上下限依據。
+  const scale = [0.22, 0.14, 14, 0.65, 7.5, 0.5, 0.5];
   const metricKeys = ["msPerChar", "meanDwell", "rhythmCV", "pausePer10", "delRatio"];
+  // 選填：③ 打字節奏站有記，④ 自由打字沒有；任一邊缺就當作「和平常一樣」。
+  const extraKeys = ["preLatency", "maxPauseMs"];
+  const hasExtra = (m, k) => Number.isFinite(m[k]) && m[k] >= 0;
   const MIN_MATCH_RATIO = 0.8; // 劇本至少吻合 80%；自由對話沒有指定台詞，不檢查此項。
   const metrics = r => r?.metrics || r;
   const isStation = r => typeof r?.g === "string";
@@ -18,7 +23,8 @@ var TypingCommunityModel = (() => {
   function features(m, base) {
     m = metrics(m);
     if (!validMetrics(m) || !validMetrics(base)) return null;
-    const x = [Math.log(m.msPerChar/base.msPerChar), Math.log(m.meanDwell/base.meanDwell), m.rhythmCV-base.rhythmCV, m.pausePer10-base.pausePer10, m.delRatio-base.delRatio];
+    const x = [Math.log(m.msPerChar/base.msPerChar), Math.log(m.meanDwell/base.meanDwell), m.rhythmCV-base.rhythmCV, m.pausePer10-base.pausePer10, m.delRatio-base.delRatio,
+      ...extraKeys.map(k=>hasExtra(m,k) && hasExtra(base,k) ? Math.log((m[k]+300)/(base[k]+300)) : 0)];
     return x.every(Number.isFinite) ? x : null;
   }
   function basicReason(r) {
@@ -65,7 +71,10 @@ var TypingCommunityModel = (() => {
   }
   function baselineFrom(groups, participantId, excludeUid) {
     const rows = (groups.get(participantId) || []).filter(r=>!excludeUid || r.uid !== excludeUid);
-    return rows.length ? Object.fromEntries(metricKeys.map(k=>[k, median(rows.map(r=>metrics(r)[k]))])) : null;
+    if (!rows.length) return null;
+    const base = Object.fromEntries(metricKeys.map(k=>[k, median(rows.map(r=>metrics(r)[k]))]));
+    for (const k of extraKeys) if (rows.every(r=>hasExtra(metrics(r),k))) base[k] = median(rows.map(r=>metrics(r)[k]));
+    return base;
   }
   function baselineFor(records, participantId, excludeUid = "") {
     return baselineFrom(baselineRows(uniqueRecords(records)), participantId, excludeUid);
@@ -84,24 +93,51 @@ var TypingCommunityModel = (() => {
     const result = inspect(record || {}, baselineRows(uniqueRecords(records)));
     return {eligible:result.eligible, reason:result.reason};
   }
+  // 劇本心情比五類細（嘲諷／敷衍、焦慮／猶豫無奈各併成一類）；打法相反的不平均在一起，各留自己的典型樣子。
+  const subOf = (r, label) => isStation(r) && EMO_MAP[r.emo] === label ? r.emo : label;
+  const dist = (x, c, sc) => x.reduce((n,v,i)=>n+((v-c[i])/sc[i])**2,0);
+  const validScale = sc => Array.isArray(sc) && sc.length===scale.length && sc.every(v=>Number.isFinite(v) && v>0);
+  function centerOf(rows) {
+    const users = {};
+    rows.forEach(r=>(users[r.user] || (users[r.user] = [])).push(r.x));
+    const means = Object.values(users).map(xs=>scale.map((_,i)=>xs.reduce((a,x)=>a+x[i],0)/xs.length));
+    return scale.map((_,i)=>means.reduce((a,x)=>a+x[i],0)/means.length);
+  }
+  // 每一類回傳一到數個中心：至少 3 位同學打過的劇本心情自成一個，其餘的合在一起。
   function centroids(rows) {
     const result = {};
     for (const label of labels) {
-      const users = {};
-      rows.filter(r=>r.label===label).forEach(r=>(users[r.user] || (users[r.user] = [])).push(r.x));
-      const means = Object.values(users).map(xs=>scale.map((_,i)=>xs.reduce((a,x)=>a+x[i],0)/xs.length));
-      if (!means.length) return null;
-      result[label] = scale.map((_,i)=>means.reduce((a,x)=>a+x[i],0)/means.length);
+      const mine = rows.filter(r=>r.label===label);
+      if (!mine.length) return null;
+      const groups = {};
+      mine.forEach(r=>(groups[r.sub] || (groups[r.sub] = [])).push(r));
+      const own = [], rest = [];
+      for (const g of Object.values(groups)) (new Set(g.map(r=>r.user)).size >= 3 ? own : rest).push(g);
+      const list = own.map(centerOf);
+      if (rest.length) list.push(centerOf(rest.flat()));
+      result[label] = list;
     }
     return result;
+  }
+  // 尺度從資料估：每筆到自己那一類最近中心的落差，取均方根；限制在固定尺度的 0.5～2 倍內，資料少就用固定值。
+  function scaleFrom(rows, cents) {
+    if (!cents || rows.length < 20) return scale.slice();
+    const sum = scale.map(()=>0);
+    for (const r of rows) {
+      const c = cents[r.label].slice().sort((a,b)=>dist(r.x,a,scale)-dist(r.x,b,scale))[0];
+      r.x.forEach((v,i)=>{ sum[i] += (v-c[i])**2; });
+    }
+    return scale.map((f,i)=>Math.min(2*f, Math.max(0.5*f, Math.sqrt(sum[i]/rows.length))));
   }
   function predict(model, ac, base) {
     const x = features(ac,base);
     if (!x || !model || model.schema!==schema || !model.centroids) return null;
+    const sc = validScale(model.scale) ? model.scale : scale;
     const raw = labels.map(label=>{
-      const c=model.centroids[label];
-      if (!Array.isArray(c)||c.length!==scale.length||!c.every(Number.isFinite)) return 0;
-      const d=x.reduce((n,v,i)=>n+((v-c[i])/scale[i])**2,0);
+      const list=(Array.isArray(model.centroids[label]) ? model.centroids[label] : []).filter(c=>Array.isArray(c)&&c.length===scale.length&&c.every(Number.isFinite));
+      if (!list.length) return 0;
+      // 一類有好幾個典型樣子時，看最接近的那一個。
+      const d=Math.min(...list.map(c=>dist(x,c,sc)));
       return Math.exp(-0.5*Math.min(d,80))+0.005;
     });
     const sum=raw.reduce((a,b)=>a+b,0);if(!sum)return null;
@@ -110,17 +146,34 @@ var TypingCommunityModel = (() => {
     probs[top]+=100-Object.values(probs).reduce((a,b)=>a+b,0);
     return {probs,top};
   }
+  // 節奏本身答得出來的三件事：比平常急還是緩、猶豫多不多、修改多不多。不判斷是哪一種心情。
+  function readings(m, base) {
+    const x = features(m, base);
+    if (!x) return null;
+    const pct = v => Math.round(Math.abs(Math.exp(v)-1)*100);
+    const level = z => z >= 0.5 ? 1 : z <= -0.5 ? -1 : 0;
+    const pace = level(-x[0]/scale[0]), wait = level(Math.max(x[3]/scale[3], x[5]/scale[5], x[6]/scale[6])), edit = level(x[4]/scale[4]);
+    return [
+      {key:"pace", name:"急緩", level:pace, text:pace>0 ? `比平常快 ${pct(x[0])}%` : pace<0 ? `比平常慢 ${pct(x[0])}%` : "和平常差不多"},
+      {key:"wait", name:"猶豫", level:wait, text:wait>0 ? "停頓比平常多或久" : wait<0 ? "停頓比平常少" : "和平常差不多"},
+      {key:"edit", name:"修改", level:edit, text:edit>0 ? `刪改比平常多 ${Math.round(x[4])} 個百分點` : edit<0 ? "刪改比平常少" : "和平常差不多"}
+    ];
+  }
   function build(records) {
     const unique = uniqueRecords(records), groups = baselineRows(unique), rows = [];
     for (const r of unique) {
       const result = inspect(r, groups);
       if (!result.eligible) continue;
-      rows.push({user:r.participantId, label:labelOf(r), x:features(r, result.base), ac:metrics(r), base:result.base, timestamp:r.timestamp});
+      const label = labelOf(r);
+      rows.push({user:r.participantId, label, sub:subOf(r,label), calib:r.g==="B", x:features(r, result.base), ac:metrics(r), base:result.base, timestamp:r.timestamp});
     }
     // 先按紀錄時間排列；缺時間的舊資料沿用輸入順序。同 UID 補標註不增加樣本。
     rows.sort((a,b)=>(Date.parse(a.timestamp)||0)-(Date.parse(b.timestamp)||0));
+    // 校準回合互相比較雜訊大：同學另有平靜樣本（劇本的平靜回合或自由打字）時，校準回合只當基準、不當樣本。
+    const calmOther = new Set(rows.filter(r=>r.label==="平靜自然" && !r.calib).map(r=>r.user));
+    const kept = rows.filter(r=>!(r.calib && calmOther.has(r.user)));
     // 每人每一類最多保留最近 20 筆；不讓大量重複送件的單一使用者主導模型。
-    const sampledGroups={};rows.forEach(r=>(sampledGroups[r.user+":"+r.label] || (sampledGroups[r.user+":"+r.label] = [])).push(r));
+    const sampledGroups={};kept.forEach(r=>(sampledGroups[r.user+":"+r.label] || (sampledGroups[r.user+":"+r.label] = [])).push(r));
     const sampled=Object.values(sampledGroups).flatMap(a=>a.slice(-20));
     const users=[...new Set(sampled.map(r=>r.user))];
     const counts=Object.fromEntries(labels.map(l=>[l,sampled.filter(r=>r.label===l).length]));
@@ -133,7 +186,7 @@ var TypingCommunityModel = (() => {
       const c=centroids(train);if(!c)continue;
       // 每位使用者、每種情緒合計權重 1，避免多輪資料扭曲驗證。
       for(const r of test) {
-        const p=predict({schema,centroids:c},r.ac,r.base);
+        const p=predict({schema,centroids:c,scale:scaleFrom(train,c)},r.ac,r.base);
         const weight=1/test.filter(t=>t.label===r.label).length;
         cm[labels.indexOf(r.label)][labels.indexOf(p.top)]+=weight;evaluated++;
       }
@@ -146,8 +199,9 @@ var TypingCommunityModel = (() => {
     const macroF1=f1.reduce((a,b)=>a+b,0)/labels.length;
     // 工程發布門檻，不代表達到實務準確率；仍需持續以新使用者驗證。
     const passed=evaluated===sampled.length&&macroF1>=0.55&&Math.min(...recall)>=0.3;
+    const finalCentroids=passed?centroids(sampled):null;
     return {...status,passed,macroF1,recall,reason:passed?"通過分使用者驗證":"跨使用者驗證未達發布門檻，保留既有模型。",
-      model:passed?{schema,version:new Date().toISOString(),centroids:centroids(sampled),validation:{method:status.method,users:users.length,samples:sampled.length,macroF1,recall}}:null};
+      model:passed?{schema,version:new Date().toISOString(),centroids:finalCentroids,scale:scaleFrom(sampled,finalCentroids),validation:{method:status.method,users:users.length,samples:sampled.length,macroF1,recall}}:null};
   }
   // 足跡：照紀錄時間重播，每多幾位同學就重算一次驗證成績。只回傳彙總數字，不含任何個人資料。
   // 後來才補的本人標註會算在原本那一筆的時間上，所以這是「用現在的標註回頭看」的近似。
@@ -176,8 +230,9 @@ var TypingCommunityModel = (() => {
   function accepts(model) {
     return model?.schema===schema && model.validation?.method==="leave-one-user-out" && model.validation.users>=10 && model.validation.samples>=50 && Number.isFinite(model.validation.macroF1) && model.validation.macroF1>=0.55 && model.validation.macroF1<=1 &&
       Array.isArray(model.validation.recall)&&model.validation.recall.length===5&&model.validation.recall.every(x=>Number.isFinite(x)&&x>=0.3&&x<=1)&&
-      labels.every(k=>Array.isArray(model.centroids?.[k])&&model.centroids[k].length===scale.length&&model.centroids[k].every(Number.isFinite));
+      (model.scale===undefined||validScale(model.scale))&&
+      labels.every(k=>Array.isArray(model.centroids?.[k])&&model.centroids[k].length>0&&model.centroids[k].every(c=>Array.isArray(c)&&c.length===scale.length&&c.every(Number.isFinite)));
   }
-  return {labels,schema,EMO_MAP,scale,MIN_MATCH_RATIO,features,predict,build,accepts,eligibility,baselineFor,footprints};
+  return {labels,schema,EMO_MAP,scale,MIN_MATCH_RATIO,features,predict,build,accepts,eligibility,baselineFor,footprints,readings};
 })();
 if(typeof module!=="undefined")module.exports=TypingCommunityModel;
