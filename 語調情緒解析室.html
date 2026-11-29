@@ -4,12 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>聲音校準室</title>
-<link rel="stylesheet" href="共用.css?v=4.37">
-<script src="雲端設定.js?v=4.37"></script>
-<script src="共同模型.js?v=4.37"></script>
-<script src="語音校正.js?v=4.37"></script>
-<script src="共用.js?v=4.37"></script>
-<script src="音檔/預設音檔庫.js?v=4.37"></script>
+<link rel="stylesheet" href="共用.css?v=4.38">
+<script src="雲端設定.js?v=4.38"></script>
+<script src="共同模型.js?v=4.38"></script>
+<script src="語音校正.js?v=4.38"></script>
+<script src="聲波暫存.js?v=4.38"></script>
+<script src="共用.js?v=4.38"></script>
+<script src="音檔/預設音檔庫.js?v=4.38"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -142,14 +143,14 @@
     .ac-3 { grid-template-columns:repeat(3,1fr); }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.37">
-<link rel="stylesheet" href="聲音校準流程.css?v=4.37">
-<script src="聲音校準流程.js?v=4.37"></script>
+<link rel="stylesheet" href="編排.css?v=4.38">
+<link rel="stylesheet" href="聲音校準流程.css?v=4.38">
+<script src="聲音校準流程.js?v=4.38"></script>
 </head>
 <body class="calibration-page">
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">①</span><div class="page-heading-copy"><h1>聲音校準室</h1><span class="page-subtitle">機器認得你平常的聲音嗎？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.37</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.38</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html" aria-current="page"><i data-ic="wave"></i> ① 聲音校準室</a>
     <a href="index.html"><i data-ic="mic"></i> ② 話中有話實驗</a>
@@ -358,6 +359,9 @@ const PROSODY_STORE_KEY = "voice-prosody-lab-v1";
 let records = [];
 const blobMap = new Map();
 const contourMap = new Map();
+const contourStore = VoiceContourCache.createStore();
+const contourLoads = new Map();
+let contourEpoch = 0;
 let activeUid = null;
 let busy = false;
 let calBusy = false;
@@ -432,6 +436,7 @@ function editLabStep(step) {
   renderHistList();
 }
 function stopLabPlayback() {
+  if (specPlayRaf) { cancelAnimationFrame(specPlayRaf); specPlayRaf = null; }
   document.querySelectorAll("#calibrationStage audio").forEach(audio => audio.pause());
   if (labAudioUrl) { URL.revokeObjectURL(labAudioUrl); labAudioUrl = null; }
 }
@@ -556,7 +561,7 @@ function syncProsodyServer() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.37 · ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.38 · ${j.count} 筆`;
     }).catch(() => {});
   }
 }
@@ -938,8 +943,11 @@ async function processAudioBlob(blob, sourceName, opts = {}) {
       acoustics: metrics,
       runs: [mainRun]
     };
+    if (rec.isPreset && opts.presetPath) rec.presetPath = opts.presetPath;
     blobMap.set(uid, blob);
-    contourMap.set(uid, contour);
+    const drawingContour = VoiceContourCache.prepare(contour);
+    contourMap.set(uid, drawingContour);
+    void contourStore.put(uid, drawingContour, Date.parse(rec.timestamp));
     records.unshift(rec);
     activeUid = uid;
     saveRecords();
@@ -1004,7 +1012,84 @@ async function runAdditionalModelOnRecord(uid, engineSpec) {
 }
 
 // ===== 5. 雙軌高解析聲譜圖繪製 =====
+function resolvePresetPath(rec) {
+  if (!rec.isPreset) return null;
+  const paths = Object.keys(window.PRESET_AUDIO_B64 || {});
+  if (paths.includes(rec.presetPath)) return rec.presetPath;
+  const matches = new Set(paths.filter(path => rec.sourceName === path || rec.sourceName === path.split("/").pop()));
+  document.querySelectorAll("#quickSampleBtns [data-file]").forEach(button => {
+    if (button.dataset.label === rec.sourceName && paths.includes(button.dataset.file)) matches.add(button.dataset.file);
+  });
+  return matches.size === 1 ? [...matches][0] : null;
+}
+
+function bundledPresetBlob(path) {
+  const b64 = window.PRESET_AUDIO_B64?.[path];
+  if (!b64) return null;
+  const bin = atob(b64), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], {type:"audio/mp4"});
+}
+
+async function restoreRecordVisuals(rec, onReady) {
+  const epoch = contourEpoch;
+  let pending = contourLoads.get(rec.uid);
+  if (!pending) {
+    pending = (async () => {
+      const stillKept = () => epoch === contourEpoch && records.includes(rec);
+      let contour = contourMap.get(rec.uid) || await contourStore.get(rec.uid);
+      if (!stillKept()) return;
+      if (contour) contourMap.set(rec.uid, contour);
+      const path = resolvePresetPath(rec);
+      if (path && (!contour || !blobMap.has(rec.uid))) {
+        const blob = bundledPresetBlob(path);
+        if (!contour && blob) {
+          const ctx = new (window.AudioContext || window.webkitAudioContext)();
+          try {
+            const audio = await ctx.decodeAudioData(await blob.arrayBuffer());
+            const prep = VoiceCore.prepareAudioForAI(audio, 24000);
+            contour = VoiceContourCache.prepare(analyzePhysicalAcoustics(prep.trimmedSamples, prep.sr, prep.rawMetrics).contour);
+          } finally { await ctx.close().catch(() => {}); }
+          if (!stillKept()) return;
+          contourMap.set(rec.uid, contour);
+          void contourStore.put(rec.uid, contour, Date.parse(rec.timestamp) || 0);
+        }
+        if (stillKept() && blob) blobMap.set(rec.uid, blob);
+      }
+    })().catch(() => {});
+    contourLoads.set(rec.uid, pending);
+  }
+  try {
+    await pending;
+    if (epoch === contourEpoch && activeUid === rec.uid && records.includes(rec)) onReady();
+  } finally {
+    if (contourLoads.get(rec.uid) === pending) contourLoads.delete(rec.uid);
+  }
+}
+
+function unavailablePlaybackText(rec) {
+  return rec.isPreset ? "這一筆找不到對應的示範音檔，這裡不能播放；再按一次示範就能聽。" :
+    "重新整理後，這一筆的錄音不在這台裝置，這裡不能播放；已上傳的錄音仍留在雲端。";
+}
+
+function showUnavailablePlayback(rec) {
+  if (activeUid !== rec.uid) return;
+  const note = $("repAudioBar")?.querySelector('[role="status"]');
+  if (note) note.textContent = unavailablePlaybackText(rec);
+}
+
+function deleteLabRecord(uid) {
+  records = records.filter(rec => rec.uid !== uid);
+  contourLoads.delete(uid); contourMap.delete(uid); blobMap.delete(uid);
+  void contourStore.delete(uid);
+  if (activeUid === uid) { activeUid = null; startAnotherRecording(false); }
+  saveRecords();
+}
+
 function drawSpectrogramPanel(rec, playProgress = -1) {
+  // Also guard queued resize / playback / IndexedDB callbacks after changing records or steps.
+  if (activeUid !== rec.uid || labState.record?.uid !== rec.uid || labState.current !== 5 ||
+      (!CalibrationFlow.example(rec) && !CalibrationFlow.corrected(rec))) return;
   const c = $("specCanvas");
   if (!c) return;
   const contour = contourMap.get(rec.uid);
@@ -1024,7 +1109,14 @@ function drawSpectrogramPanel(rec, playProgress = -1) {
     ctx.fillStyle = "#94a3b8";
     ctx.font = "600 12.5px -apple-system, 'PingFang TC', sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("（重整頁面後僅存數值摘要；重新載入或錄音即可看完整聲譜）", w / 2, h / 2);
+    const message = "這一筆是之前留下的，這台裝置沒有存它的波形；數字分析仍然看得到。重新錄一次或再按一次示範，就會有波形。";
+    const lines = []; let line = "";
+    for (const char of message) {
+      if (ctx.measureText(line + char).width > w - 32 && line) { lines.push(line); line = ""; }
+      line += char;
+    }
+    if (line) lines.push(line);
+    lines.forEach((text, i) => ctx.fillText(text, w / 2, h / 2 + (i - (lines.length - 1) / 2) * 21));
     return;
   }
 
@@ -1066,7 +1158,7 @@ function drawSpectrogramPanel(rec, playProgress = -1) {
   ctx.lineWidth = Math.max(1, plotW / peaks.length - 0.4);
   ctx.beginPath();
   for (let i = 0; i < peaks.length; i++) {
-    const x = padL + (i / peaks.length) * plotW;
+    const x = padL + (contour.waveX?.[i] ?? i / peaks.length) * plotW;
     const amp = Math.min(1, peaks[i] / normPeak) * (topH * 0.44);
     ctx.moveTo(x, topH / 2 - amp); ctx.lineTo(x, topH / 2 + amp);
   }
@@ -1077,7 +1169,7 @@ function drawSpectrogramPanel(rec, playProgress = -1) {
     ctx.lineWidth = 1.7;
     ctx.beginPath();
     contour.rmsArr.forEach((r, i) => {
-      const x = padL + (i / (contour.rmsArr.length - 1)) * plotW;
+      const x = padL + (contour.rmsX?.[i] ?? i / (contour.rmsArr.length - 1)) * plotW;
       const y = topH - 4 - Math.min(1, r / Math.max(0.05, contour.maxRms)) * (topH - 10);
       if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     });
@@ -1091,7 +1183,7 @@ function drawSpectrogramPanel(rec, playProgress = -1) {
   ctx.beginPath();
   contour.f0Arr.forEach((f0, i) => {
     if (f0 == null) { prevValid = false; return; }
-    const x = padL + (i / Math.max(1, contour.f0Arr.length - 1)) * plotW;
+    const x = padL + (contour.f0X?.[i] ?? i / Math.max(1, contour.f0Arr.length - 1)) * plotW;
     const clamped = Math.max(80, Math.min(380, f0));
     const y = botTop + botH - ((clamped - 80) / 300) * botH;
     if (!prevValid) ctx.moveTo(x, y); else ctx.lineTo(x, y);
@@ -1100,7 +1192,7 @@ function drawSpectrogramPanel(rec, playProgress = -1) {
   ctx.stroke();
   contour.f0Arr.forEach((f0, i) => {
     if (f0 == null) return;
-    const x = padL + (i / Math.max(1, contour.f0Arr.length - 1)) * plotW;
+    const x = padL + (contour.f0X?.[i] ?? i / Math.max(1, contour.f0Arr.length - 1)) * plotW;
     const clamped = Math.max(80, Math.min(380, f0));
     const y = botTop + botH - ((clamped - 80) / 300) * botH;
     ctx.beginPath(); ctx.arc(x, y, 1.8, 0, Math.PI * 2); ctx.fill();
@@ -1204,6 +1296,7 @@ function refreshReportForWeight(rec) {
 
 // ===== 6. 只聽聲音的分析報告 =====
 function renderReport(rec) {
+  activeUid = rec.uid;
   stopLabPlayback();
   dispatchLab({type:"record", record:rec, history:true}, false);
   $("emptyState").hidden = true;
@@ -1252,9 +1345,7 @@ function renderReport(rec) {
                <button type="button" data-rate="0.75" aria-pressed="false">0.75× 聽尾音</button>
                <button type="button" data-rate="0.5" aria-pressed="false">0.5× 極慢</button>
              </div>`
-          : rec.driveFileId
-            ? `<span class="note" style="font-size:12.5px">正在從 Google Drive 載入自己的原始錄音…</span>`
-            : `<span class="note" style="font-size:12.5px">（目前只有數據摘要，可展開下方「示範與進階」查看聲音線索。）</span>`}
+          : `<button type="button" class="btn btn-sm" disabled>這筆錄音無法在這裡播放</button><span class="note" role="status">${labEsc(unavailablePlaybackText(rec))}</span>`}
       </div>
       <p>你說的話 <small>這一頁只看聲音，不看字面</small></p>
       <p class="layout-transcript" id="reportTranscript">「${labEsc(run.customLexText || run.transcript)}」</p>
@@ -1413,21 +1504,25 @@ function renderReport(rec) {
   };
 
   wireAudioEl($("repAudio"));
-  if (!audioUrl && rec.driveFileId && ClassroomCloud.isCloudEnabled()) {
-    ClassroomCloud.fetchDriveAudioUrl(rec.driveFileId).then(dUrl => {
-      if (activeUid !== rec.uid || !$("repAudioBar") || !dUrl) return;
-      $("repAudioBar").innerHTML = `
-        <audio id="repAudio" controls src="${dUrl}"></audio>
+  $("specCanvas").onclick ||= () => showUnavailablePlayback(rec);
+  void restoreRecordVisuals(rec, () => {
+    if (activeUid !== rec.uid) return;
+    drawSpectrogramPanel(rec);
+    // Preset audio is already bundled with this page; no cloud or file request is needed.
+    const restoredBlob = blobMap.get(rec.uid);
+    if (!audioUrl && restoredBlob) {
+      if (labAudioUrl) URL.revokeObjectURL(labAudioUrl);
+      labAudioUrl = URL.createObjectURL(restoredBlob);
+      $("repAudioBar").innerHTML = `<audio id="repAudio" controls src="${labAudioUrl}"></audio>
         <div class="spd-seg" id="spdSeg">
           <button type="button" data-rate="1" aria-pressed="true">1.0× 原速</button>
           <button type="button" data-rate="0.75" aria-pressed="false">0.75× 聽尾音</button>
           <button type="button" data-rate="0.5" aria-pressed="false">0.5× 極慢</button>
-        </div>
-        ${rec.driveViewUrl ? `<a class="btn btn-sm" href="${labEsc(rec.driveViewUrl)}" target="_blank" rel="noopener">Drive ↗</a>` : ""}`;
+        </div>`;
       wireAudioEl($("repAudio"));
-      $("stepSummary3").innerHTML = `<audio controls src="${esc(dUrl)}" aria-label="重聽自己的錄音"></audio><span>${Number(ac.totalDur || ac.speechSpanSec).toFixed(1)} 秒</span>`;
-    }).catch(() => {});
-  }
+      $("stepSummary3").innerHTML = `<audio controls src="${labAudioUrl}" aria-label="重聽示範音檔"></audio><span>${Number(ac.totalDur || ac.speechSpanSec).toFixed(1)} 秒</span>`;
+    }
+  });
 
   const pkBar = $("pkBar");
   if (pkBar) {
@@ -1462,7 +1557,7 @@ function renderHistList() {
     const intent = voiceTargetEmotion(r.selfIntent) || r.selfIntent || "";
     const corrected = r.emotionFeedback === "unsure" ? "說不準" : r.confirmedEmotion || "還沒校正";
     return `
-      <button type="button" class="hist-item ${r.uid === activeUid ? "active" : ""}" data-uid="${labEsc(r.uid)}">
+      <div class="hist-entry"><button type="button" class="hist-item ${r.uid === activeUid ? "active" : ""}" data-uid="${labEsc(r.uid)}">
         <div class="hist-top">
           <span class="hist-name">${labEsc(r.sourceName)}</span>
           ${recordOriginChip(r, me)}
@@ -1480,7 +1575,7 @@ function renderHistList() {
           <span>${r.runs.length > 1 ? `${r.runs.length} 模型` : esc(run.engineLabel)}</span>
         </div>
         ${globalThis.ClassroomCloud?.isDemoRecord?.(r) ? '<div class="hist-sub" data-demo-local><span>示範音檔・只留在這台裝置，不送到雲端</span></div>' : ''}
-      </button>`;
+      </button><button type="button" class="text-btn" data-delete-uid="${labEsc(r.uid)}" aria-label="刪除這筆紀錄：${labEsc(r.sourceName)}">刪除這筆</button></div>`;
   }).join("");
 }
 
@@ -1763,7 +1858,7 @@ async function loadPresetSample(relPath, label, tag) {
     if (!r.ok) throw new Error("無法讀取範例音檔");
     blob = await r.blob();
   }
-  await processAudioBlob(blob, label, { isPreset: true, presetText: meta?.line, forceTag: tag || "" });
+  await processAudioBlob(blob, label, { isPreset: true, presetPath: relPath, presetText: meta?.line, forceTag: tag || "" });
 }
 
 function renderProviderUI() {
@@ -1864,6 +1959,8 @@ $("welcomeDemoBtn").onclick = () => loadPresetSample("音檔/學生S1-嘲諷.m4a
 
 $("histList").onclick = e => {
   if (labLocked()) return;
+  const remove = e.target.closest("[data-delete-uid]");
+  if (remove) { deleteLabRecord(remove.dataset.deleteUid); return; }
   const item = e.target.closest(".hist-item[data-uid]");
   if (!item) return;
   const rec = records.find(r => r.uid === item.dataset.uid);
@@ -1901,6 +1998,9 @@ $("exportCsvBtn").onclick = () => {
 $("clearHistBtn").onclick = () => {
   if (labLocked()) return;
   if (records.length && confirm(`確定清空全部 ${records.length} 筆聲音校準室的紀錄？`)) {
+    contourEpoch++;
+    contourLoads.clear(); contourMap.clear(); blobMap.clear();
+    void contourStore.clear();
     records = []; activeUid = null; saveRecords();
     $("reportStageWrap").hidden = true;
     $("emptyState").hidden = false;
@@ -2039,6 +2139,7 @@ drawIdleMiniWave();
 })();
 
 renderHistList();
+if (records.length) renderReport(records[0]);
 VoiceCore.autoUpgradeFileOrigin();
 VoiceCore.probeLocalStt().then(() => renderProviderUI());
 VoiceCore.initMicPermissionWatcher(() => { updateMicReadyUI(); resetMicBtn(); });
