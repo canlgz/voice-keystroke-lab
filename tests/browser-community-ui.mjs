@@ -91,21 +91,21 @@ try {
   await ev(`VoiceCore.getVoiceBaseline=()=>(${JSON.stringify(fixture.ac)});document.querySelector('#manualTextInp').value='今天有點累';
     await handleBotAudio(await (await fetch(encodeURI('音檔/學生S1-委屈.m4a'))).blob(),{inputMode:'microphone'})`);
   await wait('botTurns.length===1 && !busy');
-  assert.match(await ev('botTurns[0].cardEl.querySelector("[data-community-eligibility]").textContent'), /還沒標註自己的感受/);
+  assert.match(await ev('botTurns[0].cardEl.querySelector("[data-community-eligibility]").textContent'), /不會拿去教小聆/);
   assert.equal(await ev('botTurns[0].cardEl.querySelector(".community-comparison").open'), false);
   assert.match(await ev('botTurns[0].cardEl.querySelector("[data-community-comparison]").textContent'), /共同數據庫的資料還不夠/);
   await ev(`const card=botTurns[0].cardEl;card.querySelector('[data-confirmed-emotion]').value='放棄委屈';card.querySelector('[data-confirmed-emotion]').dispatchEvent(new Event('change'))`);
-  assert.equal(await ev('botTurns[0].cardEl.querySelector("[data-community-eligibility]").textContent'), '✓ 這筆符合採用條件，可用來建立共同準則');
+  assert.match(await ev('botTurns[0].cardEl.querySelector("[data-community-eligibility]").textContent'), /不會拿去教小聆/);
   await ev(`botTurns[0].cardEl.querySelector('[data-emotion-feedback=unsure]').click()`);
-  assert.match(await ev('botTurns[0].cardEl.querySelector("[data-community-eligibility]").textContent'), /標了「說不準」/);
+  assert.match(await ev('botTurns[0].cardEl.querySelector("[data-community-eligibility]").textContent'), /不會拿去教小聆/);
   await ev(`botTurns[0].cardEl.querySelector('[data-emotion-feedback=fits]').click()`);
-  assert.match(await ev('botTurns[0].cardEl.querySelector("[data-community-eligibility]").textContent'), /✓/);
+  assert.match(await ev('botTurns[0].cardEl.querySelector("[data-community-eligibility]").textContent'), /不會拿去教小聆/);
   assert.equal(await ev('JSON.parse(localStorage.getItem("bot-measurements-v1")).length'), 3);
   await ev(`await handleTextOnlySend('謝謝同學幫忙')`);
   assert(await ev(`botTurns[0].cardEl.hidden && !botTurns[1].cardEl.hidden &&
     botTurns[1].analysisButton.getAttribute('aria-pressed')==='true' &&
     botTurns[1].cardEl.parentNode===$('analysisCards')`));
-  assert.match(await ev('botTurns[1].cardEl.querySelector("[data-community-eligibility]").textContent'), /是貼上的/);
+  assert.match(await ev('botTurns[1].cardEl.querySelector("[data-community-eligibility]").textContent'), /不會拿去教小聆/);
   assert.match(await ev('document.querySelector("#communityTypingCount").textContent'), /已存 2 輪/);
   await ev(`ClassroomCloud.fetchCommunityModel=async()=>({ok:true,status:${JSON.stringify({ ...status, users: 10, usableSamples: 50, passed: true })},model:${JSON.stringify(model)}});await refreshCommunityModel()`);
   assert.match(await ev('document.querySelector("#communityProgressState").textContent'), /已啟用.*0\.68/);
@@ -131,11 +131,11 @@ try {
     localStorage.setItem('keystroke-emotion-lab-v2',JSON.stringify([0,1].map(i=>({uid:'synthetic-base-'+i,participantId:person,g:'B',emo:'平靜基準',immersion:2,matchRatio:1,keyCount:20,charCount:10,msPerChar:300+i*20,meanDwell:90+i*5,rhythmCV:25,pausePer10:0.2,delRatio:2}))));
     renderTypedTurnEmoAndReply(botTurns[2]);
     const typingCard=botTurns[2].cardEl;typingCard.querySelector('[data-confirmed-emotion]').value='平靜自然';typingCard.querySelector('[data-confirmed-emotion]').dispatchEvent(new Event('change'));`);
-  assert.match(await ev('botTurns[2].cardEl.querySelector("[data-community-eligibility]").textContent'), /✓.*符合採用條件/);
+  assert.match(await ev('botTurns[2].cardEl.querySelector("[data-community-eligibility]").textContent'), /不會拿去教小聆/);
   assert.equal(await ev('botTurns[2].cardEl.querySelectorAll(".community-comparison-grid section:last-child progress").length'), 5);
   assert.deepEqual(await ev('botTurns[2].analysis.rhythmProbs'), await ev('TypingCommunityModel.predict(activeTypingCommunityModel,botTurns[2].rec.metrics,TypingCommunityUI.baseline(botTurns[2].rec.identity.participantId)).probs'));
   await ev(`botTurns[2].cardEl.querySelector('[data-emotion-feedback=unsure]').click()`);
-  assert.match(await ev('botTurns[2].cardEl.querySelector("[data-community-eligibility]").textContent'), /標了說不準/);
+  assert.match(await ev('botTurns[2].cardEl.querySelector("[data-community-eligibility]").textContent'), /不會拿去教小聆/);
 
   // Measure inside cards as well as the document; overflow:hidden must not mask a clipped grid.
   await ev(`renderCommunityProgress(${JSON.stringify({ ...status, users: 10, usableSamples: 50, passed: true })},true,{model:${JSON.stringify(typingModel)},status:${JSON.stringify(typingStatus)}})`);

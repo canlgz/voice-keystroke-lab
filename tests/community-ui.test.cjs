@@ -224,17 +224,17 @@ test('畫面流程：補標註／說不準即時更新採用狀態，沿用同�
     rec: { ac, baseline: base, inputMode: 'microphone', transcript: '今天來上課' }, analysis: { dsp, vocalProbs: dsp.emo5 } };
   scope.renderTurnEmoAndReply(turn); scope.saveBotSample(turn, 'synthetic-audio');
   assert.match(h.cardEl.innerHTML, /手寫規則 vs\. 共同數據庫/);
-  assert.match(h.eligibility.textContent, /還沒標註自己的感受/);
+  assert.match(h.eligibility.textContent, /不會拿去教小聆/);
   h.selfReport.value = '平靜自然'; h.selfReport.onchange();
-  assert.equal(h.eligibility.textContent, '✓ 這筆符合採用條件，可用來建立共同準則');
-  h.buttons[2].onclick(); assert.match(h.eligibility.textContent, /標了「說不準」/);
-  h.buttons[0].onclick(); assert.match(h.eligibility.textContent, /✓/);
+  assert.match(h.eligibility.textContent, /不會拿去教小聆/);
+  h.buttons[2].onclick(); assert.match(h.eligibility.textContent, /不會拿去教小聆/);
+  h.buttons[0].onclick(); assert.match(h.eligibility.textContent, /不會拿去教小聆/);
   const saved = JSON.parse(h.storage.get('bot-measurements-v1'));
   assert.equal(saved.length, 1); assert.equal(saved[0].confirmedEmotion, '平靜自然');
   assert.equal(saved[0].emotionFeedback, 'fits');
   assert(h.uploads.every(u => u.rec.uid === saved[0].uid));
   // Re-rendering after a model refresh must not leave the status blank.
-  scope.renderTurnEmoAndReply(turn); assert.match(h.eligibility.textContent, /✓/);
+  scope.renderTurnEmoAndReply(turn); assert.match(h.eligibility.textContent, /不會拿去教小聆/);
 });
 
 test('畫面流程：進度刷新、保留舊模型、斷線清除全班數字與本機打字計數', async () => {

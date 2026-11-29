@@ -124,7 +124,7 @@ function service(records=[],initial={}) {
  const data=new Map(Object.entries({COMMUNITY_DIRTY:'1',...initial})),reads=[];
  const ctx={PropertiesService:{getScriptProperties:()=>({getProperty:k=>data.get(k)||null,setProperty:(k,v)=>data.set(k,v),deleteProperty:k=>data.delete(k)})},
   LockService:{getScriptLock:()=>({tryLock:()=>true,releaseLock(){}})},SpreadsheetApp:{openById:()=>({getSheetByName:name=>{
-   reads.push(name);return name==='③ 打字節奏站（含④小聆打字）'?{getLastRow:()=>records.length+1,getDataRange:()=>({getValues:()=>[['json'],...records.map(r=>[JSON.stringify(r)])]})}:null;
+   reads.push(name);return name==='③ 打字節奏站'?{getLastRow:()=>records.length+1,getDataRange:()=>({getValues:()=>[['json'],...records.map(r=>[JSON.stringify(r)])]})}:null;
   }})},ContentService:{MimeType:{JSON:'json'},createTextOutput:text=>({text,setMimeType(){return this;}})}};
  vm.createContext(ctx);vm.runInContext(gas,ctx);return {ctx,data,reads};
 }
@@ -136,7 +136,7 @@ test('公開服務同時讀取兩套資料；語音欄位保持原樣且新增 t
  const h=service(syntheticUsers()),r=h.ctx.communityModelResponse_();
  assert.deepEqual(plain({ok:r.ok,model:r.model,status:r.status}),{ok:true,model:null,status:{...plain(require('../共同模型.js').build([])),holdout:{current:plain(require('../共同模型.js').evaluate(null,[])),previous:null},history:[]}});
  assert(model.accepts(plain(r.typing.model)));assert.equal(r.typing.status.usableSamples,50);
- assert.deepEqual(h.reads.filter(name=>name!=='成績快照'),['② 話中有話（含④小聆語音）','① 聲音校準室','③ 打字節奏站（含④小聆打字）']);
+ assert.deepEqual(h.reads.filter(name=>name!=='成績快照'),['② 話中有話','① 聲音校準室','③ 打字節奏站']);
  assert.doesNotMatch(JSON.stringify(r),/synthetic-|participantId|typedText/);
  assert.equal(h.data.has('COMMUNITY_DIRTY'),false);
  assert.equal(JSON.parse(h.ctx.doGet({parameter:{action:'pull',kind:'typing'}}).text).ok,false);
@@ -313,7 +313,7 @@ test('升級初次讀取補算兩個模態的考卷與足跡；未通過仍保�
  const voiceStatus={passed:true,users:10,usableSamples:50,reason:'existing'};
  const h=service(syntheticUsers(),{COMMUNITY_DIRTY:'',COMMUNITY_STATUS:JSON.stringify(voiceStatus),COMMUNITY_ACTIVE:'{"version":"existing-voice"}'});
  const r=h.ctx.communityModelResponse_();assert(model.accepts(plain(r.typing.model)));
- assert.deepEqual(h.reads.filter(name=>name!=='成績快照'),['② 話中有話（含④小聆語音）','① 聲音校準室','③ 打字節奏站（含④小聆打字）']);assert.deepEqual(plain(r.status),{...plain(require('../共同模型.js').build([])),holdout:{current:plain(require('../共同模型.js').evaluate(null,[])),previous:null},history:[]});assert.equal(Array.isArray(r.typing.status.history),true);
+ assert.deepEqual(h.reads.filter(name=>name!=='成績快照'),['② 話中有話','① 聲音校準室','③ 打字節奏站']);assert.deepEqual(plain(r.status),{...plain(require('../共同模型.js').build([])),holdout:{current:plain(require('../共同模型.js').evaluate(null,[])),previous:null},history:[]});assert.equal(Array.isArray(r.typing.status.history),true);
  const again=h.ctx.communityModelResponse_();assert.deepEqual(plain(again.status),{...plain(require('../共同模型.js').build([])),holdout:{current:plain(require('../共同模型.js').evaluate(null,[])),previous:null},history:[]});assert.equal(r.model.version,'existing-voice');
 });
 test('fetchCommunityModel 原樣帶出 typing，舊回應保留缺欄位',async()=>{
@@ -341,21 +341,21 @@ test('小聆打字輪次：實際 render 選用共同模型，補標註與說不
  const rules=Object.fromEntries(model.labels.map(e=>[e,e==='平靜自然'?100:0]));
  const turn={modality:'typing',cardEl:card,replyEl:{querySelector:()=>({})},rec:{uid:'live-bot',identity:{participantId:trainingId('anonymous')},text:'今天謝謝同學幫忙',metrics:metric},analysis:{rhythmProbs:rules,rel:{hasValidDwell:true,relSpd:1,relDw:1}}};
  ctx.renderTypedTurnEmoAndReply(turn);assert.deepEqual(plain(turn.analysis.rhythmProbs),rules);
- assert.match(line.textContent,/還沒標註/);assert.match(card.innerHTML,/<details class="layout-turn community-comparison">/);
+ assert.match(line.textContent,/不會拿去教小聆/);assert.match(card.innerHTML,/<details class="layout-turn community-comparison">/);
  ctx.activeTypingCommunityModel=model.build(syntheticUsers()).model;
  ctx.renderTypedTurnEmoAndReply(turn);
  assert.deepEqual(plain(turn.analysis.rhythmProbs),model.predict(ctx.activeTypingCommunityModel,metric,metric).probs);
  assert.deepEqual(plain(turn.analysis.handwrittenProbs),rules);
- self.value='平靜自然';self.onchange();assert.match(line.textContent,/✓.*符合採用條件/);
- buttons[2].onclick();assert.match(line.textContent,/標了說不準/);
- buttons[0].onclick();assert.match(line.textContent,/✓/);
+ self.value='平靜自然';self.onchange();assert.match(line.textContent,/不會拿去教小聆/);
+ buttons[2].onclick();assert.match(line.textContent,/不會拿去教小聆/);
+ buttons[0].onclick();assert.match(line.textContent,/不會拿去教小聆/);
  assert.equal(uploads.length,3);assert(uploads.every(x=>x.kind==='typing'&&x.record.uid==='live-bot'));
  const saved=JSON.parse(storage.get('bot-measurements-v1'));assert.equal(saved.length,1);
  assert.equal(saved[0].msPerChar,300);assert.equal(saved[0].modelVersion,ctx.activeTypingCommunityModel.version);
  assert.equal(saved[0].confirmedEmotion,'平靜自然');
  // 個人基準失效後回到原規則；右欄明確提示，不補比例。
  storage.delete('keystroke-emotion-lab-v2');ctx.renderTypedTurnEmoAndReply(turn);
- assert.deepEqual(plain(turn.analysis.rhythmProbs),rules);assert.match(line.textContent,/還沒有平靜基準/);
+ assert.deepEqual(plain(turn.analysis.rhythmProbs),rules);assert.match(line.textContent,/不會拿去教小聆/);
 });
 test('③ 實際送出與校正：未選先不送出，評完顯示狀態並等待下一步；小結按最終基準計數',()=>{
  const {stationHarness}=require('./typing-station-dom.cjs');

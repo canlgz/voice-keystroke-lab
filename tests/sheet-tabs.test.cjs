@@ -5,7 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const gas = fs.readFileSync(path.join(__dirname, '..', '雲端收集器_AppsScript.gs'), 'utf8');
-const NEW = ['課堂總覽', '① 聲音校準室', '② 話中有話（含④小聆語音）', '③ 打字節奏站（含④小聆打字）'];
+const NEW = ['課堂總覽', '① 聲音校準室', '② 話中有話', '③ 打字節奏站'];
 
 function book(names, opts = {}) {
   const props = new Map(), log = [];
@@ -42,7 +42,7 @@ test('舊頁籤只改名、照 總覽→①→②→③ 排，資料不動，其
   assert.deepEqual(h.order(), [...NEW, '老師自己的筆記']);
   assert.deepEqual(h.rows(), {
     '課堂總覽':'課堂總覽 的資料', '① 聲音校準室':'語調剖析紀錄 的資料',
-    '② 話中有話（含④小聆語音）':'語音對話實測 的資料', '③ 打字節奏站（含④小聆打字）':'打字節奏實測 的資料',
+    '② 話中有話':'語音對話實測 的資料', '③ 打字節奏站':'打字節奏實測 的資料',
     '老師自己的筆記':'老師自己的筆記 的資料'
   });
   assert.equal(h.props.get('SHEET_TABS_ORDER'), 'ok');
@@ -65,8 +65,8 @@ test('做過一次就不再動；新舊名字同時存在時不覆蓋', () => {
 test('搬位置失敗時名字仍然改好，並記下原因，不讓收資料中斷', () => {
   const h = book(['語音對話實測', '課堂總覽'], {moveFails:true});
   assert.doesNotThrow(() => h.ctx.openClassSheet_());
-  assert(h.order().includes('② 話中有話（含④小聆語音）'));
-  assert.equal(h.props.get('SHEET_TABS_VERSION'), '2');
+  assert(h.order().includes('② 話中有話'));
+  assert.equal(h.props.get('SHEET_TABS_VERSION'), '3');
   assert.match(h.props.get('SHEET_TABS_ORDER'), /不能搬/);
 });
 

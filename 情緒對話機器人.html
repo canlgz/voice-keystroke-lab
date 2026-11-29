@@ -1271,7 +1271,7 @@ function resetBotChat() {
       <div class="msg-col">
         <div class="bubble-line-wrap">
           <div class="bubble">
-            嗨！我是<b>小聆</b> 👋 直接按下「說話」或打字跟我聊聊都行——說話會依<b>語音聲調</b>、打字會依你的<b>打字節奏（按鍵停留・停頓・刪改）</b>，先回應你的內容，也會列出這一句的判讀線索。雲端收集開啟時，錄音、文字、節奏與回饋會送到遠端的共同數據庫，供改善判讀。
+            嗨！我是<b>小聆</b> 👋 直接按下「說話」或打字跟我聊聊都行——說話會依<b>語音聲調</b>、打字會依你的<b>打字節奏（按鍵停留・停頓・刪改）</b>，先回應你的內容，也會列出這一句的判讀線索。雲端收集開啟時，這裡的錄音、文字、節奏與回饋會另外存成「小聆測試」紀錄，<b>不會拿去教小聆</b>；教小聆的資料只來自 ①②③ 站。
           </div>
           <div class="msg-meta"><span>${timeNow()}</span></div>
         </div>
@@ -1324,16 +1324,10 @@ function renderCommunityComparison(turn) {
     <p class="community-note">${typing ? "同一段打字、只比節奏線索" : "同一段聲音、只比語音線索"}；比例是線索占比，不是準確率。${result.reason === "共同數據庫的資料還不夠" ? "目前沒有通過驗證的共同準則。" : ""}</p>`;
 }
 
-function updateCommunityEligibility(turn, record = { ...turn.rec.identity, ...turn.rec, acoustics: turn.rec.ac }) {
+// 小聆這一頁的打字與錄音只是測試：雲端另外存到「④ 小聆測試」頁籤，不當共同模型的資料。
+function updateCommunityEligibility(turn) {
   const el = turn.cardEl.querySelector("[data-community-eligibility]");
-  if (!el) return;
-  if (turn.modality === "typing") {
-    const result = TypingCommunityModel.eligibility(record, [...(window.syncedTypingBaselineRecords || []), ...TypingCommunityUI.localRecords()]);
-    el.textContent = result.eligible ? "✓ 這筆符合採用條件" : `✗ ${result.reason}`;
-  } else {
-    const result = VoiceCore.communityEligibility(record);
-    el.textContent = result.eligible ? "✓ 這筆符合採用條件，可用來建立共同準則" : `✗ 這筆不會被採用：${result.reason}`;
-  }
+  if (el) el.textContent = "這一句是在小聆這裡的測試，會另外存放，不會拿去教小聆。";
 }
 
 function renderTurnEmoAndReply(turn) {

@@ -167,7 +167,7 @@ test('v4.20 搬卡後原回饋事件仍更新同一張卡的採用狀態、保�
   feedback.onclick();
   assert.equal(turn.cardEl, $('analysisCards').children[0]);
   assert.equal(card.hidden, false);
-  assert.match(line.textContent, /說不準/);
+  assert.match(line.textContent, /不會拿去教小聆/);
   assert.equal(uploads.length, 2);
   assert.equal(uploads[1].uid, uploads[0].uid);
   const records = JSON.parse(storage.get('bot-measurements-v1'));
@@ -228,7 +228,7 @@ test('v4.20 示範語音的標記隨原輪次保存，搬卡後回饋仍走既�
   await ctx.handleBotAudio({arrayBuffer:async () => new ArrayBuffer(0)}, {isPreset:true});
   const [turn] = ctx.botTurns;
   assert.equal(turn.cardEl.parentNode, $('analysisCards'));
-  assert.match(turn.cardEl.querySelector('[data-community-eligibility]').textContent, /不是現場錄音/);
+  assert.match(turn.cardEl.querySelector('[data-community-eligibility]').textContent, /不會拿去教小聆/);
   ctx.setChatLayout(false);
   turn.rec.emotionFeedback = 'fits';
   ctx.saveBotSample(turn);

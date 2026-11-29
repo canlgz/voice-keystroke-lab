@@ -25,12 +25,12 @@ function uiCore() {
  vm.createContext(c);vm.runInContext(read('共用.js').split('// ===== 課堂雲端收集器')[0],c);return c;
 }
 function service(branches={},initial={},failSnapshot=false) {
- const props=new Map(Object.entries({COMMUNITY_DIRTY:'1',SHEET_TABS_VERSION:'2',TIME_COLUMN_VERSION:'tw-1',...initial}));
+ const props=new Map(Object.entries({COMMUNITY_DIRTY:'1',SHEET_TABS_VERSION:'3',TIME_COLUMN_VERSION:'tw-1',...initial}));
  let now=Date.parse('2026-11-29T00:00:00Z'),released=0,activeSheet;
  class Clock extends Date {constructor(...args){super(...(args.length?args:[now]));}static now(){return now;}}
  const sheets=new Map(),moves=[];
  const sheet=(name,rows)=>({rows,getName:()=>name,getLastRow:()=>rows.length,getDataRange:()=>({getValues:()=>rows}),appendRow:r=>rows.push(plain(r))});
- const names={prosody:'① 聲音校準室',voice:'② 話中有話（含④小聆語音）',typing:'③ 打字節奏站（含④小聆打字）'};
+ const names={prosody:'① 聲音校準室',voice:'② 話中有話',typing:'③ 打字節奏站'};
  for(const [branch,name] of Object.entries(names)) sheets.set(name,sheet(name,[['課堂代碼','完整紀錄'],...(branches[branch]||[]).map(r=>[r.classCode||'',JSON.stringify(r)])]));
  const ss={getSheetByName:n=>sheets.get(n),getSheets:()=>[...sheets.values()],insertSheet:n=>{
    if(failSnapshot)throw Error('snapshot unavailable');const s=sheet(n,[]);sheets.set(n,s);return s;

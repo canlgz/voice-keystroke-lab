@@ -38,14 +38,97 @@ function adminPin_() {
 var SHEET_NAMES = {
   overview: "課堂總覽",
   prosody: "① 聲音校準室",
-  voice: "② 話中有話（含④小聆語音）",
-  typing: "③ 打字節奏站（含④小聆打字）"
+  voice: "② 話中有話",
+  typing: "③ 打字節奏站",
+  bot: "④ 小聆測試（不進共同模型）"
 };
 
 // 頁籤名字與左右順序對應網站四頁（2026-11-29）。舊名字的頁籤只改名、搬位置，資料不動。
-var OLD_SHEET_NAMES = { voice: "語音對話實測", typing: "打字節奏實測", prosody: "語調剖析紀錄" };
-var SHEET_ORDER = ["overview", "prosody", "voice", "typing"];
-var SHEET_TABS_VERSION = "2";
+// 2026-11-30：④ 小聆的測試資料搬到自己的頁籤，② ③ 的名字拿掉「含④小聆」。
+var OLD_SHEET_NAMES = {
+  voice: ["② 話中有話（含④小聆語音）", "語音對話實測"],
+  typing: ["③ 打字節奏站（含④小聆打字）", "打字節奏實測"],
+  prosody: ["語調剖析紀錄"]
+};
+var SHEET_ORDER = ["overview", "prosody", "voice", "typing", "bot"];
+var SHEET_TABS_VERSION = "3";
+
+// ④ 小聆頁面裡的打字與錄音只是測試：另外存一個頁籤，不當共同模型的資料。
+var BOT_SHEET_HEADERS = ["紀錄ID", "時間", "課堂代碼", "代稱", "方式", "說的或打的內容", "小聆判讀", "同學自己說", "回饋",
+  "錄音連結", "Drive音檔ID", "完整紀錄JSON"];
+var BOT_ROWS_VERSION = "1";
+function isBotRecord_(r) {
+  return !!r && (r.sceneId === "bot" || r.sourceLabel === "機器人直接實測" || String(r.uid || "").indexOf("bot_") === 0);
+}
+function ensureBotSheet_(ss) {
+  var sheet = ss.getSheetByName(SHEET_NAMES.bot);
+  if (sheet) {
+    if (sheet.getLastRow() === 0) sheet.appendRow(BOT_SHEET_HEADERS);
+    return sheet;
+  }
+  sheet = ss.insertSheet(SHEET_NAMES.bot);
+  sheet.appendRow(BOT_SHEET_HEADERS);
+  try {
+    sheet.setFrozenRows(1);
+    var typing = ss.getSheetByName(SHEET_NAMES.typing);
+    if (typing) { ss.setActiveSheet(sheet); ss.moveActiveSheet(typing.getIndex() + 1); }
+  } catch (e) {}
+  return sheet;
+}
+function buildBotRow_(r, driveInfo) {
+  var voice = r.modality ? r.modality !== "typing" : r.inputMode !== "typing";
+  var viewUrl = (driveInfo && driveInfo.viewUrl) || r.driveViewUrl || "";
+  return [
+    r.uid || "",
+    taipeiTime_(r.timestamp),
+    r.classCode || "課堂實測",
+    r.who || "同學",
+    voice ? "語音" : "打字",
+    (voice ? r.transcript : (r.typedText || r.transcript)) || "",
+    r.topEmo || "",
+    r.confirmedEmotion || "",
+    r.emotionFeedback || "",
+    viewUrl ? '=HYPERLINK("' + viewUrl + '","▶ 聽原始錄音")' : "",
+    (driveInfo && driveInfo.fileId) || r.driveFileId || "",
+    JSON.stringify(r)
+  ];
+}
+// 舊資料只搬一次：② ③ 頁籤裡原本混著的小聆測試列，先寫進 ④ 的頁籤，寫成功才從原頁籤刪掉。
+function moveBotRows_(ss) {
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty("BOT_ROWS_VERSION") === BOT_ROWS_VERSION) return 0;
+  var lock = LockService.getScriptLock(), moved = 0;
+  lock.waitLock(25000);
+  try {
+    if (props.getProperty("BOT_ROWS_VERSION") === BOT_ROWS_VERSION) return 0;
+    var botSheet = ensureBotSheet_(ss), have = {};
+    if (botSheet.getLastRow() >= 2) {
+      botSheet.getRange(2, 1, botSheet.getLastRow() - 1, 1).getValues().forEach(function(v) { have[String(v[0])] = 1; });
+    }
+    ["voice", "typing"].forEach(function(key) {
+      var sheet = ss.getSheetByName(SHEET_NAMES[key]);
+      if (!sheet || sheet.getLastRow() < 2) return;
+      var values = sheet.getDataRange().getValues();
+      var col = values[0].length - 1, classCol = values[0].indexOf("課堂代碼"), rows = [], rowNums = [];
+      for (var i = 1; i < values.length; i++) {
+        var rec;
+        try { rec = JSON.parse(String(values[i][col] || "")); } catch (e) { continue; }
+        if (!isBotRecord_(rec)) continue;
+        if (classCol >= 0) rec.classCode = String(values[i][classCol] || rec.classCode || "").trim();
+        rowNums.push(i + 1);
+        if (rec.uid && have[String(rec.uid)]) continue;
+        if (rec.uid) have[String(rec.uid)] = 1;
+        rows.push(buildBotRow_(rec, null));
+      }
+      if (rows.length) botSheet.getRange(botSheet.getLastRow() + 1, 1, rows.length, BOT_SHEET_HEADERS.length).setValues(rows);
+      for (var k = rowNums.length - 1; k >= 0; k--) sheet.deleteRow(rowNums[k]);
+      moved += rowNums.length;
+    });
+    props.setProperty("BOT_ROWS_VERSION", BOT_ROWS_VERSION);
+    if (moved) props.setProperty("COMMUNITY_DIRTY", "1");
+    return moved;
+  } finally { lock.releaseLock(); }
+}
 
 function openClassSheet_() {
   var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
@@ -81,8 +164,10 @@ function convertTimeColumn_(ss) {
 
 // 課堂總覽裡寫著舊頁籤名字的說明文字一起換；只改 A、C 兩欄的純文字，不碰 B 欄的公式與數值。
 var OVERVIEW_RELABEL = {
-  "語音對話實測筆數": "② 話中有話筆數（含④小聆語音）",
-  "打字節奏實測筆數": "③ 打字節奏站筆數（含④小聆打字）",
+  "語音對話實測筆數": "② 話中有話筆數",
+  "打字節奏實測筆數": "③ 打字節奏站筆數",
+  "② 話中有話筆數（含④小聆語音）": "② 話中有話筆數",
+  "③ 打字節奏站筆數（含④小聆打字）": "③ 打字節奏站筆數",
   "語調剖析紀錄筆數": "① 聲音校準室筆數"
 };
 var OVERVIEW_PREFIX = { "支線一：": "② 話中有話：", "支線二：": "③ 打字節奏站：", "支線三：": "① 聲音校準室：" };
@@ -106,11 +191,13 @@ function alignSheetTabs_(ss) {
   var byName = {};
   ss.getSheets().forEach(function(s) { byName[s.getName()] = s; });
   Object.keys(OLD_SHEET_NAMES).forEach(function(key) {
-    var old = byName[OLD_SHEET_NAMES[key]];
-    if (old && !byName[SHEET_NAMES[key]]) {
-      old.setName(SHEET_NAMES[key]);
-      byName[SHEET_NAMES[key]] = old;
-    }
+    OLD_SHEET_NAMES[key].forEach(function(oldName) {
+      var old = byName[oldName];
+      if (old && !byName[SHEET_NAMES[key]]) {
+        old.setName(SHEET_NAMES[key]);
+        byName[SHEET_NAMES[key]] = old;
+      }
+    });
   });
   // 改名完成就記下來；排順序失敗不影響收資料，只留下原因。
   props.setProperty("SHEET_TABS_VERSION", SHEET_TABS_VERSION);
@@ -482,6 +569,7 @@ function doPost(e) {
     var ss = openClassSheet_();
     // 舊資料的時間欄在下一次有人送資料時順手轉成台灣時間；只做一次，失敗不影響收資料。
     try { convertTimeColumn_(ss); } catch (e) {}
+    try { moveBotRows_(ss); } catch (e) {}
     var classCode = String(data.classCode || (data.record && data.record.classCode) || "課堂實測").trim();
     if (classCode === "__real__") return jsonOut_({ok:false,error:"__real__ 是共同模型保留範圍，請換一個課程代碼。"});
     var driveInfo = null;
@@ -496,6 +584,15 @@ function doPost(e) {
     }
 
     var result = { ok: true, driveFileId: driveInfo ? driveInfo.fileId : "", driveViewUrl: driveInfo ? driveInfo.viewUrl : "" };
+
+    // ④ 小聆的測試：寫進自己的頁籤，不標記共同模型要重算。
+    if ((action === "submit_voice" || action === "submit_typing") && isBotRecord_(data.record)) {
+      var bRec = data.record;
+      bRec.classCode = classCode;
+      if (driveInfo) { bRec.driveFileId = driveInfo.fileId; bRec.driveViewUrl = driveInfo.viewUrl; }
+      upsertRowByUid_(ensureBotSheet_(ss), bRec.uid, buildBotRow_(bRec, driveInfo), 10, 11);
+      return jsonOut_(result);
+    }
 
     if (action === "submit_voice") {
       var vSheet = ss.getSheetByName(SHEET_NAMES.voice);
@@ -623,6 +720,7 @@ function readCommunityRecords_(ss, names, scope) {
         var rec = JSON.parse(String(values[i][col] || ""));
         rec.classCode = String((classCol >= 0 ? values[i][classCol] : rec.classCode) || "").trim();
         if (rec.classCode === "__real__") continue;
+        if (isBotRecord_(rec)) continue; // ④ 小聆的測試不進共同模型（還沒搬走的舊列也一樣）
         if (scope === "__real__" ? CommunityModel.isSimulated(rec) : scope && rec.classCode !== scope) continue;
         out.push(rec);
       } catch(e) {}
@@ -689,6 +787,7 @@ function resetCommunityModels_(props, previousScope) {
 
 // 管理者用：照目前試算表重算，資料不足時不沿用含已刪資料的啟用版，範圍不變。
 function rebuildCommunity_() {
+  try { moveBotRows_(openClassSheet_()); } catch (e) {}
   var props = PropertiesService.getScriptProperties(), lock = LockService.getScriptLock();
   if (!lock.tryLock(5000)) return {ok:false, error:"雲端正在忙，請稍後再試一次"};
   try {
