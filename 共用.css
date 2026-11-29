@@ -347,3 +347,15 @@ html.local-ai-only .side-card:has(> #engineBtn) { display:none !important; }
 .env-notice b { flex:1 0 100%; font-size:14.5px; }
 .env-notice ul { flex:1 1 320px; margin:0; padding:0; list-style:none; }
 .env-notice li[data-level="tip"] { color:#475569; }
+
+/* 三站共用輪次進度；窄版允許斷行，代稱與缺項都不能撐寬頁面。 */
+.round-progress {
+  box-sizing:border-box; width:100%; max-width:100%; min-width:0; flex-shrink:0;
+  margin:0; padding:8px 16px; border-bottom:1px solid var(--line, #dbe2ea);
+  background:var(--panel, #fff); font-size:13px; line-height:1.6;
+  overflow-wrap:anywhere;
+}
+.round-progress summary { cursor:pointer; white-space:normal; overflow-wrap:anywhere; }
+.round-progress p { margin:6px 0; min-width:0; }
+.round-progress button { margin-left:8px; white-space:normal; }
+@media (max-width:600px) { .round-progress { padding:7px 12px; font-size:12px; } }

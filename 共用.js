@@ -1,3 +1,53 @@
+// 這一輪的純資料統計；不補寫舊紀錄，也不依代稱猜舊資料的匿名代碼。
+(function (root) {
+  const emotions = ['真心開心','平靜自然','冷淡嘲諷','激動生氣','放棄委屈'];
+  // 依②情境卡的兩種演法；S4 是自由講，不列為必做。
+  const voiceRequirements = [
+    {sceneId:'S1', name:'分組報告情境', emotions:['冷淡嘲諷','真心開心']},
+    {sceneId:'S2', name:'社團情境', emotions:['激動生氣','真心開心']},
+    {sceneId:'S3', name:'校慶海報情境', emotions:['放棄委屈','平靜自然']}
+  ];
+  const typingTrials = ['B-1','B-2','E-1','E-2','E-3','E-4','E-5','E-6','E-7','E-8','C-1'];
+  const typingNames = ['平常打字第 1 句','平常打字第 2 句','班級活動第 1 句','班級活動第 2 句','班級活動第 3 句','報告截稿第 1 句','報告截稿第 2 句','報告截稿第 3 句','開口求助第 1 句','開口求助第 2 句','一邊心算一邊打字'];
+  const roundOf = record => record.roundNo == null ? 1 : record.roundNo;
+  const corrected = record => ['fits','differs','unsure'].includes(record.emotionFeedback);
+  const belongs = (record, participantId, roundNo) => Boolean(participantId && record && record.participantId === participantId && roundOf(record) === roundNo);
+  const live = r => r.inputMode === 'microphone' && !r.isPreset && !r.isDemo;
+  const target = value => ({喜悅興奮:'真心開心',平靜中性:'平靜自然',反諷嘲弄:'冷淡嘲諷',憤怒激動:'激動生氣',委屈難過:'放棄委屈'})[value] || value;
+  function voiceRows(rows, participantId, roundNo) {
+    return rows.filter(r => belongs(r, participantId, roundNo) && live(r) && voiceRequirements.some(s => s.sceneId === r.sceneId && s.emotions.includes(r.intendedEmo)));
+  }
+  function typingRows(rows, participantId, roundNo) {
+    return rows.filter(r => belongs(r, participantId, roundNo) && r.g && !r.isDemo && !r.isPreset && typingTrials.includes(r.trialId));
+  }
+  function summarize({prosody = [], voice = [], typing = [], participantId, roundNo = 1, pendingUids = []} = {}) {
+    const pending = new Set(pendingUids);
+    const station = (rows, required, key) => {
+      const completed = new Set(rows.filter(corrected).map(key));
+      return {done:required.filter(x => completed.has(x.key)).length, total:required.length,
+        missing:required.filter(x => !completed.has(x.key)).map(x => x.label),
+        pending:rows.filter(r => pending.has(r.uid)).length};
+    };
+    const p = prosody.filter(r => belongs(r, participantId, roundNo) && live(r) && emotions.includes(target(r.selfIntent)));
+    const result = {
+      prosody:station(p, emotions.map(e => ({key:e,label:e})), r => target(r.selfIntent)),
+      voice:station(voiceRows(voice, participantId, roundNo), voiceRequirements.flatMap(s => s.emotions.map(e => ({key:s.sceneId+':'+e,label:s.name+'的'+e}))), r => r.sceneId+':'+r.intendedEmo),
+      typing:station(typingRows(typing, participantId, roundNo), typingTrials.map((id,i) => ({key:id,label:`${typingNames[i]}（${id}）`})), r => r.trialId)
+    };
+    result.complete = Object.values(result).every(s => s.done === s.total && s.pending === 0);
+    return result;
+  }
+  function resumeTyping({typing = [], participantId, roundNo = 1, trialIds = typingTrials}) {
+    const byId = new Map(typingRows(typing, participantId, roundNo).filter(corrected).map(r => [r.trialId,r]));
+    const records = trialIds.map(id => byId.get(id) || null);
+    const first = records.findIndex(r => !r);
+    return {records, index:first < 0 ? trialIds.length : first};
+  }
+  const api = {summarize, belongs, corrected, voiceRows, typingRows, resumeTyping, voiceRequirements, typingTrials};
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.RoundProgress = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 // 共用工具：線條圖示、DOM 輔助、常駐免重複授權麥克風引擎、錄音前處理、個人音準基準
 const ICON_PATHS = {
   send:'<path d="m22 2-7 20-4-9-9-4 20-7Z M11 13 22 2"/>',
@@ -98,21 +148,24 @@ async function refreshEnvNotice() {
   box.innerHTML = envNoticeHtml(issues);
   box.hidden = !issues.length || dismissed === sig;
 }
-document.addEventListener("DOMContentLoaded", () => {
+if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded", () => {
   refreshEnvNotice();
   window.addEventListener("online", refreshEnvNotice);
   window.addEventListener("offline", refreshEnvNotice);
   navigator.mediaDevices?.addEventListener?.("devicechange", refreshEnvNotice);
   navigator.permissions?.query({ name: "microphone" }).then(p => { p.onchange = refreshEnvNotice; }).catch(() => {});
 });
-document.addEventListener("DOMContentLoaded", () => {
+if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll("[data-ic]").forEach(el => el.outerHTML = icon(el.dataset.ic));
   document.querySelectorAll("[data-calibration-script]").forEach(el => {
     el.innerHTML = VoiceCore.renderCalibrationScript(undefined, {address: el.dataset.address});
   });
   const header = document.querySelector("header.top");
   if (header && typeof ResizeObserver !== "undefined") {
-    new ResizeObserver(() => document.documentElement.style.setProperty("--workspace-header-height", `${header.offsetHeight}px`)).observe(header);
+    const progress = document.getElementById("roundProgress");
+    const observer = new ResizeObserver(() => document.documentElement.style.setProperty("--workspace-header-height", `${header.offsetHeight + (progress?.offsetHeight || 0)}px`));
+    observer.observe(header);
+    if (progress) observer.observe(progress);
   }
 });
 
@@ -1354,7 +1407,8 @@ document.addEventListener("DOMContentLoaded", () => {
     try { sessionId = sessionStorage.getItem("emotion-session-v1"); if (!sessionId) { sessionId = "s-" + uuid(); sessionStorage.setItem("emotion-session-v1", sessionId); } } catch(e) { sessionId = "temporary"; }
     const fields = ["featureVersion", "meanF0", "semitones", "sylPerSec", "hfTiltDb", "updatedAt"];
     const personalBaseline = baseline ? Object.fromEntries(fields.map(k=>[k,baseline[k]])) : null;
-    return { participantId, sessionId, personalBaseline, analysisVersion: "voice-evidence-v2" };
+    const roundNo = Number(String(who || "").trim().match(/#R(\d+)$/i)?.[1] || 1);
+    return { participantId, sessionId, roundNo, personalBaseline, analysisVersion: "voice-evidence-v2" };
   }
 
   function hasPersonalVoiceBaseline(base) {
@@ -1451,7 +1505,7 @@ document.addEventListener("DOMContentLoaded", () => {
     return { left, right: prediction?.probs || null, reason: prediction ? "" : "錄音品質不足，無法比較" };
   }
 
-  window.VoiceCore = {
+  if (typeof window !== "undefined") window.VoiceCore = {
     hasPersonalVoiceBaseline,
     communityEligibility,
     communityProgress,
@@ -1646,7 +1700,7 @@ async function updateVoiceContribution(root, record) {
 }
 
 // 打字頁共用的畫面資料；採用條件與基準一律交給純資料模組。
-window.TypingCommunityUI = (() => {
+if (typeof window !== "undefined") window.TypingCommunityUI = (() => {
   function localRecords() {
     try {
       const rows = JSON.parse(localStorage.getItem("keystroke-emotion-lab-v2") || "[]");
@@ -1682,7 +1736,7 @@ window.TypingCommunityUI = (() => {
 })();
 
 // ===== 課堂雲端收集器（Google 試算表 ＋ Google 雲端硬碟資料夾 + 老師後台通行碼） =====
-(function () {
+if (typeof window !== "undefined") (function () {
   const GAS_URL_KEY = "classroom-gas-url-v1";
   const CLASS_CODE_KEY = "classroom-code-v1";
   const WHO_KEY = "classroom-who-v1";
@@ -1838,6 +1892,7 @@ window.TypingCommunityUI = (() => {
   }
 
   function syncStatusPill() {
+    window.RoundProgressUI?.refresh();
     const pill = document.getElementById("cloudPill");
     if (!pill) return;
     const enabled = isCloudEnabled();
@@ -1885,12 +1940,12 @@ window.TypingCommunityUI = (() => {
     const doSend = async () => {
       const hasNewAudio = Boolean(opts.wav16kB64 && !uploadedAudioUids.has(rec.uid));
       statusMode = "syncing";
-      statusText = hasNewAudio ? `上傳聲音檔與數據 (${getClassCode()})…` : `同步數據 (${getClassCode()})…`;
+      statusText = hasNewAudio ? `上傳聲音檔與數據 (${rec.classCode || getClassCode()})…` : `同步數據 (${rec.classCode || getClassCode()})…`;
       syncStatusPill();
       try {
         const res = await sendPostToGas({
           action,
-          classCode: getClassCode(),
+          classCode: rec.classCode || getClassCode(),
           fileTag: opts.fileTag || "",
           record: { ...rec, classCode: rec.classCode || getClassCode() },
           wav16kB64: hasNewAudio ? opts.wav16kB64 : ""
@@ -1950,6 +2005,10 @@ window.TypingCommunityUI = (() => {
     })).catch(()=>{});
     return queueReady;
   }
+  async function getPendingUids() {
+    await restoreSampleQueue();
+    return [...pendingSamples.keys()];
+  }
   async function flushSampleQueue() {
     await restoreSampleQueue();
     if (queueRunning || !isCloudEnabled()) return;
@@ -2001,6 +2060,7 @@ window.TypingCommunityUI = (() => {
       options:{fileTag:opts.fileTag||previous?.options.fileTag||"",wav16kB64:opts.wav16kB64||previous?.options.wav16kB64||""}};
     pendingSamples.set(rec.uid,item);
     setUploadState(rec.uid,{sending:true});
+    window.RoundProgressUI?.refresh();
     sampleCallbacks.set(rec.uid,{record:rec,onUploaded:opts.onUploaded});
     try { await queueStorage("put",item); }
     catch(e) { statusMode="warn";statusText="暫存空間不足，請保持此頁開啟直到同步完成";syncStatusPill(); }
@@ -2242,6 +2302,7 @@ window.TypingCommunityUI = (() => {
     assignNewPersonWho,
     isCloudEnabled,
     uploadRecord,
+    getPendingUids,
     isDemoRecord,
     demoNote,
     uploadState,
@@ -2256,4 +2317,50 @@ window.TypingCommunityUI = (() => {
     mountHeaderCloudUI,
     syncStatusPill
   };
+})();
+
+// 狀態列只讀三站的既有本機資料；換人入口仍呼叫各頁既有按鈕。
+if (typeof window !== "undefined") window.RoundProgressUI = (() => {
+  const stations = [
+    {key:'prosody', number:'①', name:'聲音校準室', href:'語調情緒解析室.html', storage:'voice-prosody-lab-v1'},
+    {key:'voice', number:'②', name:'話中有話', href:'index.html', storage:'voice-chat-student-v31'},
+    {key:'typing', number:'③', name:'打字節奏站', href:'打字語氣測試.html', storage:'keystroke-emotion-lab-v2'}
+  ];
+  let options, revision = 0;
+  function read(key) {
+    try { const rows = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(rows) ? rows : []; }
+    catch(e) { return []; }
+  }
+  async function refresh() {
+    if (!options) return;
+    const current = ++revision;
+    const who = options.who();
+    const identity = VoiceCore.sampleIdentity(who);
+    const data = Object.fromEntries(stations.map(s => [s.key,read(s.storage)]));
+    const pendingUids = await ClassroomCloud.getPendingUids();
+    if (current !== revision) return;
+    const progress = RoundProgress.summarize({...data, ...identity, pendingUids});
+    const count = stations.reduce((n,s) => n + progress[s.key].pending, 0);
+    const delivery = !ClassroomCloud.isCloudEnabled() ? '只存在這台裝置' : count ? `${count} 筆還沒送到雲端` : '都已送到雲端';
+    const host = document.getElementById('roundProgress');
+    if (!host) return;
+    // 保留 details 的展開狀態與焦點，不因每次送達事件重建容器。
+    host.querySelector('summary').textContent = `這一輪做到哪｜${who.replace(/#R\d+$/i,'')}・第 ${identity.roundNo} 輪｜${stations.map(s => `${s.number} ${progress[s.key].done}/${progress[s.key].total}`).join(' ')}｜${delivery}`;
+    host.querySelector('[data-round-stations]').innerHTML = stations.map(s => {
+      const p = progress[s.key];
+      const title = `${s.number} ${s.name}`;
+      return `<p>${s.key === options.station ? `<strong>${title}</strong>` : `<a href="${s.href}">${title}</a>`} ${p.done}/${p.total}｜${p.missing.length ? `還缺：${p.missing.map(esc).join('、')}` : '已做完'}${p.pending ? `｜${p.pending} 筆還沒送到雲端` : ''}</p>`;
+    }).join('');
+  }
+  function mount(config) {
+    options = config;
+    const host = document.getElementById('roundProgress');
+    if (!host) return;
+    host.innerHTML = '<summary>這一輪做到哪</summary><div data-round-stations></div><p>不是你？請按「換人」，換人後會重新開始一輪。<button type="button" class="btn btn-sm" data-round-change>換人</button></p>';
+    host.querySelector('[data-round-change]').onclick = () => { config.changePerson(); refresh(); };
+    window.addEventListener('classroom-upload-state', refresh);
+    window.addEventListener('storage', refresh);
+    refresh();
+  }
+  return {mount, refresh};
 })();

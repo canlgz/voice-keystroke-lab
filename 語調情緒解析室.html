@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>聲音校準室</title>
-<link rel="stylesheet" href="共用.css?v=4.32">
-<script src="雲端設定.js?v=4.32"></script>
-<script src="共同模型.js?v=4.32"></script>
-<script src="語音校正.js?v=4.32"></script>
-<script src="共用.js?v=4.32"></script>
-<script src="音檔/預設音檔庫.js?v=4.32"></script>
+<link rel="stylesheet" href="共用.css?v=4.33">
+<script src="雲端設定.js?v=4.33"></script>
+<script src="共同模型.js?v=4.33"></script>
+<script src="語音校正.js?v=4.33"></script>
+<script src="共用.js?v=4.33"></script>
+<script src="音檔/預設音檔庫.js?v=4.33"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -142,14 +142,14 @@
     .ac-3 { grid-template-columns:repeat(3,1fr); }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.32">
-<link rel="stylesheet" href="聲音校準流程.css?v=4.32">
-<script src="聲音校準流程.js?v=4.32"></script>
+<link rel="stylesheet" href="編排.css?v=4.33">
+<link rel="stylesheet" href="聲音校準流程.css?v=4.33">
+<script src="聲音校準流程.js?v=4.33"></script>
 </head>
 <body class="calibration-page">
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">①</span><div class="page-heading-copy"><h1>聲音校準室</h1><span class="page-subtitle">機器認得你平常的聲音嗎？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.32</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.33</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html" aria-current="page"><i data-ic="wave"></i> ① 聲音校準室</a>
     <a href="index.html"><i data-ic="mic"></i> ② 話中有話實驗</a>
@@ -164,6 +164,7 @@
 </nav></details>
   <span class="branch-pill">第一站 · 先建立個人基準</span>
 </header>
+<details id="roundProgress" class="round-progress" aria-label="這一輪做到哪"></details>
 
 <main class="test-workspace">
   <!-- ===== 左側常駐精簡控制欄 ===== -->
@@ -452,8 +453,9 @@ function renderLabAssessment(rec, b) {
   if (CalibrationFlow.example(rec)) { root.innerHTML = ""; return; }
   root.innerHTML = renderVoiceAssessment(b, rec, false, {correction:true, targetEmotion: voiceTargetEmotion(rec.selfIntent), address:"self"});
   root.querySelector(".va-title").remove();
-  root.querySelector(".va-result").textContent = `機器聽起來：${b.available ? "偏" + (voiceTargetEmotion(b.topEmo) || b.label) : "線索不足，暫時說不準"}`;
+  if (rec.emotionFeedback) root.querySelector(".va-result").textContent = `機器聽起來：${b.available ? "偏" + (voiceTargetEmotion(b.topEmo) || b.label) : "線索不足，暫時說不準"}`;
   bindVoiceAssessment(root, (value, confirmed) => {
+    if (!rec.emotionFeedback) rec.labelBlind = true;
     rec.emotionFeedback = value;
     rec.confirmedEmotion = confirmed;
     saveRecords();
@@ -554,7 +556,7 @@ function syncProsodyServer() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.32 · ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.33 · ${j.count} 筆`;
     }).catch(() => {});
   }
 }
@@ -562,6 +564,7 @@ function syncProsodyServer() {
 function saveRecords() {
   try { localStorage.setItem(PROSODY_STORE_KEY, JSON.stringify(records)); } catch (e) {}
   renderHistList();
+  window.RoundProgressUI?.refresh();
   syncProsodyServer();
 }
 
@@ -1470,7 +1473,7 @@ function renderHistList() {
         </div>
         <div class="hist-emo">
           ${demo && !intent ? "" : `<span>想演：<b>${labEsc(intent || "沒設定")}</b></span>`}
-          <span>機器聽到：<span class="tag" style="background:${col};font-size:12px;padding:1px 6px">${run.topEmo} ${run.emotions[run.topEmo]}%</span></span>
+          ${CalibrationFlow.example(r) || CalibrationFlow.corrected(r) ? `<span>機器聽到：<span class="tag" style="background:${col};font-size:12px;padding:1px 6px">${run.topEmo} ${run.emotions[run.topEmo]}%</span></span>` : `<span>自己校正後才顯示機器答案</span>`}
           ${demo ? "" : `<span>我的校正：<b>${labEsc(corrected)}</b></span>`}
         </div>
         <div class="hist-sub">
@@ -1946,6 +1949,7 @@ $("rememberKey").checked = aiCfg.remember;
 labWhoKey = ClassroomCloud.getSharedWho();
 $("who").value = labWhoKey;
 const syncLabRoundBtn = () => {
+  window.RoundProgressUI?.refresh();
   if ($("labNextRound")) $("labNextRound").textContent = ClassroomCloud.nextRoundLabel($("who").value);
 };
 syncLabRoundBtn();
@@ -2038,6 +2042,7 @@ renderHistList();
 VoiceCore.autoUpgradeFileOrigin();
 VoiceCore.probeLocalStt().then(() => renderProviderUI());
 VoiceCore.initMicPermissionWatcher(() => { updateMicReadyUI(); resetMicBtn(); });
+RoundProgressUI.mount({station:"prosody", who:() => labWho(), changePerson:() => $("labNextWho").click()});
 </script>
 </body>
 </html>

@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>打字節奏站</title>
-<link rel="stylesheet" href="共用.css?v=4.32">
-<script src="雲端設定.js?v=4.32"></script>
-<script src="打字共同模型.js?v=4.32"></script>
-<script src="共用.js?v=4.32"></script>
-<script src="語音校正.js?v=4.32"></script>
-<script src="打字判讀.js?v=4.32"></script>
-<script src="打字流程.js?v=4.32"></script>
+<link rel="stylesheet" href="共用.css?v=4.33">
+<script src="雲端設定.js?v=4.33"></script>
+<script src="打字共同模型.js?v=4.33"></script>
+<script src="共用.js?v=4.33"></script>
+<script src="語音校正.js?v=4.33"></script>
+<script src="打字判讀.js?v=4.33"></script>
+<script src="打字流程.js?v=4.33"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -247,13 +247,13 @@
     .flow-preview, .mini-highlights { grid-template-columns:1fr; }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.32">
-<link rel="stylesheet" href="打字流程.css?v=4.32">
+<link rel="stylesheet" href="編排.css?v=4.33">
+<link rel="stylesheet" href="打字流程.css?v=4.33">
 </head>
 <body>
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">③</span><div class="page-heading-copy"><h1>打字節奏站</h1><span class="page-subtitle">打字藏得住心情嗎？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.32</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.33</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html"><i data-ic="wave"></i> ① 聲音校準室</a>
     <a href="index.html"><i data-ic="mic"></i> ② 話中有話實驗</a>
@@ -273,6 +273,7 @@
     </button>
   </div>
 </header>
+<details id="roundProgress" class="round-progress" aria-label="這一輪做到哪"></details>
 
 <!-- ===== 視圖一：左側常駐設定與進度欄 ＋ 右側專注對話歷程視窗 ===== -->
 <main id="view-sim" class="test-workspace">
@@ -380,7 +381,7 @@
         <div class="flow-step"><b>① 日常約集合（2 回合）</b><span>建立個人平靜基準速度</span></div>
         <div class="flow-step"><b>② 班級活動群組（3 回合）</b><span>同句稱讚 × 開心／嘲諷／敷衍</span></div>
         <div class="flow-step"><b>③ 報告截稿前夕（3 回合）</b><span>同句質問 × 生氣／焦慮／玩笑</span></div>
-        <div class="flow-step"><b>④ 求助與分心對照（2 回合）</b><span>委屈無奈 vs. 邊心算干擾</span></div>
+        <div class="flow-step"><b>④ 求助與分心對照（3 回合）</b><span>平靜婉拒／委屈無奈／邊心算干擾</span></div>
       </div>
 
       </details>
@@ -691,6 +692,7 @@ const syncTypingFile = () => {
 const saveReal = () => {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(realRows)); } catch (e) {}
   if (typeof renderSideSimState === "function") renderSideSimState();
+  window.RoundProgressUI?.refresh();
   syncTypingFile();
 };
 const whoNow = () => $("who").value.trim() || "同學甲";
@@ -756,14 +758,16 @@ function computeEtaSquared(records, featId, useNorm) {
 
 function calcMatchRatio(target, typed) {
   const a = [...target.replace(/\s+/g, "")], b = [...typed.replace(/\s+/g, "")];
-  if (!a.length) return 1;
-  let hit = 0;
-  const pool = [...b];
+  const dp = new Array(b.length + 1).fill(0);
   for (const ch of a) {
-    const idx = pool.indexOf(ch);
-    if (idx !== -1) { hit++; pool.splice(idx, 1); }
+    let diagonal = 0;
+    for (let j = 1; j <= b.length; j++) {
+      const previous = dp[j];
+      dp[j] = ch === b[j - 1] ? diagonal + 1 : Math.max(dp[j], dp[j - 1]);
+      diagonal = previous;
+    }
   }
-  return hit / (Math.max(a.length, b.length) || 1);
+  return !a.length && !b.length ? 1 : dp[b.length] / Math.max(a.length, b.length);
 }
 
 function extractMetrics(keys, snaps, targetText, typedText, commits, compSpans) {
@@ -984,7 +988,7 @@ function renderSideSimState() {
     destination.insertBefore(settings, showSetup ? setup.querySelector(".setup-actions") : rail.firstChild);
   }
   const pick = $("scriptPickSel").value;
-  $("layoutRoundCount").textContent = (pick === "full" ? "完整測試 · 10" : "本段 · " + SCRIPTS[pick].turns.length) + " 回合";
+  $("layoutRoundCount").textContent = (pick === "full" ? "完整測試 · 11" : "本段 · " + SCRIPTS[pick].turns.length) + " 回合";
   const script = SCRIPTS[pick === "full" ? "S1" : pick];
   $("layoutPreviewLabel").textContent = "對話預覽 · " + script.name;
   $("layoutPreviewText").textContent = script.partner + "：「" + script.turns[0].incoming[0] + "」";
@@ -1049,12 +1053,28 @@ function updateTypingJourney(step) {
   $("typingStepBar").innerHTML = labels.map((label, i) => `<span class="vf-step ${i + 1 === step ? 'active' : ''}" ${i + 1 === step ? 'aria-current="step"' : ''}>${label}${i + 1 === step ? '<small>（目前）</small>' : i === 0 && calibrated ? '<small>✓</small>' : ''}</span>${i < 4 ? '<span class="vf-arr" aria-hidden="true">→</span>' : ''}`).join('');
 }
 
-function startSimulation() {
+function typingRoundOrder(identity, queue) {
+  const key = `typing-round-order-v1:${identity.participantId}:R${identity.roundNo}`;
+  try {
+    const ids = JSON.parse(localStorage.getItem(key) || 'null');
+    if (Array.isArray(ids) && ids.length === queue.length && new Set(ids).size === queue.length && ids.every(id => queue.some(q => q.turn.id === id))) {
+      return ids.map(id => queue.find(q => q.turn.id === id));
+    }
+    localStorage.setItem(key, JSON.stringify(queue.map(q => q.turn.id)));
+  } catch(e) {}
+  return queue;
+}
+
+function startSimulation(event) {
   clearSimTimers();
+  if (event?.currentTarget?.id === "doneRestart") $("sideNextRound").click();
   const pick = $("scriptPickSel")?.value || "full";
   simQueue = buildSimQueue(pick);
-  simIndex = 0;
-  simSessionRecords = [];
+  const identity = VoiceCore.sampleIdentity(whoNow());
+  if (pick === "full") simQueue = typingRoundOrder(identity, simQueue);
+  const resumed = pick === "full" ? RoundProgress.resumeTyping({typing:realRows, ...identity, trialIds:simQueue.map(q => q.turn.id)}) : {index:0, records:[]};
+  simIndex = resumed.index;
+  simSessionRecords = resumed.records;
   activeTrial = null;
 
   $("simSetup").hidden = true;
@@ -1064,6 +1084,24 @@ function startSimulation() {
   $("replyDock").innerHTML = "";
 
   runCurrentTurn();
+  if (resumed.records.some(Boolean) && simIndex < simQueue.length) {
+    const notice = document.createElement("p");
+    notice.className = "note";
+    notice.setAttribute("role", "status");
+    notice.textContent = `已接續到第 ${simIndex + 1} 回合（前面 ${simIndex} 回合已存檔）`;
+    $("chatFeed").prepend(notice);
+    // 上次停在不合適的校準時，保留原本「重打／繼續」的選擇。
+    const previous = simSessionRecords[simIndex - 1];
+    if (previous?.g === "B" && !TypingCommunityModel.baselineFor([previous], identity.participantId)) {
+      clearSimTimers();
+      simIndex--;
+      const {turn,sc} = simQueue[simIndex];
+      $("chatProgress").textContent = `校準重打選擇｜回合 ${simIndex + 1} / ${simQueue.length} · ${sc.name}`;
+      notice.textContent += "。上次的校準不像平常，可先重打或按下一回合。";
+      renderSideSimState();
+      showTypingSavedTurn(previous, turn, sc);
+    }
+  }
 }
 
 function scrollChat() {
@@ -1081,6 +1119,7 @@ function appendChatEl(html) {
 }
 
 function runCurrentTurn() {
+  while (simIndex < simQueue.length && simSessionRecords[simIndex]) simIndex++;
   if (simIndex >= simQueue.length) {
     finishSimulation();
     return;
@@ -1299,22 +1338,26 @@ function showTypingCorrection(record, turn, sc) {
     saveReal();
     updateNavBadge();
     ClassroomCloud.uploadRecord("typing", record);
-    updateTypingJourney(4);
-    const base = TypingJourney.baseline(realRows, record.participantId);
-    const comparison = TypingJourney.comparison(record, base);
-    const retry = turn.g === "B" && !TypingCommunityModel.baselineFor([record], record.participantId);
-    $("replyDock").innerHTML = `
-      <p data-typing-comparison>跟自己平常比：${esc(comparison)}</p>
-      ${VoiceCorrection.saveStatus(record)}
-      <p class="community-eligibility" data-typing-eligibility="${esc(record.uid)}" role="status"></p>
-      ${retry ? '<p>這一回合不像平常，建議重打一次校準</p><button type="button" class="btn" id="typingRetryBtn">重打這一回合校準</button>' : ''}
-      <button type="button" class="btn btn-primary" id="typingContinueBtn">${simIndex + 1 >= simQueue.length ? "⑤ 看分析" : "下一回合"}（Enter）</button>`;
-    updateTypingEligibilityLines();
-    if (retry) $("typingRetryBtn").onclick = () => openReplyInput(turn, sc);
-    $("typingContinueBtn").onclick = () => { simIndex++; runCurrentTurn(); };
-    $("typingContinueBtn").focus();
+    showTypingSavedTurn(record, turn, sc);
   }, {keyboard:true, once:true});
   card.querySelector('[data-emotion-feedback="fits"]').focus();
+}
+
+function showTypingSavedTurn(record, turn, sc) {
+  updateTypingJourney(4);
+  const base = TypingJourney.baseline(realRows, record.participantId);
+  const comparison = TypingJourney.comparison(record, base);
+  const retry = turn.g === "B" && !TypingCommunityModel.baselineFor([record], record.participantId);
+  $("replyDock").innerHTML = `
+    <p data-typing-comparison>跟自己平常比：${esc(comparison)}</p>
+    ${VoiceCorrection.saveStatus(record)}
+    <p class="community-eligibility" data-typing-eligibility="${esc(record.uid)}" role="status"></p>
+    ${retry ? '<p>這一回合不像平常，建議重打一次校準</p><button type="button" class="btn" id="typingRetryBtn">重打這一回合校準</button>' : ''}
+    <button type="button" class="btn btn-primary" id="typingContinueBtn">${simIndex + 1 >= simQueue.length ? "⑤ 看分析" : "下一回合"}（Enter）</button>`;
+  updateTypingEligibilityLines();
+  if (retry) $("typingRetryBtn").onclick = () => openReplyInput(turn, sc);
+  $("typingContinueBtn").onclick = () => { simIndex++; runCurrentTurn(); };
+  $("typingContinueBtn").focus();
 }
 
 function updateTypingEligibilityLines() {
@@ -1368,7 +1411,7 @@ function finishSimulation() {
   renderSideSimState();
   updateTypingJourney(5);
 
-  const recs = simSessionRecords;
+  const recs = simSessionRecords.filter(Boolean);
   const completed = typingRoundComplete();
   $("simDone").innerHTML = `
     <h2>${completed ? '⑤ 看分析' : '本輪已結束'}</h2>
@@ -1396,9 +1439,7 @@ function finishSimulation() {
   };
   $("doneExport").onclick = () => exportJson(recs.length ? recs : realRows);
   $("doneNextUser").onclick = () => {
-    const seq = ["同學甲","同學乙","同學丙","同學丁","同學戊","同學己","同學庚","同學辛","同學壬","同學癸"];
-    const idx = seq.indexOf(whoNow());
-    $("who").value = idx >= 0 && idx < seq.length - 1 ? seq[idx + 1] : `同學${realRows.length + 1}`;
+    $("sideNextWho").click();
     $("simDone").hidden = true;
     $("simSetup").hidden = false;
     renderSideSimState();
@@ -2211,26 +2252,41 @@ $("startSimBtn").onclick = startSimulation;
 $("quitSimBtn").onclick = () => {
   clearSimTimers();
   activeTrial = null;
-  if (simSessionRecords.length) finishSimulation();
+  if (simSessionRecords.some(Boolean)) finishSimulation();
   else { $("simChat").hidden = true; $("simSetup").hidden = false; renderSideSimState(); }
 };
 
+function resetTypingRun() {
+  clearSimTimers();
+  activeTrial = null;
+  simQueue = [];
+  simSessionRecords = [];
+  simIndex = 0;
+  $("simChat").hidden = true;
+  $("simDone").hidden = true;
+  $("simSetup").hidden = false;
+  $("chatFeed").innerHTML = "";
+  $("replyDock").innerHTML = "";
+}
 const syncTypingRoundBtn = () => {
+  window.RoundProgressUI?.refresh();
   if ($("sideNextRound")) $("sideNextRound").textContent = ClassroomCloud.nextRoundLabel(whoNow());
 };
 $("sideNextRound").onclick = () => {
   $("who").value = ClassroomCloud.bumpWhoRound(whoNow());
+  resetTypingRun();
   syncTypingRoundBtn();
   renderSideSimState();
 };
 $("sideNextWho").onclick = () => {
   $("who").value = ClassroomCloud.assignNewPersonWho(whoNow());
+  resetTypingRun();
   syncTypingRoundBtn();
   renderSideSimState();
 };
 $("who").value = ClassroomCloud.getSharedWho();
 syncTypingRoundBtn();
-$("who").addEventListener("input", () => { ClassroomCloud.setSharedWho(whoNow()); syncTypingRoundBtn(); renderSideSimState(); });
+$("who").addEventListener("input", () => { ClassroomCloud.setSharedWho(whoNow()); resetTypingRun(); syncTypingRoundBtn(); renderSideSimState(); });
 
 $("cloudPullBtn").onclick = async () => {
   const msgEl = $("cloudPullMsg");
@@ -2333,6 +2389,11 @@ updateNavBadge();
 ClassroomCloud.mountHeaderCloudUI({address:"self"});
 renderSideSimState();
 if (realRows.length) syncTypingFile();
+if ($("scriptPickSel").value === "full") {
+  const identity = VoiceCore.sampleIdentity(whoNow());
+  if (RoundProgress.typingRows(realRows, identity.participantId, identity.roundNo).some(RoundProgress.corrected)) startSimulation();
+}
+RoundProgressUI.mount({station:"typing", who:() => whoNow(), changePerson:() => $("sideNextWho").click()});
 </script>
 </body>
 </html>

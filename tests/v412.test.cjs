@@ -28,8 +28,8 @@ test('四頁共用三句中性台詞，單一 h1、步驟徽章、副標及統�
     assert.equal((html.match(/<h1(?:\s|>)/g)||[]).length,1,file);
     assert.match(html,new RegExp(`<span class="page-step-badge" aria-hidden="true">${['①','②','③','④'][i]}</span>`));
     assert.match(html,/<span class="page-subtitle">[^<]+？<\/span>/);
-    assert(html.includes('共用.js?v=4.32'));
-    for(const m of html.matchAll(/(?:src|href)="[^"?]+\.(?:js|css)\?v=([^"]+)"/g)) assert.equal(m[1],'4.32');
+    assert(html.includes('共用.js?v=4.33'));
+    for(const m of html.matchAll(/(?:src|href)="[^"?]+\.(?:js|css)\?v=([^"]+)"/g)) assert.equal(m[1],'4.33');
     for(const line of lines) assert(!html.includes(line),'台詞不可在各頁複製一份');
     assert(!html.includes(['心情','錄音站'].join('')));
     assert.doesNotMatch(html,/6\s*秒|六秒/);

@@ -8,14 +8,14 @@ if (/^https?:$/.test(location.protocol) && !/index\.html$/.test(location.pathnam
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>話中有話實驗</title>
-<link rel="stylesheet" href="共用.css?v=4.32">
-<script src="雲端設定.js?v=4.32"></script>
-<script src="共同模型.js?v=4.32"></script>
-<script src="語音校正.js?v=4.32"></script>
-<script src="共用.js?v=4.32"></script>
-<script src="聲音校準流程.js?v=4.32"></script>
-<script src="話中有話流程.js?v=4.32"></script>
-<script src="音檔/預設音檔庫.js?v=4.32"></script>
+<link rel="stylesheet" href="共用.css?v=4.33">
+<script src="雲端設定.js?v=4.33"></script>
+<script src="共同模型.js?v=4.33"></script>
+<script src="語音校正.js?v=4.33"></script>
+<script src="共用.js?v=4.33"></script>
+<script src="聲音校準流程.js?v=4.33"></script>
+<script src="話中有話流程.js?v=4.33"></script>
+<script src="音檔/預設音檔庫.js?v=4.33"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -229,13 +229,13 @@ if (/^https?:$/.test(location.protocol) && !/index\.html$/.test(location.pathnam
     .inline-ref { display:none; }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.32">
-<link rel="stylesheet" href="話中有話流程.css?v=4.32">
+<link rel="stylesheet" href="編排.css?v=4.33">
+<link rel="stylesheet" href="話中有話流程.css?v=4.33">
 </head>
 <body>
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">②</span><div class="page-heading-copy"><h1>話中有話實驗</h1><span class="page-subtitle">機器聽得出你的真心話嗎？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.32</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.33</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html"><i data-ic="wave"></i> ① 聲音校準室</a>
     <a href="index.html" aria-current="page"><i data-ic="mic"></i> ② 話中有話實驗</a>
@@ -255,6 +255,7 @@ if (/^https?:$/.test(location.protocol) && !/index\.html$/.test(location.pathnam
     </button>
   </div>
 </header>
+<details id="roundProgress" class="round-progress" aria-label="這一輪做到哪"></details>
 
 <!-- ===== 視圖一：左側常駐資訊欄 ＋ 右側視覺化流程對話視窗 ===== -->
 <main id="view-chat" class="test-workspace">
@@ -656,7 +657,7 @@ const syncLocalFile = () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.32 · ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.33 · ${j.count} 筆`;
     }).catch(() => {});
   }
 };
@@ -664,6 +665,7 @@ const saveRecords = () => {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(records)); } catch (e) {}
   if ($("navCount")) $("navCount").textContent = records.length;
   renderSceneGrid();
+  window.RoundProgressUI?.refresh();
   syncLocalFile();
 };
 
@@ -973,19 +975,21 @@ function localFallbackAnalyze(ac, scene, baseline, presetLine, isPreset = false,
 // ===== 5. 校園情境卡片與對話互動 =====
 function renderSceneGrid() {
   const me = whoNow();
-  const myRecs = records.filter(r => r.who === me);
+  const identity = VoiceCore.sampleIdentity(me);
+  const myRecs = RoundProgress.voiceRows(records, identity.participantId, identity.roundNo).filter(RoundProgress.corrected);
   const matchN = myRecs.filter(r => r.intendedEmo === r.topEmo).length;
   if ($("sideStat")) {
     $("sideStat").textContent = myRecs.length ? `已測 ${myRecs.length} 則 · 吻合 ${matchN}` : "尚未測試";
   }
   $("sceneGrid").innerHTML = SCENES.map(s => {
-    const cnt = myRecs.filter(r => r.sceneId === s.id).length;
+    const required = RoundProgress.voiceRequirements.find(r => r.sceneId === s.id);
+    const cnt = new Set(myRecs.filter(r => r.sceneId === s.id).map(r => r.intendedEmo)).size;
     return `
     <button type="button" class="sc-card" data-id="${s.id}" aria-selected="${s.id === curSceneId}">
       <div class="sc-top">
         <span class="dot-av" style="background:${s.avColor}">${s.av}</span>
         <span>${esc(s.shortTitle)}</span>
-        ${cnt ? `<span class="sc-cnt">✓ ${cnt} 則</span>` : ""}
+        ${cnt ? `<span class="sc-cnt">${cnt === required?.emotions.length ? "✓ " : ""}${cnt}/${required?.emotions.length} 種語氣</span>` : ""}
       </div>
       <div class="sc-sub">${esc(s.shortDesc)}</div>
     </button>`;
@@ -1170,6 +1174,7 @@ function scheduleSaveRecords(immediate = false) {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(records)); } catch (e) {}
   if ($("navCount")) $("navCount").textContent = records.length;
   renderSceneGrid();
+  window.RoundProgressUI?.refresh();
   if (saveSyncTimer) clearTimeout(saveSyncTimer);
   if (immediate) syncLocalFile();
   else saveSyncTimer = setTimeout(() => syncLocalFile(), 260);
@@ -1522,6 +1527,7 @@ function mountChatTurn(ecard, rec, sc) {
       bindVoiceAssessment(assessment, (value, confirmed) => {
         editingCorrection = false;
         analysisMounted = false;
+        if (!rec.emotionFeedback && !CalibrationFlow.example(rec)) rec.labelBlind = true;
         rec.emotionFeedback = value;
         // 「對」永遠採用錄音前的目標，不能被機器結果或選單改寫。
         rec.confirmedEmotion = value === "fits" ? rec.intendedEmo : confirmed;
@@ -1877,8 +1883,9 @@ function setView(v) {
 }
 
 function renderAdmin() {
+  const analyzedRecords = records.filter(ChatFlow.canAnalyze);
   const n = records.length;
-  const matchN = records.filter(r => r.intendedEmo === r.topEmo).length;
+  const matchN = analyzedRecords.filter(r => r.intendedEmo === r.topEmo).length;
   const rated = records.filter(r => r.fitRating);
   const fitGood = rated.filter(r => r.fitRating === "good").length;
   const people = new Set(records.map(r => r.who)).size;
@@ -1887,14 +1894,14 @@ function renderAdmin() {
     <div class="tile"><b>${n}</b><span>語音對話總筆數（${people} 人）</span></div>
     <div class="tile ok"><b>${n ? Math.round((matchN / n) * 100) + "%" : "—"}</b><span>心情主判吻合率（${matchN}/${n}）</span></div>
     <div class="tile pur"><b>${rated.length ? Math.round((fitGood / rated.length) * 100) + "%" : "—"}</b><span>回應貼切率（${fitGood}/${rated.length}）</span></div>
-    <div class="tile"><b>${records.filter(r => r.escalate).length}</b><span>成功讀懂反話／委屈次數</span></div>`;
+    <div class="tile"><b>${analyzedRecords.filter(r => r.escalate).length}</b><span>成功讀懂反話／委屈次數</span></div>`;
 
   if (!n) {
     $("cmBox").innerHTML = `<p class="note">尚無對話紀錄。請先在「受試者對話」錄製或上傳幾則語音訊息。</p>`;
   } else {
     const cm = {};
     EMOS.forEach(a => { cm[a] = {}; EMOS.forEach(b => cm[a][b] = 0); });
-    records.forEach(r => { if (cm[r.intendedEmo] && cm[r.intendedEmo][r.topEmo] != null) cm[r.intendedEmo][r.topEmo]++; });
+    analyzedRecords.forEach(r => { if (cm[r.intendedEmo] && cm[r.intendedEmo][r.topEmo] != null) cm[r.intendedEmo][r.topEmo]++; });
     const usedRows = EMOS.filter(a => records.some(r => r.intendedEmo === a));
     $("cmBox").innerHTML = `
       <div style="overflow-x:auto">
@@ -1919,7 +1926,7 @@ function renderAdmin() {
       <td>${recordOriginChip(r, whoNow())}</td>
       <td>${esc(r.sceneName || "")}</td>
       <td><span class="tag ${r.intendedEmo}" style="font-size:11px;padding:1px 6px">${r.intendedEmo}</span></td>
-      <td><span class="tag ${r.topEmo}" style="font-size:11px;padding:1px 6px">${r.topEmo} ${r.probs?.[r.topEmo] ?? ""}%</span></td>
+      <td>${ChatFlow.canAnalyze(r) ? `<span class="tag ${r.topEmo}" style="font-size:11px;padding:1px 6px">${r.topEmo} ${r.probs?.[r.topEmo] ?? ""}%</span>` : "自己校正後才顯示"}</td>
       <td>${fitMap[r.fitRating] || "—"}</td>
       <td class="note" style="font-size:12px">${esc(r.engineLabel || "")}</td>
       <td><button class="del-row" data-del="${esc(r.uid)}" title="刪除">${icon("x")}</button></td>
@@ -1928,6 +1935,10 @@ function renderAdmin() {
 
 function inspectRecord(r) {
   inspectedUid = r.uid;
+  if (!ChatFlow.canAnalyze(r)) {
+    $("inspector").textContent = "請先回到對話，完成這筆錄音的自己校正，再看分析。";
+    return;
+  }
   const url = audioUrlMap.get(r.uid);
   const simW = r.vocalWeight ?? vocalWeightPct;
   $("inspector").innerHTML = `
@@ -2085,6 +2096,7 @@ $("promptToggleBtn").onclick = () => {
 
 $("who").value = ClassroomCloud.getSharedWho();
 const syncRoundBtnText = () => {
+  window.RoundProgressUI?.refresh();
   if ($("nextRoundBtn")) $("nextRoundBtn").textContent = ClassroomCloud.nextRoundLabel(whoNow());
 };
 syncRoundBtnText();
@@ -2257,6 +2269,7 @@ VoiceCore.autoUpgradeFileOrigin();
 VoiceCore.probeLocalStt().then(() => renderProviderUI());
 VoiceCore.initMicPermissionWatcher(() => { updateMicReadyUI(); resetMicButtonUI(); });
 if (records.length) syncLocalFile();
+RoundProgressUI.mount({station:"voice", who:() => whoNow(), changePerson:() => $("nextWho").click()});
 </script>
 </body>
 </html>

@@ -15,7 +15,7 @@
     const confirmed = record.confirmedEmotion || '';
     return `<section class="voice-assessment voice-correction" data-voice-correction data-target-emotion="${esc(target)}" data-awaiting-correction aria-label="④ 自己校正">
       <div class="va-title"><b>④ 自己校正（選完自動存檔）</b></div>
-      ${typing ? '' : `<p class="va-result">機器聽起來：${esc(b.available === false ? '線索不足，暫時說不準' : b.label)}</p>`}
+      ${typing || !feedback ? '' : `<p class="va-result">機器聽起來：${esc(b.available === false ? '線索不足，暫時說不準' : b.label)}</p>`}
       <div class="correction-choices" role="group" aria-label="校正自己的語氣" ${!target ? 'hidden' : ''}>
         ${target ? `<button type="button" data-emotion-feedback="fits" aria-pressed="${feedback === 'fits'}">${key(1)}${typing ? baseline ? "對，就是平常的樣子" : `對，我是帶著『${esc(target)}』打的` : `對，我就是${esc(target)}`}</button>
         <button type="button" data-emotion-feedback="differs" aria-pressed="${feedback === 'differs'}" aria-expanded="${feedback === 'differs'}">${key(2)}${baseline ? "不對，我其實帶著別的心情" : "不對，我其實是別的"}</button>` : ''}
