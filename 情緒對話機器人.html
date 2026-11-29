@@ -1947,9 +1947,10 @@ function renderCommunityCard(data, card) {
   const maxCount = Math.max(1, ...EMOS.map(e => data.counts[e]));
   const emos = EMOS.map((e, i) => {
     const r = card.recall ? card.recall[i] : null;
+    // 幾成一律無條件捨去，才不會出現「寫 3 成卻沒過 3 成」。
     return r === null
       ? `<div class="cm-emo"><span class="cm-name">${shortNames[i]}</span><span class="cm-bar" aria-hidden="true"><i style="width:${pct(data.counts[e] / maxCount)}"></i></span><span class="cm-val">${data.counts[e]} 筆</span></div>`
-      : `<div class="cm-emo" data-pass="${r >= 0.3}"><span class="cm-name">${shortNames[i]}</span><span class="cm-bar" aria-hidden="true"><i style="width:${pct(r)}"></i><b style="left:30%"></b></span><span class="cm-val"><b>${Math.round(r * 10)} 成</b>・${data.counts[e]} 筆</span></div>`;
+      : `<div class="cm-emo" data-pass="${r >= 0.3}"><span class="cm-name">${shortNames[i]}</span><span class="cm-bar" aria-hidden="true"><i style="width:${pct(r)}"></i><b style="left:30%"></b></span><span class="cm-val"><b>${Math.floor(r * 10 + 1e-9)} 成</b>・${data.counts[e]} 筆</span></div>`;
   }).join("");
   const steps = card.trail.slice(-3).map(t => `${t.x} 位 ${t.y.toFixed(2)}`);
   const trendText = { up: "↑ 比上一步進步", down: "↓ 比上一步退步", flat: "→ 和上一步差不多" }[card.trend];
