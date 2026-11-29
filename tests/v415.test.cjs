@@ -54,7 +54,7 @@ for (const feedback of ['fits','differs','unsure']) test(`② 實際 mount → $
   h.buttons.find(b=>b.dataset.emotionFeedback===feedback).onclick();
   if(feedback==='differs') h.tones.find(b=>b.dataset.correctionEmotion==='激動生氣').onclick();
   assert.match(h.card.innerHTML,/data-chat-analysis/);assert.match(h.card.innerHTML,/chat-three/);assert.match(h.card.innerHTML,/chat-replies/);
-  assert.match(h.node('[data-conclusion]').innerHTML,/自己想表達的.*機器聽到的.*自己的校正/);
+  assert.match(h.node('[data-conclusion]').innerHTML,/想表達：.*機器聽成：.*自己的校正：/);
   assert.equal(h.rec.confirmedEmotion,feedback==='fits'?'放棄委屈':feedback==='differs'?'激動生氣':'');
   assert.equal(h.focus.at(-1),5);assert.equal(h.writes.at(-1).uid,'same-uid');assert.equal(h.uploads.at(-1).kind,'voice');
   assert.equal(h.rec.who,'同學甲#R2');assert.equal(h.rec.transcript,'同學說我做得很好');
@@ -375,10 +375,10 @@ test('v4.16 拉動、放開與重繪都保持起始摘要；重設更新回覆�
   const fixed=['[data-conclusion]','[data-agreement]','[data-literal-reply]','[data-confirmed-reply]'];
   const snapshot=()=>fixed.map(s=>[h.node(s).innerHTML,h.node(s).textContent]);
   const before=snapshot(),reply=h.node('[data-aware-reply]').innerHTML,conclusion=h.node('[data-conflict]').textContent;
-  assert.match(before[0][0],/機器聽到的（一開始：字面 35%／語氣 65%）/);
-  assert.equal(h.node('[data-agreement]').textContent,'三者一致。');
+  assert.match(before[0][0],/機器聽成：.*<small>（一開始 字面 35%／語氣 65%）/);
+  assert.equal(h.node('[data-agreement]').textContent,'三者一致；');
   assert.equal(h.node('[data-reset-weight]').hidden,true);
-  assert.equal(h.node('[data-weight-label]').textContent,'現在：字面 35%／語氣 65%（機器一開始的比例）');
+  assert.equal(h.node('[data-weight-label]').textContent,'現在：字面 35%／語氣 65%');
   for(const event of ['oninput','onchange']) {
     h.node('[data-turn-range]')[event]({target:{value:'0'}});
     assert.deepEqual(snapshot(),before);
@@ -396,7 +396,7 @@ test('v4.16 拉動、放開與重繪都保持起始摘要；重設更新回覆�
   assert.equal(h.uploads.at(-1).vocalWeight,65);assert.deepEqual(snapshot(),before);
 });
 
-test('v4.16 泡泡使用拉桿比例，只有聲音權重打折才另行顯示實際採計比例',()=>{
+test('v4.16 泡泡使用拉桿比例，實際採計折扣集中顯示在對照表下方',()=>{
   const h=harness();Object.assign(h.rec,{emotionFeedback:'fits',confirmedEmotion:'放棄委屈',
     lexicalProbs:{'真心開心':100},vocalProbs:{'冷淡嘲諷':100}});
   vm.runInContext(extract('getRecordBlended'),h.c);
@@ -406,12 +406,14 @@ test('v4.16 泡泡使用拉桿比例，只有聲音權重打折才另行顯示�
     const bubble=h.node('[data-aware-reply]').innerHTML;
     assert.match(bubble,new RegExp(`<small>字面 ${100-weight}%／語氣 ${weight}%｜聽成：`));
     const actual=h.c.getRecordBlended(h.rec,weight).vocalWeight;
-    if(actual<weight) assert.match(bubble,new RegExp(`</small><small>這段聲音的線索較弱，語氣實際只算 ${actual}%</small>`));
-    else assert.doesNotMatch(bubble,/實際只算/);
+    assert.doesNotMatch(bubble,/實際只算/);
+    const note=h.node('[data-mix-formula]').textContent;
+    if(actual<weight) assert.match(note,new RegExp(`機器實際只算 ${actual}%`));
+    else assert.doesNotMatch(note,/實際只算/);
   }
   h.rec.hasLexical=false;apply(65);
   assert.equal(h.node('[data-turn-range]').disabled,true);
-  assert.match(h.card.innerHTML,/data-initial-weight><strong>機器一開始用的比例：字面 35%／語氣 65%/);
+  assert.match(h.card.innerHTML,/data-initial-weight>起始35／65/);
   assert.doesNotMatch(h.node('[data-aware-reply]').innerHTML,/實際只算/);
   assert.match(Flow.analysis(h.rec),/<input[^>]*data-turn-range[^>]*disabled/);
   assert.match(Flow.analysis(h.rec),/data-initial-marker>一開始/);

@@ -8,14 +8,14 @@ if (/^https?:$/.test(location.protocol) && !/index\.html$/.test(location.pathnam
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>話中有話實驗</title>
-<link rel="stylesheet" href="共用.css?v=4.36">
-<script src="雲端設定.js?v=4.36"></script>
-<script src="共同模型.js?v=4.36"></script>
-<script src="語音校正.js?v=4.36"></script>
-<script src="共用.js?v=4.36"></script>
-<script src="聲音校準流程.js?v=4.36"></script>
-<script src="話中有話流程.js?v=4.36"></script>
-<script src="音檔/預設音檔庫.js?v=4.36"></script>
+<link rel="stylesheet" href="共用.css?v=4.37">
+<script src="雲端設定.js?v=4.37"></script>
+<script src="共同模型.js?v=4.37"></script>
+<script src="語音校正.js?v=4.37"></script>
+<script src="共用.js?v=4.37"></script>
+<script src="聲音校準流程.js?v=4.37"></script>
+<script src="話中有話流程.js?v=4.37"></script>
+<script src="音檔/預設音檔庫.js?v=4.37"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -229,13 +229,13 @@ if (/^https?:$/.test(location.protocol) && !/index\.html$/.test(location.pathnam
     .inline-ref { display:none; }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.36">
-<link rel="stylesheet" href="話中有話流程.css?v=4.36">
+<link rel="stylesheet" href="編排.css?v=4.37">
+<link rel="stylesheet" href="話中有話流程.css?v=4.37">
 </head>
 <body>
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">②</span><div class="page-heading-copy"><h1>話中有話實驗</h1><span class="page-subtitle">機器聽得出你的真心話嗎？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.36</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.37</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html"><i data-ic="wave"></i> ① 聲音校準室</a>
     <a href="index.html" aria-current="page"><i data-ic="mic"></i> ② 話中有話實驗</a>
@@ -657,7 +657,7 @@ const syncLocalFile = () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.36 · ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.37 · ${j.count} 筆`;
     }).catch(() => {});
   }
 };
@@ -1080,7 +1080,7 @@ function renderPromptDock() {
   $("promptToggleBtn").textContent = collapsed ? (justCorrected && !pendingCorrections.size ? "錄下一句" : "展開提詞") : "收合提詞";
   $("promptSummary").textContent = pendingCorrections.size
     ? "請先在上方完成校正，再錄下一句。"
-    : collapsed ? (justCorrected ? (CalibrationFlow.example(syncPromptCorrection.record) ? "示範／上傳分析已完成，不計入共同數據庫。" + (globalThis.ClassroomCloud?.demoNote?.(syncPromptCorrection.record) || "") + " 按「錄下一句」繼續。" : "✓ 這筆校正完成。看完結果，按「錄下一句」繼續。") : "提詞已收合，選好的心情仍保留。") : "② 在左側選情境，再選這次要用的語氣。";
+    : collapsed ? (justCorrected ? (CalibrationFlow.example(syncPromptCorrection.record) ? "示範／上傳分析已完成。按「錄下一句」繼續。" : "✓ 這筆校正完成。看完結果，按「錄下一句」繼續。") : "提詞已收合，選好的心情仍保留。") : "② 在左側選情境，再選這次要用的語氣。";
 }
 
 function syncPromptCorrection(rec) {
@@ -1604,18 +1604,21 @@ function mountChatTurn(ecard, rec, sc) {
       const corrected = CalibrationFlow.example(rec) ? "不需校正" : rec.emotionFeedback === "unsure" ? "說不準" : rec.confirmedEmotion;
       if (!previewOnly) {
         const initiallyHeard = initial.available ? initial.topEmo : "說不準";
-        ecard.querySelector("[data-conclusion]").innerHTML = [["自己想表達的",rec.intendedEmo || "未設定"],[`機器聽到的（一開始：字面 ${100-MACHINE_INITIAL_WEIGHT}%／語氣 ${MACHINE_INITIAL_WEIGHT}%）`,initiallyHeard],["自己的校正",corrected]].map(([label,value]) => `<div><span>${label}</span><b>${esc(value)}</b></div>`).join("");
-        ecard.querySelector("[data-agreement]").textContent = CalibrationFlow.example(rec) ? "示範／上傳僅供比較，不計入共同數據庫。" + (globalThis.ClassroomCloud?.demoNote?.(rec) || "") : corrected === "說不準" ? "這次說不準，暫時無法確認是否一致。" : rec.intendedEmo === initiallyHeard && initiallyHeard === corrected ? "三者一致。" : "三者不一致，可以重聽聲音找線索。";
+        ecard.querySelector("[data-conclusion]").innerHTML = [["想表達",rec.intendedEmo || "未設定"],["機器聽成",initiallyHeard],["自己的校正",corrected]].map(([label,value]) => `<div><span>${label}：</span><b>${esc(value)}</b>${label === "機器聽成" ? `<small>（一開始 字面 ${100-MACHINE_INITIAL_WEIGHT}%／語氣 ${MACHINE_INITIAL_WEIGHT}%）</small>` : ""}</div>`).join("");
+        ecard.querySelector("[data-agreement]").textContent = CalibrationFlow.example(rec) || corrected === "說不準" ? "" : rec.intendedEmo === initiallyHeard && initiallyHeard === corrected ? "三者一致；" : "三者不一致；";
         ecard.querySelector("[data-literal-reply]").textContent = replies.literalReply;
+        ecard.querySelector("[data-literal-reply]").title = replies.literalReply;
       }
-      const discountNote = b.hasLexical && b.vocalWeight < clamped
-        ? `<small>這段聲音的線索較弱，語氣實際只算 ${b.vocalWeight}%</small>` : "";
-      ecard.querySelector("[data-aware-reply]").innerHTML = `<small>字面 ${100-clamped}%／語氣 ${clamped}%｜聽成：${esc(heard)}</small>${discountNote}${esc(replies.machineReply)}`;
-      if (!previewOnly) ecard.querySelector("[data-confirmed-reply]").textContent = replies.confirmedReply;
+      ecard.querySelector("[data-aware-reply]").innerHTML = `<small>字面 ${100-clamped}%／語氣 ${clamped}%｜聽成：${esc(heard)}</small>${esc(replies.machineReply)}`;
+      if (!previewOnly) {
+        const confirmedReply = ecard.querySelector("[data-confirmed-reply]");
+        confirmedReply.textContent = replies.confirmedReply;
+        confirmedReply.title = replies.confirmedReply;
+      }
       ecard.querySelector("[data-conflict]").textContent = replies.conclusion;
       if (!previewOnly) ecard.querySelector("[data-baseline-comparison]").innerHTML = CalibrationFlow.comparison(rec.acoustics, rec.personalBaseline).map((value,i)=>`<div><span>${["音高","語速","起伏"][i]}</span><b>${esc(value)}</b></div>`).join("");
       const rng = ecard.querySelector("[data-turn-range]"); rng.value = clamped; rng.style.background = VoiceCore.rangeTrackStyle(clamped);
-      ecard.querySelector("[data-weight-label]").textContent = `現在：字面 ${100-clamped}%／語氣 ${clamped}%${clamped === MACHINE_INITIAL_WEIGHT ? '（機器一開始的比例）' : ''}`;
+      ecard.querySelector("[data-weight-label]").textContent = `現在：字面 ${100-clamped}%／語氣 ${clamped}%`;
       ecard.querySelector("[data-reset-weight]").hidden = clamped === MACHINE_INITIAL_WEIGHT;
       ecard.querySelector("[data-reset-weight]").disabled = !b.hasLexical;
       rng.disabled = !b.hasLexical;
@@ -1639,6 +1642,7 @@ function mountChatTurn(ecard, rec, sc) {
         }
       }
       ecard.querySelector("[data-mix-formula]").textContent = mixNote;
+      ecard.querySelector("[data-mix-note]").title = mixNote || "補上你說的話，才能比較字面與語氣";
       ecard.querySelector("[data-mini-bars]").innerHTML = EMOS.slice().sort((a,c)=>b.probs[c]-b.probs[a]).map(e=>`<div class="mini-bar-row"><span>${e}</span><div class="mini-bar-track"><div class="mini-bar-fill" style="width:${b.probs[e]}%;background:${EMO_COLOR[e]}"></div></div><b>${b.probs[e]}%</b></div>`).join("");
       ecard.querySelector("[data-evidence]").textContent = [b.explain, ...(b.evidence?.reasons || [])].filter(Boolean).join("；");
       if (!replied) { chatHistory.push({role:"assistant", text:rec.reply}); replied = true; }

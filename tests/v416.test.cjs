@@ -49,7 +49,7 @@ test('v4.16 兩頁渲染與綁定使用同一套程式，支援校正卡本身�
     h.buttons[1].onclick();assert.equal(writes.length,0);h.tones[0].onclick();
     assert.deepEqual(writes,[['differs','真心開心']]);
   }
-  for(const file of ['index.html','語調情緒解析室.html']) assert.match(read(file),/語音校正.js\?v=4.36/);
+  for(const file of ['index.html','語調情緒解析室.html']) assert.match(read(file),/語音校正.js\?v=4.37/);
 });
 
 test('v4.16 聲音校準室沒有拉桿、快選、匯流卡、補字欄及文字／融合比較欄',()=>{
@@ -74,12 +74,12 @@ test('v4.16 聲音校準室機器結果等於純聲音；傳入舊權重或反�
   assert.equal(rec.vocalWeight,100);assert.equal(rec.topEmo,'反諷嘲弄');assert.equal(rec.lexicalEmotions['喜悅興奮'],100);
 });
 
-test('v4.16 話中有話只有分析時提供拉桿，位於三回覆之後與摺疊區之外；無逐字稿停用',()=>{
+test('v4.16 話中有話只有分析時提供拉桿，位於左欄、三回覆之前與摺疊區之外；無逐字稿停用',()=>{
   const rec={inputMode:'microphone',emotionFeedback:'fits',confirmedEmotion:'真心開心',hasLexical:true};
   assert.equal(ChatFlow.analysis({inputMode:'microphone'}),'');
   assert.doesNotMatch(ChatFlow.correction(rec,{label:'測試'}),/type="range"/);
   const html=ChatFlow.analysis(rec),range=html.indexOf('data-turn-range');
-  assert(html.indexOf('data-confirmed-reply')<range);assert(range<html.indexOf('<details'));
+  assert(range<html.indexOf('data-confirmed-reply'));assert(range<html.indexOf('<details'));
   assert.equal((html.match(/type="range"/g)||[]).length,1);assert.doesNotMatch(html,/data-turn-pills|dm-presets/);
   assert.match(html,/aria-label="聲音語調權重百分比"/);
   assert.match(ChatFlow.analysis({...rec,hasLexical:false}),/<input[^>]*data-turn-range[^>]* disabled>/);

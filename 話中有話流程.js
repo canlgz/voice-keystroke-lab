@@ -65,27 +65,30 @@
 
   function analysis(rec) {
     if (!canAnalyze(rec)) return '';
+    const example = flow.example(rec);
+    const lexical = !rec.hasLexical || rec.lexicalText
+      ? `<section class="chat-lexical" data-turn-lexical aria-label="補上自己說的話">${lexicalEditor(rec)}</section>` : '';
     return `<section class="chat-analysis" data-chat-analysis>
-      <h3 tabindex="-1" data-analysis-title>⑤ 看分析</h3>
-      ${!flow.example(rec) ? '<button type="button" class="text-button" data-edit-correction>修改自己的校正</button>' : ''}
-      ${!flow.example(rec) ? `<p data-feedback-status role="status">已記錄：${escape(rec.emotionFeedback === 'unsure' ? '說不準' : rec.confirmedEmotion)}。</p>${correctionUI.saveStatus(rec)}` : ''}
-      ${flow.example(rec) ? `<p class="example-note">示範／上傳音檔，不需要校正，也不計入共同數據庫。${escape(globalThis.ClassroomCloud?.demoNote?.(rec) || '')}</p>` : ''}
-      <div class="chat-three" data-conclusion></div><p data-agreement></p>
-      ${!rec.hasLexical || rec.lexicalText ? `<section class="chat-lexical" data-turn-lexical aria-label="補上自己說的話">${lexicalEditor(rec)}</section>` : ''}
-      <div class="chat-replies" aria-label="字面、機器語氣與自己校正的三種回覆">
-        <section><h4>只看字面，對方會這樣回</h4><div class="bubble" data-literal-reply></div></section>
-        <section><h4>照機器聽到的語氣，對方會這樣回</h4><div class="bubble aware" data-aware-reply></div></section>
-        <section><h4>照自己校正的語氣，對方該這樣回</h4><div class="bubble confirmed" data-confirmed-reply></div></section>
+      <header class="chat-analysis-header">
+        <h3 tabindex="-1" data-analysis-title>⑤ 看分析</h3>
+        ${example ? '<p class="example-note">示範／上傳僅供比較，不計入共同數據庫、只留在這台裝置。</p>' : ''}
+        ${!example ? `<div class="chat-save-badge" aria-label="存檔提醒">${correctionUI.saveStatus(rec)}</div>` : ''}
+        ${!example ? '<button type="button" class="text-button" data-edit-correction>修改自己的校正</button>' : ''}
+      </header>
+      <div class="chat-conclusion-row">
+        <div class="chat-three" data-conclusion></div>
+        <p class="chat-verdict"><span data-agreement></span><span data-conflict></span></p>
       </div>
+      ${!rec.hasLexical ? lexical : ''}
+      <div class="chat-analysis-main">
       <section class="chat-mixer" aria-label="調調看">
-        <h4>調調看：機器多看字面，還是多聽語氣？</h4>
-        <p data-initial-weight><strong>機器一開始用的比例：字面 ${100-MACHINE_INITIAL_WEIGHT}%／語氣 ${MACHINE_INITIAL_WEIGHT}%</strong></p>
+        <h4>調調看：多看字面，還是多聽語氣？</h4>
         <div class="chat-mixer-labels"><span>只看字面</span><output data-weight-label></output><span>只聽語氣</span></div>
         <div class="chat-range-wrap" style="--initial-weight:${MACHINE_INITIAL_WEIGHT}%">
           <input type="range" data-turn-range min="0" max="100" step="1" value="${MACHINE_INITIAL_WEIGHT}" aria-label="聲音語調權重百分比" aria-valuetext="語氣 ${MACHINE_INITIAL_WEIGHT}%，字面 ${100-MACHINE_INITIAL_WEIGHT}%" ${!rec.hasLexical ? 'disabled' : ''}>
           <div class="chat-range-scale"><span data-initial-marker>一開始</span></div>
+          <button type="button" class="text-button" data-reset-weight hidden>回到一開始</button>
         </div>
-        <button type="button" class="text-button" data-reset-weight hidden>回到一開始的比例</button>
         <div class="chat-mix-scroll" role="region" aria-label="字面與語氣佔比對照表，可左右捲動" tabindex="0">
           <table class="chat-mix-table" data-mix-table>
             <caption class="sr-only">五種情緒的字面、目前混合比例與語氣線索佔比</caption>
@@ -94,21 +97,29 @@
             <tbody></tbody>
           </table>
         </div>
-        <p data-mix-note><span data-weight-unavailable ${rec.hasLexical ? 'hidden' : ''}>補上你說的話，才能比較字面與語氣</span><span data-mix-formula></span></p>
-        <p>占比是線索，不是準確率，也不是心情的定論。</p>
-        <p>拉動只會改變上面『現在這個比例』那一欄，和中間那一格『照機器聽到的語氣』的回覆。你自己的校正不會變。</p>
-      </section><p data-conflict></p>
-
-      <h4>跟自己平常比</h4><div class="chat-three" data-baseline-comparison></div>
-      <p data-community-eligibility role="status"></p><p data-voice-community-progress role="status">目前沒有連線，看不到共同數據庫進度</p>
-      <details class="more-fold chat-advanced"><summary>情緒線索占比與判讀依據</summary>
-        <h4>情緒線索占比</h4><p>占比是線索，不是準確率，也不是心情的定論。</p><div class="mini-bars" data-mini-bars></div>
-        <h4>判讀依據</h4><div data-evidence></div>
-      <div class="fit-bar" data-fit><span>聽語氣的回覆貼切嗎？</span>${[['good','貼切'],['mid','普通'],['miss','沒懂我']].map(([v,label])=>`<button type="button" class="fit-btn ${v}" data-v="${v}" aria-pressed="false">${label}</button>`).join('')}</div>
-      </details>
+        <p data-mix-note tabindex="0"><span data-weight-unavailable ${rec.hasLexical ? 'hidden' : ''}>補上你說的話，才能比較字面與語氣</span><span data-mix-formula></span></p>
+        <p class="chat-mixer-hint" tabindex="0" title="一開始：字面 35%／語氣 65%；拉動只改現在佔比與機器回覆，自己的校正不變。佔比是線索，不是準確率。"><span data-initial-weight>起始${100-MACHINE_INITIAL_WEIGHT}／${MACHINE_INITIAL_WEIGHT}</span>；只改佔比與回覆。佔比是線索，不是準確率。</p>
+      </section>
+      <div class="chat-replies" aria-label="字面、機器語氣與自己校正的三種回覆">
+        <h4>對方會怎麼回</h4>
+        <section class="chat-reply-primary"><h5>照機器現在聽到的</h5><div class="bubble aware" data-aware-reply></div></section>
+        <section class="chat-reply-secondary"><h5>只看字面</h5><div class="bubble" data-literal-reply tabindex="0"></div></section>
+        <section class="chat-reply-secondary ${example || rec.emotionFeedback === 'unsure' || !emotions.includes(rec.confirmedEmotion) ? 'chat-reply-unconfirmed' : ''}"><h5>照自己校正</h5><div class="bubble confirmed" data-confirmed-reply tabindex="0"></div></section>
+      </div>
+      </div>
       <div class="chat-next"><button type="button" class="text-button" data-next-tone>同一情境換個語氣</button><button type="button" class="text-button" data-next-scene>換一個情境</button></div>
+      <details class="more-fold chat-advanced"><summary>更多：跟自己平常比、判讀依據、資料有沒有被採用</summary>
+        ${rec.hasLexical ? lexical : ''}
+        <h4>跟自己平常比</h4><div class="chat-three" data-baseline-comparison></div>
+        <h4>判讀依據</h4><div data-evidence></div>
+        <div class="mini-bars" data-mini-bars></div>
+        <div class="fit-bar" data-fit><span>聽語氣的回覆貼切嗎？</span>${[['good','貼切'],['mid','普通'],['miss','沒懂我']].map(([v,label])=>`<button type="button" class="fit-btn ${v}" data-v="${v}" aria-pressed="false">${label}</button>`).join('')}</div>
+        <p data-community-eligibility role="status"></p><p data-voice-community-progress role="status">目前沒有連線，看不到共同數據庫進度</p>
+        ${!example ? `<p data-feedback-status role="status">已記錄：${escape(rec.emotionFeedback === 'unsure' ? '說不準' : rec.confirmedEmotion)}。</p>${correctionUI.saveStatus(rec)}` : ''}
+      </details>
     </section>`;
   }
+
   function suggestedLine(scene, target, metadata) {
     if (!scene || scene.id === 'S4') return '';
     return metadata?.[scene.samples?.[target]]?.line || scene.refLine || '';

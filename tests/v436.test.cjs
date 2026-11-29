@@ -56,8 +56,8 @@ test('v4.36 分析表位於滑桿下的 chat-mixer，使用真正表格、欄列
   assert.match(mixer,/<caption class="sr-only">[^<]+<\/caption>/);
   for (const title of ['情緒','只看字面','現在這個比例','只聽語氣']) assert.match(mixer,new RegExp(`<th scope="col"[^>]*>${title}</th>`));
   assert.doesNotMatch(mixer,/aria-live|role="(?:status|alert)"/);
-  assert.match(mixer,/占比是線索，不是準確率，也不是心情的定論。/);
-  assert.match(mixer,/拉動只會改變上面『現在這個比例』那一欄，和中間那一格『照機器聽到的語氣』的回覆。你自己的校正不會變。/);
+  assert.match(mixer,/佔比是線索，不是準確率。/);
+  assert.match(mixer,/只改佔比與回覆。/);
   assert.equal(h.rows().length,5);
   h.rows().forEach(r=>assert.match(r.body,new RegExp(`<th scope="row">${r.emotion}</th>`)));
 });
@@ -155,7 +155,7 @@ test('v4.36 沒字面時仍顯示表格、中欄等於語氣欄、拉桿停用�
   assert.equal(h.note(),'');
   const text='補上你說的話，才能比較字面與語氣';
   assert.equal(h.card.innerHTML.split(text).length-1,1);
-  assert.match(h.card.innerHTML,/<p data-mix-note><span data-weight-unavailable/);
+  assert.match(h.card.innerHTML,/<p data-mix-note[^>]*><span data-weight-unavailable/);
   // 補字後沿用原本更新入口，表格和提示一併更新。
   assert(ChatFlow.confirmLexical(h.rec,'太棒了',h.ctx.VoiceCore));h.apply();
   assert.equal(h.node('[data-turn-range]').disabled,false);
@@ -176,10 +176,21 @@ test('v4.36 校正前及重新編輯校正時，HTML 沒有表格或機器佔比
   assert.doesNotMatch(h.card.innerHTML,/data-mix-table|data-mini-bars|\d+\s*%/);
 });
 
-test('v4.36 表格 CSS 限制容器寬度並允許內部捲動，手機縮字；最高列不用顏色單獨表示', () => {
+test('v4.37 表格 CSS 限制容器寬度並允許內部捲動，字級至少 13px；最高列不用顏色單獨表示', () => {
   const css=read('話中有話流程.css');
   assert.match(css, /\.chat-mix-scroll \{[^}]*max-width:100%;[^}]*overflow-x:auto;/);
   assert.match(css, /\.chat-mix-table \{[^}]*width:100%;[^}]*table-layout:fixed;/);
-  assert.match(css, /@media\(max-width:500px\) \{\s*#view-chat \.chat-mix-table \{ font-size:13px;/);
+  assert.match(css, /\.chat-mix-table \{[^}]*font-size:13px;/);
   assert.match(css, /\.mix-top th,[^}]*font-weight:800/);
+});
+
+for (const inputMode of ['preset','upload']) test(`v4.37 ${inputMode} 實際更新後不在 agreement 重複排除說明，次要回覆 title 保留全文`,()=>{
+  const h=harness({inputMode});h.apply();
+  assert.equal(h.card.innerHTML.split('不計入共同數據庫').length-1,1);
+  assert.equal(h.card.innerHTML.split('只留在這台裝置').length-1,1);
+  assert.equal(h.node('[data-agreement]').textContent,'');
+  for(const hook of ['[data-literal-reply]','[data-confirmed-reply]']) assert.equal(h.node(hook).title,h.node(hook).textContent);
+  h.input(0);
+  assert.equal(h.node('[data-agreement]').textContent,'');
+  assert.equal(h.node('[data-mix-note]').title,h.note());
 });
