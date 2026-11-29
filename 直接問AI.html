@@ -73,7 +73,7 @@
   <a href="index.html">② 話中有話實驗</a>
   <a href="打字語氣測試.html">③ 打字節奏站</a>
   <a href="情緒對話機器人.html">④ 小聆</a>
-  <span class="ver">v4.40</span>
+  <span class="ver">v4.41</span>
 </nav>
 
 <h1>AI 聽得出、看得出你的心情嗎？</h1>
@@ -163,7 +163,7 @@
 <script>
 const EMOS = ["真心開心", "平靜自然", "冷淡嘲諷", "激動生氣", "放棄委屈"];
 const MODEL = "gemini-4-hydrogen"; // 固定用這一個；額度用完就報錯，不換別的模型、不改用本機估算
-const API = "https://generativelanguage.googleapis.com/v1/interactions";
+const API = "https://generativelanguage.googleapis.com/v1beta/interactions";
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 let busy = false;
@@ -203,7 +203,7 @@ async function callModel(sys, input, schema) {
   catch (e) { throw new Error("連不到模型服務，請檢查網路。"); }
   if (!resp.ok) {
     let detail = "";
-    try { const j = await resp.json(); detail = [j?.error?.status, j?.error?.message].filter(Boolean).join(" "); } catch (e) {}
+    try { const j = await resp.json(); const er = (Array.isArray(j) ? j[0] : j)?.error; detail = [er?.status, er?.message].filter(Boolean).join(" "); } catch (e) {}
     throw new Error(explainError(resp.status, detail));
   }
   const data = await resp.json();
