@@ -2061,6 +2061,25 @@ window.TypingCommunityUI = (() => {
     return data?.ok ? data : {ok:false,reason:"雲端共同模型服務尚未啟用"};
   }
 
+  // 管理者動作：通行碼錯誤時清掉已存的通行碼，下次會再問一次。
+  async function adminCommunityCall(query, pin = "") {
+    const url = getGasUrl();
+    if (!url) throw new Error("尚未設定課堂雲端收集網址（Apps Script URL）。");
+    const usePin = pin || ensureAdminPin(false);
+    if (!usePin) throw new Error("已取消輸入通行碼。");
+    const r = await fetch(`${url}${url.includes("?") ? "&" : "?"}${query}&pin=${encodeURIComponent(usePin)}`, { cache: "no-store" });
+    const j = await r.json();
+    if (!j || !j.ok) {
+      if (String(j?.error || "").includes("通行碼")) savePin("");
+      throw new Error(/Unknown action/.test(j?.error || "") ? "雲端服務還沒更新，暫時不能選範圍" : j?.error || "雲端沒有回應");
+    }
+    return j;
+  }
+  // 列出有哪些課程代碼（只有人數與筆數）。
+  const fetchCommunityScopes = pin => adminCommunityCall("action=community_scopes", pin);
+  // 把共同模型範圍改成全部（空字串）或某個課程代碼；對所有人生效，回傳重算後的共同模型。
+  const setCommunityScope = (classCode, pin) => adminCommunityCall(`action=set_community_scope&classCode=${encodeURIComponent(classCode || "")}`, pin);
+
   async function fetchDriveAudioUrl(fileId, pin = "") {
     if (!fileId) return null;
     if (audioCache.has(fileId)) return audioCache.get(fileId);
@@ -2230,6 +2249,8 @@ window.TypingCommunityUI = (() => {
     ensureAdminPin,
     pullClassRecords,
     fetchCommunityModel,
+    fetchCommunityScopes,
+    setCommunityScope,
     fetchDriveAudioUrl,
     buildStudentShareUrl,
     mountHeaderCloudUI,

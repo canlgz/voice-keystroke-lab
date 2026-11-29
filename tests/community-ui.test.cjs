@@ -32,6 +32,17 @@ test('位置圖不另加說明區塊；範圍列在搬移節點內，數字的�
   assert.doesNotMatch(card, /macro-F1|<progress/);
 });
 
+test('範圍：頁面不自己重算，改由雲端設定；送出前先確認，換範圍時不沿用舊範圍的模型', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../情緒對話機器人.html'), 'utf8');
+  const code = html.slice(html.indexOf('let communityScopeCode'), html.indexOf('let latestCommunityMap'));
+  assert.doesNotMatch(html, /pullClassRecords\(b, ""|communityScopeRecords|只在這台裝置/);
+  assert.match(code, /ClassroomCloud\.fetchCommunityScopes\(\)/); assert.match(code, /confirm\([^)]*所有人的小聆都會跟著換/);
+  assert.match(code, /applyCommunityResponse\(await ClassroomCloud\.setCommunityScope\(code\)\)/);
+  assert.match(code, /if \(scope !== communityScopeCode\) \{ window\.activeCommunityModel = null; window\.activeTypingCommunityModel = null; \}/);
+  const cloud = fs.readFileSync(path.join(__dirname, '../共用.js'), 'utf8');
+  assert.match(cloud, /action=community_scopes/); assert.match(cloud, /action=set_community_scope&classCode=\$\{encodeURIComponent/);
+});
+
 test('語音 GENERATED 鏡像與共同模型.js 完全一致；雲端只在統計裡多存足跡', () => {
   const gas = fs.readFileSync(path.join(__dirname, '../雲端收集器_AppsScript.gs'), 'utf8');
   const src = fs.readFileSync(path.join(__dirname, '../共同模型.js'), 'utf8');

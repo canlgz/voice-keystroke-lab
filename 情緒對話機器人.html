@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>共同數據庫教出來的小聆</title>
-<link rel="stylesheet" href="共用.css?v=4.29">
-<script src="雲端設定.js?v=4.29"></script>
-<script src="打字共同模型.js?v=4.29"></script>
-<script src="共用.js?v=4.29"></script>
-<script src="打字判讀.js?v=4.29"></script>
-<script src="共同模型.js?v=4.29"></script>
+<link rel="stylesheet" href="共用.css?v=4.30">
+<script src="雲端設定.js?v=4.30"></script>
+<script src="打字共同模型.js?v=4.30"></script>
+<script src="共用.js?v=4.30"></script>
+<script src="打字判讀.js?v=4.30"></script>
+<script src="共同模型.js?v=4.30"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -396,13 +396,13 @@
     .msg-row { max-width:94%; }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.29">
+<link rel="stylesheet" href="編排.css?v=4.30">
 </head>
 <body class="line-page">
 
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">④</span><div class="page-heading-copy"><h1>共同數據庫教出來的小聆</h1><span class="page-subtitle">大家的資料，教會了它什麼？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.29</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.30</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html"><i data-ic="wave"></i> ① 聲音校準室</a>
     <a href="index.html"><i data-ic="mic"></i> ② 話中有話實驗</a>
@@ -455,7 +455,7 @@
         <div id="communityMapContent">
           <div class="community-scope">
             <span id="communityScopeLabel">共同模型範圍：全部課程</span>
-            <button type="button" id="communityScopeBtn" title="需要管理者通行碼">管理者選範圍</button>
+            <button type="button" id="communityScopeBtn" title="需要管理者通行碼；改了之後所有人都會跟著換">管理者選範圍</button>
             <select id="communityScopeSelect" aria-label="共同模型範圍" hidden></select>
           </div>
           <p id="communityScopeNote" class="community-map-note" role="status" hidden></p>
@@ -1962,53 +1962,48 @@ function renderCommunityCard(data, card) {
     <div class="cm-emos">${emos}</div>${trail}`;
 }
 
-let communityScope = null, communityScopeRecords = null;
+// 共同模型範圍存在雲端：空字串是全部課程，否則只用那個課程代碼的資料。管理者一改，所有人看到的都跟著換。
+let communityScopeCode = "";
 function updateCommunityScopeLabel() {
-  $("communityScopeLabel").textContent = communityScope
-    ? `共同模型範圍：只用「${communityScope.code}」（只在這台裝置，重新整理後回到全部）`
-    : "共同模型範圍：全部課程";
+  $("communityScopeLabel").textContent = communityScopeCode ? `共同模型範圍：只用「${communityScopeCode}」` : "共同模型範圍：全部課程";
 }
-const recordClassCode = r => String(r?.classCode || "").trim() || "（沒有課程代碼）";
-// 只在管理者這台裝置上，用指定課程的資料重算共同模型；算法和雲端同一份。
-function applyCommunityScope(code) {
-  if (!code || !communityScopeRecords) {
-    communityScope = null;
-    window.activeCommunityModel = null; window.activeTypingCommunityModel = null;
-    return refreshCommunityModel();
-  }
-  const build = (Model, rows) => {
-    const picked = rows.filter(r => recordClassCode(r) === code);
-    const review = Model.build(picked);
-    const model = review.passed && Model.accepts(review.model) ? review.model : null;
-    delete review.model;
-    review.history = Model.footprints(picked);
-    return { status: review, model };
-  };
-  communityScope = { code, voice: build(CommunityModel, communityScopeRecords.voice), typing: build(TypingCommunityModel, communityScopeRecords.typing) };
-  return refreshCommunityModel();
+// 把雲端回傳的共同模型套到畫面；換了範圍而新範圍沒有可用模型時，不沿用舊範圍的。
+function applyCommunityResponse(data) {
+  const scope = data.ok ? String(data.scope || "") : communityScopeCode;
+  if (scope !== communityScopeCode) { window.activeCommunityModel = null; window.activeTypingCommunityModel = null; }
+  communityScopeCode = scope;
+  if (data.ok && CommunityModel.accepts(data.model)) window.activeCommunityModel = data.model;
+  if (data.ok && typeof TypingCommunityModel !== "undefined" && TypingCommunityModel.accepts(data.typing?.model)) window.activeTypingCommunityModel = data.typing.model;
+  renderCommunityProgress(data.status, Boolean(data.ok), data.typing);
 }
 async function loadCommunityScopeChoices() {
   const btn = $("communityScopeBtn"), note = $("communityScopeNote"), select = $("communityScopeSelect");
-  btn.disabled = true; note.hidden = false; note.textContent = "正在讀取各課程的資料…";
+  btn.disabled = true; note.hidden = false; note.textContent = "正在讀取有哪些課程代碼…";
   try {
-    const pin = ClassroomCloud.ensureAdminPin(false);
-    if (!pin) throw new Error("已取消輸入通行碼。");
-    const [voice, typing, prosody] = await Promise.all(["voice", "typing", "prosody"].map(b => ClassroomCloud.pullClassRecords(b, "", pin)));
-    communityScopeRecords = { voice: [...voice, ...prosody], typing };
-    const people = new Map();
-    for (const r of [...communityScopeRecords.voice, ...typing]) {
-      const code = recordClassCode(r);
-      if (!people.has(code)) people.set(code, new Set());
-      if (r?.participantId) people.get(code).add(r.participantId);
-    }
-    select.replaceChildren(new Option("全部課程（雲端共同模型）", ""),
-      ...[...people].sort((a, b) => b[1].size - a[1].size).map(([code, set]) => new Option(`${code}（${set.size} 位）`, code)));
-    select.value = communityScope && people.has(communityScope.code) ? communityScope.code : "";
+    const data = await ClassroomCloud.fetchCommunityScopes();
+    const options = Array.isArray(data.options) ? data.options : [];
+    select.replaceChildren(new Option("全部課程", ""), ...options.map(o => new Option(`${o.code}（${o.users} 位・${o.records} 筆）`, o.code)));
+    select.value = options.some(o => o.code === data.scope) ? data.scope : "";
+    select.dataset.current = select.value;
     select.hidden = false; btn.textContent = "重新讀取課程";
-    note.textContent = `讀到 ${people.size} 個課程代碼。選一個，位置圖和這台裝置上的小聆就只用那個課程的資料。`;
+    note.textContent = `讀到 ${options.length} 個課程代碼。選好之後，所有人的小聆都會改用那個範圍的資料。`;
   } catch (e) {
     note.textContent = `讀取未完成：${e.message}`;
   } finally { btn.disabled = false; }
+}
+async function changeCommunityScope() {
+  const select = $("communityScopeSelect"), note = $("communityScopeNote"), code = select.value;
+  const name = code ? `只用「${code}」` : "全部課程";
+  if (!confirm(`要把共同模型範圍改成${name}嗎？\n\n所有人的小聆都會跟著換，位置圖會整個重算。`)) { select.value = select.dataset.current || ""; return; }
+  select.disabled = true; note.hidden = false; note.textContent = "正在用新的範圍重算共同模型…";
+  try {
+    applyCommunityResponse(await ClassroomCloud.setCommunityScope(code));
+    select.dataset.current = code;
+    note.textContent = `已改成${name}，所有人重新整理後都會看到。`;
+  } catch (e) {
+    select.value = select.dataset.current || "";
+    note.textContent = `沒有改成功：${e.message}`;
+  } finally { select.disabled = false; }
 }
 
 let latestCommunityMap = null;
@@ -2079,21 +2074,13 @@ function renderCommunityProgress(status, online, typing) {
 }
 
 async function refreshCommunityModel() {
-  if (communityScope) {
-    window.activeCommunityModel = communityScope.voice.model;
-    window.activeTypingCommunityModel = communityScope.typing.model;
-    return renderCommunityProgress(communityScope.voice.status, true, communityScope.typing);
-  }
   try {
-    const data = await ClassroomCloud.fetchCommunityModel();
-    if (data.ok && CommunityModel.accepts(data.model)) window.activeCommunityModel = data.model;
-    if (data.ok && typeof TypingCommunityModel !== "undefined" && TypingCommunityModel.accepts(data.typing?.model)) window.activeTypingCommunityModel = data.typing.model;
-    renderCommunityProgress(data.status, Boolean(data.ok), data.typing);
+    applyCommunityResponse(await ClassroomCloud.fetchCommunityModel());
   } catch(e) { renderCommunityProgress(null, false); }
 }
 $("refreshCommunityBtn").onclick = refreshCommunityModel;
 $("communityScopeBtn").onclick = loadCommunityScopeChoices;
-$("communityScopeSelect").onchange = e => applyCommunityScope(e.target.value);
+$("communityScopeSelect").onchange = changeCommunityScope;
 initCommunityMapPanel();
 const chatLayoutQuery = window.matchMedia("(min-width: 1180px)");
 chatLayoutQuery.addEventListener("change", event => setChatLayout(event.matches));

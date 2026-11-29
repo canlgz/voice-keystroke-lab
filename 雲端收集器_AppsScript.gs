@@ -399,6 +399,14 @@ function doGet(e) {
       return jsonOut_({ ok: false, error: "通行碼錯誤（請輸入老師設定的管理者通行碼）" });
     }
 
+    if (action === "community_scopes") {
+      return jsonOut_(communityScopeOptions_());
+    }
+
+    if (action === "set_community_scope") {
+      return jsonOut_(setCommunityScope_(String(params.classCode || "").trim()));
+    }
+
     if (action === "audio") {
       var fid = String(params.fileId || "").trim();
       if (!fid) return jsonOut_({ ok: false, error: "缺少 fileId" });
@@ -445,11 +453,83 @@ function doGet(e) {
   }
 }
 
+// 讀出幾張表最後一欄的完整紀錄；有指定範圍時只留那個課堂代碼的。
+function readCommunityRecords_(ss, names, scope) {
+  var out = [];
+  names.forEach(function(name) {
+    var sheet = ss.getSheetByName(name);
+    if (!sheet || sheet.getLastRow() < 2) return;
+    var values = sheet.getDataRange().getValues();
+    var col = values[0].length - 1, classCol = values[0].indexOf("課堂代碼");
+    for (var i = 1; i < values.length; i++) {
+      try {
+        var rec = JSON.parse(String(values[i][col] || ""));
+        if (scope && String((classCol >= 0 ? values[i][classCol] : rec.classCode) || "").trim() !== scope) continue;
+        out.push(rec);
+      } catch(e) {}
+    }
+  });
+  return out;
+}
+
+// 管理者用：列出有哪些課堂代碼、各有幾位同學與幾筆（只有彙總數字）。
+function communityScopeOptions_() {
+  var ss = openClassSheet_(), groups = {};
+  [SHEET_NAMES.voice, SHEET_NAMES.prosody, SHEET_NAMES.typing].forEach(function(name) {
+    var sheet = ss.getSheetByName(name);
+    if (!sheet || sheet.getLastRow() < 2) return;
+    var values = sheet.getDataRange().getValues();
+    var col = values[0].length - 1, classCol = values[0].indexOf("課堂代碼");
+    for (var i = 1; i < values.length; i++) {
+      try {
+        var rec = JSON.parse(String(values[i][col] || ""));
+        var code = String((classCol >= 0 ? values[i][classCol] : rec.classCode) || "").trim();
+        if (!code) continue;
+        if (!groups[code]) groups[code] = {people:{}, records:0};
+        groups[code].records++;
+        if (rec.participantId) groups[code].people[rec.participantId] = 1;
+      } catch(e) {}
+    }
+  });
+  var options = Object.keys(groups).map(function(code) {
+    return {code:code, users:Object.keys(groups[code].people).length, records:groups[code].records};
+  }).sort(function(a, b) { return b.users - a.users || b.records - a.records; });
+  return {ok:true, scope:PropertiesService.getScriptProperties().getProperty("COMMUNITY_SCOPE") || "", options:options};
+}
+
+// 管理者用：把共同模型的範圍改成全部（空字串）或某個課堂代碼，並立刻重算。對所有人生效。
+function setCommunityScope_(code) {
+  var props = PropertiesService.getScriptProperties();
+  if (code && !communityScopeOptions_().options.some(function(o) { return o.code === code; })) {
+    return {ok:false, error:"找不到這個課程代碼：" + code};
+  }
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return {ok:false, error:"雲端正在忙，請稍後再試一次"};
+  try {
+    if (code !== (props.getProperty("COMMUNITY_SCOPE") || "")) {
+      if (code) props.setProperty("COMMUNITY_SCOPE", code); else props.deleteProperty("COMMUNITY_SCOPE");
+      // 換了範圍，舊範圍教出來的模型不再沿用（留一份在 PREVIOUS 備查），統計全部重算。
+      [["COMMUNITY_ACTIVE", "COMMUNITY_PREVIOUS"], ["TYPING_COMMUNITY_ACTIVE", "TYPING_COMMUNITY_PREVIOUS"]].forEach(function(pair) {
+        var active = props.getProperty(pair[0]);
+        if (active) props.setProperty(pair[1], active);
+        props.deleteProperty(pair[0]);
+      });
+      props.deleteProperty("COMMUNITY_STATUS");
+      props.deleteProperty("TYPING_COMMUNITY_STATUS");
+      props.deleteProperty("COMMUNITY_REVIEW_AT");
+      props.setProperty("COMMUNITY_DIRTY", "1");
+    }
+  } finally { lock.releaseLock(); }
+  return communityModelResponse_();
+}
+
 // 公開模型只含彙總參數與驗證統計，不含姓名、逐字稿、個別特徵或音檔連結。
 function communityModelResponse_() {
   var props = PropertiesService.getScriptProperties();
   var lock = LockService.getScriptLock();
   var voiceDirty = props.getProperty("COMMUNITY_DIRTY") === "1";
+  // 管理者指定的範圍：空字串代表全部課程，否則只用那個課堂代碼的資料。
+  var scope = props.getProperty("COMMUNITY_SCOPE") || "";
   // 新版第一次讀取即建立既有打字資料的統計，不必等下一筆上傳；語音仍只在原本的 dirty 條件下重建。
   var typingMissing = !props.getProperty("TYPING_COMMUNITY_STATUS");
   // 舊版存下來的統計沒有「足跡」；第一次讀取時補算一次，不必等下一筆上傳。
@@ -461,16 +541,7 @@ function communityModelResponse_() {
       props.setProperty("COMMUNITY_REVIEW_AT", String(Date.now()));
       var ss = openClassSheet_();
       if (voiceDirty || voiceNeedsHistory) {
-        var records = [];
-        [SHEET_NAMES.voice, SHEET_NAMES.prosody].forEach(function(name) {
-          var sheet = ss.getSheetByName(name);
-          if (!sheet || sheet.getLastRow() < 2) return;
-          var values = sheet.getDataRange().getValues();
-          var col = values[0].length - 1;
-          for (var i = 1; i < values.length; i++) {
-            try { records.push(JSON.parse(String(values[i][col] || ""))); } catch(e) {}
-          }
-        });
+        var records = readCommunityRecords_(ss, [SHEET_NAMES.voice, SHEET_NAMES.prosody], scope);
         // 足跡只有人數、筆數與成績，讓位置圖看得出進步還是退步。
         var history = CommunityModel.footprints(records);
         if (voiceDirty) {
@@ -491,15 +562,7 @@ function communityModelResponse_() {
         }
       }
       // ③ 劇本與④ 自由打字都經 submit_typing 寫在同一張表。
-      var typingRecords = [];
-      var typingSheet = ss.getSheetByName(SHEET_NAMES.typing);
-      if (typingSheet && typingSheet.getLastRow() >= 2) {
-        var typingValues = typingSheet.getDataRange().getValues();
-        var typingCol = typingValues[0].length - 1;
-        for (var t = 1; t < typingValues.length; t++) {
-          try { typingRecords.push(JSON.parse(String(typingValues[t][typingCol] || ""))); } catch(e) {}
-        }
-      }
+      var typingRecords = readCommunityRecords_(ss, [SHEET_NAMES.typing], scope);
       var typingReview = TypingCommunityModel.build(typingRecords);
       if (typingReview.passed && TypingCommunityModel.accepts(typingReview.model)) {
         var previousTyping = props.getProperty("TYPING_COMMUNITY_ACTIVE");
@@ -516,7 +579,7 @@ function communityModelResponse_() {
   var status = props.getProperty("COMMUNITY_STATUS");
   var typingActive = props.getProperty("TYPING_COMMUNITY_ACTIVE");
   var typingStatus = props.getProperty("TYPING_COMMUNITY_STATUS");
-  return {ok:true, typing:{model:typingActive ? JSON.parse(typingActive) : null,
+  return {ok:true, scope:scope, typing:{model:typingActive ? JSON.parse(typingActive) : null,
     status:typingStatus ? JSON.parse(typingStatus) : null}, model:active ? JSON.parse(active) : null,
     status:status ? JSON.parse(status) : {passed:false,users:0,usableSamples:0,reason:"等待使用者本人標註與個人基準資料。"}};
 }

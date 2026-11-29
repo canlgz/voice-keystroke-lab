@@ -140,6 +140,31 @@ test('公開服務同時讀取兩套資料；語音欄位保持原樣且新增 t
  assert.equal(h.data.has('COMMUNITY_DIRTY'),false);
  assert.equal(JSON.parse(h.ctx.doGet({parameter:{action:'pull',kind:'typing'}}).text).ok,false);
 });
+test('範圍：沒有通行碼不能看清單也不能改；管理者一改就重算、全站回應跟著換，舊範圍的模型不沿用',()=>{
+ const inA=syntheticUsers().map(r=>({...r,classCode:'A班'}));
+ const inB=syntheticUsers(4).map(r=>({...r,classCode:'B班',uid:'b-'+r.uid,participantId:'b-'+r.participantId}));
+ const h=service([...inA,...inB],{COMMUNITY_ACTIVE:'{"version":"old-voice"}'});
+ const get=parameter=>JSON.parse(h.ctx.doGet({parameter}).text),pin=h.ctx.ADMIN_PIN;
+ const all=get({action:'community_model'});
+ assert.equal(all.scope,'');assert.equal(all.typing.status.users,14);assert(model.accepts(plain(all.typing.model)));
+ for(const action of ['community_scopes','set_community_scope'])assert.equal(get({action,classCode:'B班',pin:'wrong'}).ok,false);
+ assert.equal(get({action:'community_model'}).scope,'');
+ const list=get({action:'community_scopes',pin});
+ assert.deepEqual(list.options.map(o=>[o.code,o.users]),[['A班',10],['B班',4]]);assert.equal(list.scope,'');
+ assert.doesNotMatch(JSON.stringify(list),/synthetic-|participantId/);
+ const missing=get({action:'set_community_scope',classCode:'沒有這班',pin});
+ assert.equal(missing.ok,false);assert.equal(h.data.has('COMMUNITY_SCOPE'),false);
+ const b=get({action:'set_community_scope',classCode:'B班',pin});
+ assert.equal(b.ok,true);assert.equal(b.scope,'B班');assert.equal(b.typing.status.users,4);
+ // 新範圍人數不夠：不沿用舊範圍教出來的模型，舊模型留在 PREVIOUS 備查。
+ assert.equal(b.typing.model,null);assert.equal(b.model,null);
+ assert(model.accepts(JSON.parse(h.data.get('TYPING_COMMUNITY_PREVIOUS'))));assert.equal(JSON.parse(h.data.get('COMMUNITY_PREVIOUS')).version,'old-voice');
+ const pub=get({action:'community_model'});assert.equal(pub.scope,'B班');assert.equal(pub.typing.status.users,4);
+ const a=get({action:'set_community_scope',classCode:'A班',pin});
+ assert.equal(a.typing.status.users,10);assert(model.accepts(plain(a.typing.model)));assert(Array.isArray(a.typing.status.history));
+ const back=get({action:'set_community_scope',classCode:'',pin});
+ assert.equal(back.scope,'');assert.equal(back.typing.status.users,14);assert.equal(h.data.has('COMMUNITY_SCOPE'),false);
+});
 test('打字啟用版獨立保存前版；驗證失敗及數量不足都保留啟用版',()=>{
  const h=service(syntheticUsers(),{TYPING_COMMUNITY_ACTIVE:'{"version":"old-typing"}',COMMUNITY_ACTIVE:'{"version":"old-voice"}'});
  const first=h.ctx.communityModelResponse_();assert(first.typing.status.passed);
