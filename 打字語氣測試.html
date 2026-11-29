@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>打字節奏站</title>
-<link rel="stylesheet" href="共用.css?v=4.24">
-<script src="雲端設定.js?v=4.24"></script>
-<script src="打字共同模型.js?v=4.24"></script>
-<script src="共用.js?v=4.24"></script>
-<script src="語音校正.js?v=4.24"></script>
-<script src="打字判讀.js?v=4.24"></script>
-<script src="打字流程.js?v=4.24"></script>
+<link rel="stylesheet" href="共用.css?v=4.25">
+<script src="雲端設定.js?v=4.25"></script>
+<script src="打字共同模型.js?v=4.25"></script>
+<script src="共用.js?v=4.25"></script>
+<script src="語音校正.js?v=4.25"></script>
+<script src="打字判讀.js?v=4.25"></script>
+<script src="打字流程.js?v=4.25"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -243,13 +243,13 @@
     .flow-preview, .mini-highlights { grid-template-columns:1fr; }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.24">
-<link rel="stylesheet" href="打字流程.css?v=4.24">
+<link rel="stylesheet" href="編排.css?v=4.25">
+<link rel="stylesheet" href="打字流程.css?v=4.25">
 </head>
 <body>
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">③</span><div class="page-heading-copy"><h1>打字節奏站</h1><span class="page-subtitle">打字藏得住心情嗎？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.24</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.25</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html"><i data-ic="wave"></i> ① 聲音校準室</a>
     <a href="index.html"><i data-ic="mic"></i> ② 話中有話實驗</a>
@@ -1145,7 +1145,7 @@ function openReplyInput(turn, sc) {
       <input id="chatInp" type="text" autocomplete="off" spellcheck="false" aria-label="輸入回覆訊息" placeholder="輸入上方句子，按 Enter 送出…">
       <button class="btn btn-primary" id="chatSend">${icon("send")} 送出</button>
     </div>
-    <div class="paste-warn" id="pasteWarn">為了收集真實的打字節奏，請親自輸入，不能貼上喔！</div>
+    <div class="paste-warn" id="pasteWarn" role="alert">為了收集真實的打字節奏，請親自輸入，不能貼上喔！</div>
     <div class="quiet-bar">
       <span>系統正在背景安靜記錄打字節奏</span>
       <button type="button" class="btn btn-sm" id="resetTurnBtn">重打這句</button>
@@ -1165,8 +1165,7 @@ function openReplyInput(turn, sc) {
 
   inp.addEventListener("paste", e => {
     e.preventDefault();
-    $("pasteWarn").style.display = "block";
-    setTimeout(() => { if ($("pasteWarn")) $("pasteWarn").style.display = "none"; }, 2600);
+    showTypingHint("為了收集真實的打字節奏，請親自輸入，不能貼上喔！", 2600);
   });
 
   inp.addEventListener("compositionstart", () => {
@@ -1223,11 +1222,25 @@ function openReplyInput(turn, sc) {
   $("resetTurnBtn").onclick = () => openReplyInput(turn, sc);
 }
 
+// 送不出去時在輸入框下方說明原因，不讓按鈕按了沒反應。
+function showTypingHint(text, ms = 6000) {
+  const warn = $("pasteWarn");
+  if (!warn) return;
+  warn.textContent = text;
+  warn.style.display = "block";
+  clearTimeout(showTypingHint.timer);
+  showTypingHint.timer = setTimeout(() => { if ($("pasteWarn")) $("pasteWarn").style.display = "none"; }, ms);
+}
+
 function submitReply() {
-  if (!activeTrial || !activeTrial.keys.length) return;
+  if (!activeTrial) return;
   const inp = $("chatInp");
   const typed = inp.value.trim();
-  if (!typed) return;
+  if (!typed) { showTypingHint("還沒打字。請照上面那句打出來，再按送出。"); inp.focus(); return; }
+  if (!activeTrial.keys.length) {
+    showTypingHint("這句沒有記到按鍵（可能是貼上或語音輸入），不能送出。請按「重打這句」，用鍵盤親手打一次。");
+    return;
+  }
 
   const { turn, sc, keys, snaps, commits, compSpans } = activeTrial;
   const m = extractMetrics(keys, snaps, turn.target, typed, commits, compSpans);

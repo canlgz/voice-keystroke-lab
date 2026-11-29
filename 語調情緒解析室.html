@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>聲音校準室</title>
-<link rel="stylesheet" href="共用.css?v=4.24">
-<script src="雲端設定.js?v=4.24"></script>
-<script src="共同模型.js?v=4.24"></script>
-<script src="語音校正.js?v=4.24"></script>
-<script src="共用.js?v=4.24"></script>
-<script src="音檔/預設音檔庫.js?v=4.24"></script>
+<link rel="stylesheet" href="共用.css?v=4.25">
+<script src="雲端設定.js?v=4.25"></script>
+<script src="共同模型.js?v=4.25"></script>
+<script src="語音校正.js?v=4.25"></script>
+<script src="共用.js?v=4.25"></script>
+<script src="音檔/預設音檔庫.js?v=4.25"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -142,14 +142,14 @@
     .ac-3 { grid-template-columns:repeat(3,1fr); }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.24">
-<link rel="stylesheet" href="聲音校準流程.css?v=4.24">
-<script src="聲音校準流程.js?v=4.24"></script>
+<link rel="stylesheet" href="編排.css?v=4.25">
+<link rel="stylesheet" href="聲音校準流程.css?v=4.25">
+<script src="聲音校準流程.js?v=4.25"></script>
 </head>
 <body class="calibration-page">
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">①</span><div class="page-heading-copy"><h1>聲音校準室</h1><span class="page-subtitle">機器認得你平常的聲音嗎？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.24</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.25</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html" aria-current="page"><i data-ic="wave"></i> ① 聲音校準室</a>
     <a href="index.html"><i data-ic="mic"></i> ② 話中有話實驗</a>
@@ -554,7 +554,7 @@ function syncProsodyServer() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.24 · ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.25 · ${j.count} 筆`;
     }).catch(() => {});
   }
 }
@@ -1494,7 +1494,7 @@ function renderCalUI() {
     rst.hidden = false;
   } else {
     bar.className = "cal-bar";
-    txt.textContent = "還沒校準：用平常的聲音念完下面三句。";
+    txt.textContent = VoiceCore.voiceBaselineMicChanged?.(labWho()) ? "換了麥克風：請用現在這支重新校準，念完下面三句。" : "還沒校準：用平常的聲音念完下面三句。";
     if (btn) btn.textContent = "開始 10 秒校準";
     if (hint) hint.innerHTML = VoiceCore.renderCalibrationScript(undefined, {address:"self"});
     rst.hidden = true;
@@ -1540,7 +1540,7 @@ async function runQuickCalibration() {
       actx.close().catch(() => {});
     }
   } catch (e) {
-    $("calError").textContent = "音準校準失敗：" + labText(e.message);
+    $("calError").textContent = "校準沒有完成：" + labText(VoiceCore.micErrorText(e));
   } finally {
     btn.disabled = false; btn.classList.remove("rec");
     if (bar) bar.classList.remove("rec-active");
@@ -1674,6 +1674,17 @@ async function toggleMic() {
   try {
     const stream = await VoiceCore.getWarmMicStream();
     updateMicReadyUI();
+    // 麥克風開了才知道是不是校準時那一支；換過就先停下來，請重新校準。
+    if (VoiceCore.voiceBaselineMicChanged(labWho())) {
+      VoiceCore.pauseWarmMic();
+      micPending = false;
+      resetMicBtn();
+      renderCalUI();
+      requireVoiceCalibration("microphone", labWho(), $("calError"), {address:"self"});
+      dispatchLab({type:"edit", step:1});
+      $("calRecBtn").focus({preventScroll:true});
+      return;
+    }
     if (recCancelled) {
       VoiceCore.pauseWarmMic();
       micPending = false;
@@ -1728,7 +1739,7 @@ async function toggleMic() {
     stopWave();
     stopStreamTracks();
     resetMicBtn();
-    $("errMsg").textContent = e.message || "無法取得麥克風權限，請改用 http://localhost:8770 或上傳音檔。";
+    $("errMsg").textContent = VoiceCore.micErrorText(e);
     $("errMsg").style.display = "block";
   }
 }

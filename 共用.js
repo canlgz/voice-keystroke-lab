@@ -632,7 +632,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     if (warmPromise) return await warmPromise;
     if (!navigator.mediaDevices?.getUserMedia) {
-      throw new Error("目前瀏覽器未開放麥克風，請用 http://localhost:8770 開啟或直接上傳音訊檔。");
+      throw new Error("這個瀏覽器不能錄音。請改用電腦版 Chrome 打開這一頁。");
     }
     warmPromise = (async () => {
       try {
@@ -651,6 +651,22 @@ document.addEventListener("DOMContentLoaded", () => {
     } finally {
       warmPromise = null;
     }
+  }
+
+  // 把瀏覽器丟出的麥克風錯誤換成同學看得懂的話；程式自己寫的中文錯誤原樣保留。
+  function micErrorText(err) {
+    const name = String(err?.name || ""), msg = String(err?.message || "");
+    if (name === "NotAllowedError" || name === "SecurityError" || /permission|denied|not allowed/i.test(msg)) {
+      return "麥克風被擋住了。請點網址列左邊的圖示，把麥克風改成「允許」，再重新整理這一頁。";
+    }
+    if (name === "NotFoundError" || name === "OverconstrainedError" || /not found|no device/i.test(msg)) {
+      return "找不到麥克風。請接上耳機麥克風，再按一次。";
+    }
+    if (name === "NotReadableError" || name === "AbortError" || /could not start|in use/i.test(msg)) {
+      return "麥克風打不開，可能正被別的程式（例如視訊會議）占用。請關掉它，再按一次。";
+    }
+    if (/[\u4e00-\u9fff]/.test(msg)) return msg;
+    return "麥克風沒有打開。請重新整理這一頁，再試一次。";
   }
 
   function pauseWarmMic() {
@@ -801,6 +817,14 @@ document.addEventListener("DOMContentLoaded", () => {
       refWav16kB64 = wmap[key] || null;
     } catch (e) {}
     return { ...profile, refWav16kB64 };
+  }
+
+  // 校準綁麥克風：有存過基準，但現在開著的是另一支麥克風。麥克風還沒開時無從比較，回 false。
+  function voiceBaselineMicChanged(who) {
+    let profile = null;
+    try { profile = (JSON.parse(localStorage.getItem(CAL_PROFILE_KEY) || "{}"))[baseWhoKey(who)] || null; } catch (e) {}
+    const deviceId = warmStream?.getAudioTracks?.()[0]?.getSettings?.().deviceId;
+    return Boolean(profile?.deviceId && deviceId && deviceId !== profile.deviceId);
   }
 
   function saveVoiceBaseline(who, acMetrics, refWav16kB64) {
@@ -1423,6 +1447,8 @@ document.addEventListener("DOMContentLoaded", () => {
     renderCalibrationScript,
     autoUpgradeFileOrigin,
     getWarmMicStream,
+    micErrorText,
+    voiceBaselineMicChanged,
     pauseWarmMic,
     releaseWarmMic,
     hasLiveWarmStream,
@@ -1568,7 +1594,10 @@ function renderVoiceJourney(bar, stage, calibrated) {
 
 function requireVoiceCalibration(inputMode, who, errorEl, options = {}) {
   if (inputMode !== "microphone" || VoiceCore.hasPersonalVoiceBaseline(VoiceCore.getVoiceBaseline(who))) return true;
-  errorEl.textContent = options.address === "self" ? "請先完成第 1 步：校準自己的聲音，再開始錄音。" : "同學，這個代稱還沒有合格的個人平靜基準。請先在校準列按「10秒校準」，再開始錄音。";
+  const micChanged = VoiceCore.voiceBaselineMicChanged?.(who);
+  errorEl.textContent = micChanged
+    ? `${options.address === "self" ? "你" : "同學，你"}換了麥克風，原本的校準是用另一支錄的。請用現在這支重新校準 10 秒，再錄音。`
+    : options.address === "self" ? "請先完成第 1 步：校準自己的聲音，再開始錄音。" : "同學，這個代稱還沒有合格的個人平靜基準。請先在校準列按「10秒校準」，再開始錄音。";
   errorEl.style.display = "block";
   const cal = document.getElementById("calBar");
   const behavior = options.address === "self" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
