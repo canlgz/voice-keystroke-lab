@@ -159,7 +159,21 @@ var TypingCommunityModel = (() => {
       {key:"edit", name:"修改", level:edit, text:edit>0 ? `刪改比平常多 ${Math.round(x[4])} 個百分點` : edit<0 ? "刪改比平常少" : "和平常差不多"}
     ];
   }
-  function build(records) {
+  // 管理後台監看用：每一類底下有哪些劇本心情、各幾位幾筆、有沒有自成一個典型樣子，以及從資料估出的尺度。只有彙總數字。
+  function describeRows(sampled) {
+    const groups = [];
+    for (const label of labels) {
+      const by = {};
+      sampled.filter(r=>r.label===label).forEach(r=>(by[r.sub] || (by[r.sub] = [])).push(r));
+      for (const sub of Object.keys(by)) {
+        const users = new Set(by[sub].map(r=>r.user)).size;
+        groups.push({label, sub, users, samples:by[sub].length, own:users>=3});
+      }
+    }
+    const c = centroids(sampled);
+    return {groups, scale:c ? scaleFrom(sampled,c) : null, fixedScale:scale.slice(), calibrationAsSample:sampled.filter(r=>r.calib).length};
+  }
+  function build(records, detail) {
     const unique = uniqueRecords(records), groups = baselineRows(unique), rows = [];
     for (const r of unique) {
       const result = inspect(r, groups);
@@ -179,6 +193,7 @@ var TypingCommunityModel = (() => {
     const counts=Object.fromEntries(labels.map(l=>[l,sampled.filter(r=>r.label===l).length]));
     const coverage=labels.every(l=>new Set(sampled.filter(r=>r.label===l).map(r=>r.user)).size>=3);
     const status={schema,usableSamples:sampled.length,users:users.length,counts,passed:false,method:"leave-one-user-out"};
+    if(detail)status.detail=describeRows(sampled);
     if(users.length<10||sampled.length<50||!coverage)return {...status,reason:"待累積：至少 10 位使用者、50 筆本人標註資料，各情緒至少 3 位使用者。"};
     const cm=labels.map(()=>labels.map(()=>0));let evaluated=0;
     for(const user of users) {
@@ -200,7 +215,9 @@ var TypingCommunityModel = (() => {
     // 工程發布門檻，不代表達到實務準確率；仍需持續以新使用者驗證。
     const passed=evaluated===sampled.length&&macroF1>=0.55&&Math.min(...recall)>=0.3;
     const finalCentroids=passed?centroids(sampled):null;
-    return {...status,passed,macroF1,recall,reason:passed?"通過分使用者驗證":"跨使用者驗證未達發布門檻，保留既有模型。",
+    // 混淆表：列是本人標的語氣、欄是模型猜的；每位同學每種語氣合計算 1。
+    const confusion=cm.map(row=>row.map(v=>Math.round(v*100)/100));
+    return {...status,passed,macroF1,recall,confusion,reason:passed?"通過分使用者驗證":"跨使用者驗證未達發布門檻，保留既有模型。",
       model:passed?{schema,version:new Date().toISOString(),centroids:finalCentroids,scale:scaleFrom(sampled,finalCentroids),validation:{method:status.method,users:users.length,samples:sampled.length,macroF1,recall}}:null};
   }
   // 足跡：照紀錄時間重播，每多幾位同學就重算一次驗證成績。只回傳彙總數字，不含任何個人資料。
@@ -233,6 +250,7 @@ var TypingCommunityModel = (() => {
       (model.scale===undefined||validScale(model.scale))&&
       labels.every(k=>Array.isArray(model.centroids?.[k])&&model.centroids[k].length>0&&model.centroids[k].every(c=>Array.isArray(c)&&c.length===scale.length&&c.every(Number.isFinite)));
   }
-  return {labels,schema,EMO_MAP,scale,MIN_MATCH_RATIO,features,predict,build,accepts,eligibility,baselineFor,footprints,readings};
+  return {labels,schema,EMO_MAP,scale,MIN_MATCH_RATIO,features,predict,build,accepts,eligibility,baselineFor,footprints,readings,
+    featureNames:["每字耗時","按鍵停留","節奏變異","長停頓","刪改比例","起手等待","最長停頓"]};
 })();
 if(typeof module!=="undefined")module.exports=TypingCommunityModel;

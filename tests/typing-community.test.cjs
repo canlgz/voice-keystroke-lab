@@ -224,6 +224,25 @@ test('v2：新特徵選填、尺度從資料估並有上下限；三個讀數只
  assert.equal(model.readings({},base),null);
  assert.doesNotMatch(JSON.stringify(tense),/開心|生氣|嘲諷|委屈/);
 });
+test('後台監看：build 的明細只在要求時附上；混淆表每列合計等於該類同學數；後台不另寫一套模型',()=>{
+ const rows=opposedUsers(),plainResult=model.build(rows),detailed=model.build(rows,true);
+ assert.equal('detail' in plainResult,false);
+ assert.deepEqual(plain(detailed.confusion),plain(plainResult.confusion));
+ detailed.confusion.forEach(row=>assert.equal(Math.round(row.reduce((a,b)=>a+b,0)),12));
+ assert.equal(detailed.confusion.length,5);
+ const g=detailed.detail.groups;
+ assert.deepEqual(g.filter(x=>x.label==='冷淡嘲諷').map(x=>[x.sub,x.users,x.own]).sort(),[['嘲諷',12,true],['敷衍',12,true]]);
+ assert.equal(detailed.detail.calibrationAsSample,0);assert.equal(detailed.detail.scale.length,7);assert.deepEqual(detailed.detail.fixedScale,model.scale);
+ assert.equal(model.featureNames.length,model.scale.length);
+ assert.doesNotMatch(JSON.stringify(detailed.detail),/op-\d/);
+ assert.equal(model.build(rows.filter(r=>r.uid.slice(-3)!=='E-7'),true).detail.calibrationAsSample,24);
+ const few=model.build(rows.slice(0,18),true);assert.equal(few.detail.scale===null||Array.isArray(few.detail.scale),true);assert.equal('confusion' in few,false);
+ const html=read('打字語氣測試.html'),panel=html.slice(html.indexOf('function buildLooModelHtml('),html.indexOf('function renderDataManager('));
+ assert.match(panel,/M\.build\(rows, true\)/);assert.match(panel,/M\.footprints\(rows\)/);assert.match(panel,/M\.eligibility\(r, rows\)/);
+ assert.doesNotMatch(panel,/最近群心|Math\.hypot/);
+ for(const words of ['和 ④ 小聆、雲端同一套算法','資料有多少被採用','每一類底下的典型樣子','七項節奏線索的尺度','足跡','干擾題測試','分數不是答對率'])assert(panel.includes(words),words);
+ assert.match(html,/id:"maxPause"/);assert.match(html,/normLabel:"起手等待倍率/);
+});
 test('打字啟用版獨立保存前版；驗證失敗及數量不足都保留啟用版',()=>{
  const h=service(syntheticUsers(),{TYPING_COMMUNITY_ACTIVE:'{"version":"old-typing"}',COMMUNITY_ACTIVE:'{"version":"old-voice"}'});
  const first=h.ctx.communityModelResponse_();assert(first.typing.status.passed);

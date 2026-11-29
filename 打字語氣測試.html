@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>打字節奏站</title>
-<link rel="stylesheet" href="共用.css?v=4.31">
-<script src="雲端設定.js?v=4.31"></script>
-<script src="打字共同模型.js?v=4.31"></script>
-<script src="共用.js?v=4.31"></script>
-<script src="語音校正.js?v=4.31"></script>
-<script src="打字判讀.js?v=4.31"></script>
-<script src="打字流程.js?v=4.31"></script>
+<link rel="stylesheet" href="共用.css?v=4.32">
+<script src="雲端設定.js?v=4.32"></script>
+<script src="打字共同模型.js?v=4.32"></script>
+<script src="共用.js?v=4.32"></script>
+<script src="語音校正.js?v=4.32"></script>
+<script src="打字判讀.js?v=4.32"></script>
+<script src="打字流程.js?v=4.32"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -203,6 +203,10 @@
   .bar-fill { height:100%; background:var(--accent); border-radius:99px; }
 
   .cm-tbl { font-size:13px; margin-top:6px; }
+  .ana-gates { list-style:none; margin:6px 0; padding:0; display:grid; gap:3px; font-size:14px; }
+  .ana-gates li { padding:4px 8px; border-left:4px solid var(--line); background:var(--surface-2); border-radius:0 6px 6px 0; }
+  .ana-gates li[data-pass="true"] { border-left-color:var(--ok); }
+  .ana-gates li[data-pass="false"] { border-left-color:var(--warn); }
   .cm-tbl th, .cm-tbl td { text-align:center; padding:4px 3px; }
   .cm-tbl th:first-child, .cm-tbl td:first-child { text-align:left; }
   .cm-diag { background:var(--ok-soft); color:#14532d; font-weight:700; }
@@ -243,13 +247,13 @@
     .flow-preview, .mini-highlights { grid-template-columns:1fr; }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.31">
-<link rel="stylesheet" href="打字流程.css?v=4.31">
+<link rel="stylesheet" href="編排.css?v=4.32">
+<link rel="stylesheet" href="打字流程.css?v=4.32">
 </head>
 <body>
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">③</span><div class="page-heading-copy"><h1>打字節奏站</h1><span class="page-subtitle">打字藏得住心情嗎？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.31</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.32</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html"><i data-ic="wave"></i> ① 聲音校準室</a>
     <a href="index.html"><i data-ic="mic"></i> ② 話中有話實驗</a>
@@ -642,8 +646,10 @@ const FEATURES = [
     getRaw: r => r.delRatio,  getNorm: r => r.delRatio },
   { id:"pause",   rawLabel:"長停頓率 (次/10字)",     normLabel:"長停頓率 (次/10字)",    unitRaw:"次", unitNorm:"次", hasNorm:false,
     getRaw: r => r.pausePer10, getNorm: r => r.pausePer10 },
-  { id:"pre",     rawLabel:"起手潛伏期 (秒)",        normLabel:"起手潛伏期 (秒)",       unitRaw:"s",  unitNorm:"s",  hasNorm:false,
-    getRaw: r => r.preLatency / 1000, getNorm: r => r.preLatency / 1000 }
+  { id:"pre",     rawLabel:"起手等待 (秒)",          normLabel:"起手等待倍率 (×)",      unitRaw:"s",  unitNorm:"×",  hasNorm:true,
+    getRaw: r => r.preLatency / 1000, getNorm: (r, b) => b && b.preLatency > 0 && r.preLatency >= 0 ? (r.preLatency + 300) / (b.preLatency + 300) : null },
+  { id:"maxPause", rawLabel:"最長停頓 (秒)",         normLabel:"最長停頓倍率 (×)",      unitRaw:"s",  unitNorm:"×",  hasNorm:true,
+    getRaw: r => (r.maxPauseMs || 0) / 1000, getNorm: (r, b) => b && b.maxPauseMs >= 0 && r.maxPauseMs >= 0 ? (r.maxPauseMs + 300) / (b.maxPauseMs + 300) : null }
 ];
 
 // ===== 2. 全域狀態 =====
@@ -714,7 +720,10 @@ function getBaseline(who, isDemo = false, pool = allRows()) {
     n: b.length,
     msPerChar: mean(b.map(r => r.msPerChar)),
     meanDwell: dwells.length ? mean(dwells) : null,
-    meanDD: dds.length ? mean(dds) : null
+    meanDD: dds.length ? mean(dds) : null,
+    // 新方法多看的兩項；和共同打字模型一樣各加 300 毫秒緩衝後再比。
+    preLatency: mean(b.map(r => r.preLatency).filter(v => v >= 0)),
+    maxPauseMs: mean(b.map(r => r.maxPauseMs).filter(v => v >= 0))
   };
 }
 
@@ -1744,6 +1753,9 @@ function renderStatsAndModel(records) {
       <td>${fmt(mean(grp.map(r => r.rhythmCV)), 0)}%</td>
       <td>${fmt(mean(grp.map(r => r.delRatio)), 1)}%</td>
       <td>${fmt(mean(grp.map(r => r.pausePer10)), 1)}</td>
+      <td>${(v => v == null ? "—" : useNorm ? v.toFixed(2) + "×" : v.toFixed(1) + "s")(mean(grp.map(r => getFeatVal(r, "pre", useNorm, records)).filter(v => v != null)))}</td>
+      <td>${(v => v == null ? "—" : useNorm ? v.toFixed(2) + "×" : v.toFixed(1) + "s")(mean(grp.map(r => getFeatVal(r, "maxPause", useNorm, records)).filter(v => v != null)))}</td>
+      <td>${emo === "干擾" ? "不採用" : (TypingCommunityModel.EMO_MAP[emo] || "—").slice(2)}</td>
     </tr>`;
   }).join("");
 
@@ -1815,101 +1827,112 @@ function renderStatsAndModel(records) {
       <summary>展開跨情緒擊鍵特徵平均數值表（${useNorm ? "個人基準倍率" : "原始毫秒"}）</summary>
       <div class="body" style="overflow-x:auto">
         <table class="stat-tbl">
-          <thead><tr><th>情緒</th><th>筆/人</th><th>${useNorm ? "耗時比" : "ms/字"}</th><th>${useNorm ? "停留比" : "Dwell"}</th><th>變異CV</th><th>刪除率</th><th>停頓/10字</th></tr></thead>
+          <thead><tr><th>情緒</th><th>筆/人</th><th>${useNorm ? "耗時比" : "ms/字"}</th><th>${useNorm ? "停留比" : "Dwell"}</th><th>變異CV</th><th>刪除率</th><th>停頓/10字</th><th>${useNorm ? "起手比" : "起手"}</th><th>${useNorm ? "最長停頓比" : "最長停頓"}</th><th>歸到五類</th></tr></thead>
           <tbody>${rowsHtml}</tbody>
         </table>
       </div>
     </details>
     ${etaHtml}
-    ${buildLooModelHtml(records, useNorm)}
+    ${buildLooModelHtml(records)}
     ${bridgeHtml}`;
 }
 
-function buildLooModelHtml(records, useNorm) {
-  const featIds = ["speed", "dwell", "dd", "cv", "del", "pause"];
-  const emoRecords = [];
-  for (const r of records) {
-    if (r.emo === "干擾") continue;
-    const vec = featIds.map(id => getFeatVal(r, id, useNorm, records));
-    if (vec.some(v => v == null || !Number.isFinite(v))) continue;
-    emoRecords.push({ r, vec });
-  }
-  const counts = new Map();
-  emoRecords.forEach(x => counts.set(x.r.emo, (counts.get(x.r.emo) || 0) + 1));
-  const classes = EMO_ORDER.filter(e => (counts.get(e) || 0) >= 2);
-  const usable = emoRecords.filter(x => classes.includes(x.r.emo));
+// 後台的模型試算與 ④ 小聆、雲端是同一份程式（TypingCommunityModel），不另外寫一套。
+// 示範資料沒有匿名代碼，只在後台試算時補上暫用代碼，不會送出或存回。
+function communityInputRows(records) {
+  return records.map((r, i) => r.isDemo
+    ? { ...r, isDemo: false, uid: r.uid || `demo-${i}`, participantId: r.participantId || `demo:${r.who}` } : r);
+}
+let anaCloudCache = null;
+async function refreshAnaCloudLine() {
+  try { anaCloudCache = await ClassroomCloud.fetchCommunityModel(); } catch (e) { anaCloudCache = { ok: false }; }
+  const el = $("anaCloudLine");
+  if (el) el.innerHTML = anaCloudLineHtml();
+}
+function anaCloudLineHtml() {
+  const d = anaCloudCache, t = d?.typing?.status;
+  if (!d) return "雲端目前的共同打字準則：讀取中…";
+  if (!d.ok || !t) return "雲端目前的共同打字準則：沒有連線或尚未更新，下面只看得到這一頁資料的試算。";
+  const score = Number.isFinite(t.macroF1) ? `考試 ${t.macroF1.toFixed(2)} 分` : "還沒考試";
+  return `雲端目前的共同打字準則：範圍「${esc(d.scope || "全部課程")}」・${t.users} 位・${t.usableSamples} 筆・${score}・${TypingCommunityModel.accepts(d.typing.model) ? "已啟用" : "未啟用"}`;
+}
+function buildLooModelHtml(records) {
+  const M = TypingCommunityModel, rows = communityInputRows(records);
+  const hasDemo = records.some(r => r.isDemo);
+  const res = M.build(rows, true), steps = M.footprints(rows);
+  const short = { "真心開心":"開心", "平靜自然":"平靜", "冷淡嘲諷":"嘲諷", "激動生氣":"生氣", "放棄委屈":"委屈" };
+  const evaluated = Number.isFinite(res.macroF1);
+  const gate = (name, value, need, unit) => `<li data-pass="${value >= need}"><b>${name}</b> ${value}／${need} ${unit} ${value >= need ? "✓" : "還不夠"}</li>`;
+  const gates = `<ul class="ana-gates">${gate("同學", res.users, 10, "位")}${gate("資料", res.usableSamples, 50, "筆")}
+    <li data-pass="${evaluated && res.macroF1 >= 0.55}"><b>考試</b> ${evaluated ? `${res.macroF1.toFixed(2)}／0.55 分 ${res.macroF1 >= 0.55 ? "✓" : "未及格"}` : "還沒考（人數、筆數或每類 3 位同學還不夠）"}</li>
+    <li data-pass="${evaluated && Math.min(...res.recall) >= 0.3}"><b>每種語氣</b> ${evaluated ? M.labels.map((l, i) => `${short[l]} ${Math.floor(res.recall[i] * 10 + 1e-9)} 成`).join("・") + "（每種至少 3 成）" : "—"}</li></ul>
+    <p style="margin:4px 0 8px"><b>${res.passed ? "這批資料會啟用共同打字準則。" : evaluated ? "這批資料考試沒過，不會啟用。" : "這批資料還在累積。"}</b>
+    考法：輪流留一位同學當考生，用其他人教出的準則猜他；0.2 大約是亂猜，分數不是答對率。</p>`;
 
-  if (classes.length < 2 || usable.length < 6) {
-    return `<div class="insights"><h3>資料驅動分類實測（留一驗證）</h3>
-      <p class="note" style="margin:0">至少需要 2 種以上情緒、每種至少 2 筆有效資料，才能訓練並測試多特徵分類模型。</p></div>`;
-  }
+  const confusion = evaluated ? `<details class="fold" open><summary>混淆表（列＝同學自己標的，欄＝模型猜的；每位同學每種語氣合計算 1）</summary>
+    <div class="body" style="overflow-x:auto"><table class="cm-tbl">
+      <thead><tr><th>自己標＼模型猜</th>${M.labels.map(l => `<th>${short[l]}</th>`).join("")}</tr></thead>
+      <tbody>${M.labels.map((a, i) => `<tr><td><b>${short[a]}</b></td>${M.labels.map((b, j) => {
+        const v = res.confusion[i][j];
+        return `<td class="${v === 0 ? "" : i === j ? "cm-diag" : "cm-err"}">${v ? (Number.isInteger(v) ? v : v.toFixed(1)) : "·"}</td>`;
+      }).join("")}</tr>`).join("")}</tbody></table></div></details>` : "";
 
-  const cm = {};
-  classes.forEach(a => { cm[a] = {}; classes.forEach(b => cm[a][b] = 0); });
-  let correct = 0;
+  const groups = res.detail.groups;
+  const groupHtml = `<details class="fold"><summary>每一類底下的典型樣子（${groups.filter(g => g.own).length} 個自成一個）</summary>
+    <div class="body" style="overflow-x:auto"><table class="stat-tbl">
+      <thead><tr><th>五類</th><th>劇本心情／來源</th><th>同學</th><th>筆數</th><th>典型樣子</th></tr></thead>
+      <tbody>${groups.map(g => `<tr><td>${short[g.label]}</td><td>${esc(g.sub === g.label ? "自由打字或自己改標" : g.sub)}</td><td>${g.users}</td><td>${g.samples}</td><td>${g.own ? "自成一個" : "不到 3 位，併在一起"}</td></tr>`).join("")}</tbody>
+    </table>
+    <p class="note" style="margin:6px 0 0">同一類裡打法相反的劇本心情（例如嘲諷慢、敷衍快）各留一個典型樣子，不平均在一起。${res.detail.calibrationAsSample ? `有 ${res.detail.calibrationAsSample} 筆校準回合被拿來當平靜樣本（這些同學沒有別的平靜樣本）。` : "校準回合只當個人基準，沒有被拿來當平靜樣本。"}</p></div></details>`;
 
-  for (let i = 0; i < usable.length; i++) {
-    const train = usable.filter((_, j) => j !== i), test = usable[i];
-    const means = featIds.map((_, k) => mean(train.map(x => x.vec[k])));
-    const sds = featIds.map((_, k) => sd(train.map(x => x.vec[k])) || 1);
-    const z = vec => vec.map((v, k) => (v - means[k]) / sds[k]);
-    const tz = z(test.vec);
-    let bestEmo = classes[0], bestDist = Infinity;
-    for (const c of classes) {
-      const grp = train.filter(x => x.r.emo === c).map(x => z(x.vec));
-      if (!grp.length) continue;
-      const cent = featIds.map((_, k) => mean(grp.map(v => v[k])));
-      const dist = Math.hypot(...tz.map((v, k) => v - cent[k]));
-      if (dist < bestDist) { bestDist = dist; bestEmo = c; }
-    }
-    cm[test.r.emo][bestEmo]++;
-    if (bestEmo === test.r.emo) correct++;
-  }
+  const sc = res.detail.scale, fixed = res.detail.fixedScale;
+  const scaleHtml = `<details class="fold"><summary>七項節奏線索的尺度（${sc ? "從這批資料估出" : "資料不足，用預設值"}）</summary>
+    <div class="body" style="overflow-x:auto"><table class="stat-tbl">
+      <thead><tr><th>線索</th><th>預設</th><th>這批資料</th><th>說明</th></tr></thead>
+      <tbody>${M.featureNames.map((n, i) => {
+        const v = sc ? sc[i] : fixed[i], ratio = v / fixed[i];
+        return `<tr><td>${n}</td><td>${fixed[i]}</td><td>${Number(v.toPrecision(3))}</td><td>${!sc ? "—" : ratio <= 0.5001 ? "很集中，份量加重（到下限）" : ratio >= 1.999 ? "很分散，份量減輕（到上限）" : ratio < 1 ? "比預設集中" : "比預設分散"}</td></tr>`;
+      }).join("")}</tbody></table>
+      <p class="note" style="margin:6px 0 0">尺度越小，這項線索在判斷時份量越重。最多只會調到預設的 0.5～2 倍。</p></div></details>`;
 
-  const noiseTests = records.filter(r => r.emo === "干擾")
-    .map(r => ({ r, vec: featIds.map(id => getFeatVal(r, id, useNorm, records)) }))
-    .filter(x => x.vec.every(v => v != null && Number.isFinite(v)));
+  const why = {};
+  rows.forEach(r => { const e = M.eligibility(r, rows); const k = e.eligible ? "合格" : e.reason; why[k] = (why[k] || 0) + 1; });
+  const fb = { fits: 0, differs: 0, unsure: 0, none: 0 };
+  rows.forEach(r => { fb[["fits", "differs", "unsure"].includes(r.emotionFeedback) ? r.emotionFeedback : "none"]++; });
+  const funnelHtml = `<details class="fold" open><summary>資料有多少被採用（共 ${rows.length} 筆）</summary>
+    <div class="body"><div class="bar-list">${Object.entries(why).sort((a, b) => (b[0] === "合格") - (a[0] === "合格") || b[1] - a[1]).map(([k, n]) => {
+      const pct = Math.round(n / rows.length * 100);
+      return `<div class="bar-item"><div class="top-l"><span>${esc(k)}</span><b>${n} 筆（${pct}%）</b></div><div class="bar-track"><div class="bar-fill" style="width:${pct}%${k === "合格" ? "" : ";opacity:.45"}"></div></div></div>`;
+    }).join("")}</div>
+    <p class="note" style="margin:6px 0 0">自己校正：符合 ${fb.fits}・不太符合 ${fb.differs}・說不準 ${fb.unsure}・還沒校正 ${fb.none}。合格的筆數每人每類最多採計最近 20 筆，所以可能比上面考試用的筆數多。</p></div></details>`;
 
+  const trend = steps.length >= 2 ? (d => d >= 0.01 ? "↑ 比上一步進步" : d <= -0.01 ? "↓ 比上一步退步" : "→ 和上一步差不多")(steps[steps.length - 1].macroF1 - steps[steps.length - 2].macroF1) : "";
+  const trailHtml = `<p style="margin:8px 0 0"><b>足跡</b>　${steps.length ? steps.map(x => `${x.users} 位 ${x.macroF1.toFixed(2)}`).join(" → ") + (trend ? `　${trend}` : "") : "還沒有：要滿 10 位同學、能考試之後才有。"}</p>`;
+
+  // 干擾題：心情平靜但一邊心算。看新準則會不會把「分心」誤當成情緒。
   let noiseNote = "";
-  if (noiseTests.length) {
-    const means = featIds.map((_, k) => mean(usable.map(x => x.vec[k])));
-    const sds = featIds.map((_, k) => sd(usable.map(x => x.vec[k])) || 1);
-    const z = vec => vec.map((v, k) => (v - means[k]) / sds[k]);
-    const cents = classes.map(c => {
-      const grp = usable.filter(x => x.r.emo === c).map(x => z(x.vec));
-      return { emo: c, cent: featIds.map((_, k) => mean(grp.map(v => v[k]))) };
-    });
-    const predCounts = {};
-    for (const nt of noiseTests) {
-      const tz = z(nt.vec);
-      const best = cents.map(c => ({ emo: c.emo, d: Math.hypot(...tz.map((v, k) => v - c.cent[k])) }))
-                        .sort((a, b) => a.d - b.d)[0].emo;
-      predCounts[best] = (predCounts[best] || 0) + 1;
+  const noise = rows.filter(r => r.g === "N");
+  if (noise.length && res.model) {
+    const counts = {};
+    let n = 0;
+    for (const r of noise) {
+      const base = M.baselineFor(rows, r.participantId), p = base ? M.predict(res.model, r, base) : null;
+      if (!p) continue;
+      n++; counts[p.top] = (counts[p.top] || 0) + 1;
     }
-    const summary = Object.entries(predCounts).sort((a, b) => b[1] - a[1]).map(([e, n]) => `「${e}」${n} 筆`).join("、");
-    noiseNote = `<p class="note" style="margin:6px 0 0;color:#5c4100;background:var(--warn-soft);padding:6px 8px;border-radius:6px">
-      <b>干擾題測試：</b>${noiseTests.length} 筆心算題（心情平靜），全被模型誤判成情緒：${summary}。</p>`;
+    if (n) noiseNote = `<p class="note" style="margin:8px 0 0;color:#5c4100;background:var(--warn-soft);padding:6px 8px;border-radius:6px">
+      <b>干擾題測試：</b>${n} 筆心算題（心情平靜）被準則判成：${Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([e, c]) => `「${short[e]}」${c} 筆`).join("、")}。判成平靜以外的，就是把分心誤當成情緒。</p>`;
+  } else if (noise.length) {
+    noiseNote = `<p class="note" style="margin:8px 0 0">有 ${noise.length} 筆干擾題；準則通過考試後，這裡才會顯示它們被判成什麼。</p>`;
   }
 
+  if (!anaCloudCache) refreshAnaCloudLine();
   return `
     <div class="insights">
-      <h3>資料驅動分類實測（6 特徵最近群心・留一驗證）</h3>
-      <p style="margin:4px 0 6px;font-size:14px">
-        用目前資料即時訓練，整體辨識率 <b>${Math.round((correct / usable.length) * 100)}%</b>（${correct}/${usable.length} 筆；${classes.length} 類隨機亂猜約 ${Math.round(100 / classes.length)}%）。
-      </p>
-      <details class="fold" open>
-        <summary>混淆矩陣（列＝真實情緒，欄＝模型推測）</summary>
-        <div class="body" style="overflow-x:auto">
-          <table class="cm-tbl">
-            <thead><tr><th>真實＼推測</th>${classes.map(c => `<th>${EMO_META[c].short}</th>`).join("")}</tr></thead>
-            <tbody>${classes.map(a => `<tr><td><b>${EMO_META[a].short}</b></td>${classes.map(b => {
-              const v = cm[a][b];
-              return `<td class="${v === 0 ? "" : a === b ? "cm-diag" : "cm-err"}">${v || "·"}</td>`;
-            }).join("")}</tr>`).join("")}</tbody>
-          </table>
-        </div>
-      </details>
-      ${noiseNote}
+      <h3>共同打字準則試算（和 ④ 小聆、雲端同一套算法）</h3>
+      <p class="note" id="anaCloudLine" style="margin:0 0 6px">${anaCloudLineHtml()}</p>
+      <p class="note" style="margin:0 0 6px">下面是用<b>這一頁目前看到的 ${rows.length} 筆</b>重算的結果${hasDemo ? "（含示範資料，示範資料不會進雲端）" : ""}。要和雲端一樣，請先按上面的「遠端同步數據庫」，並把資料來源切到「實測」。</p>
+      ${gates}${confusion}${funnelHtml}${groupHtml}${scaleHtml}${trailHtml}${noiseNote}
     </div>`;
 }
 
