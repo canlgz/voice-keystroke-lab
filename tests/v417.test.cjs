@@ -167,7 +167,7 @@ test('v4.17 中途結束只保留已校正紀錄，未打完不能提前看機�
 });
 
 test('v4.17 GS 既有 JSON 欄完整保留校正欄位，原劇本／代稱／文字與自評欄的值正確',()=>{
- const gs={};vm.createContext(gs);vm.runInContext(read('雲端收集器_AppsScript.gs'),gs);
+ const gs={Utilities:{formatDate:d=>d.toISOString()}};vm.createContext(gs);vm.runInContext(read('雲端收集器_AppsScript.gs'),gs);
  const {ctx}=stationHarness();
  for(const [value,confirmed,rating] of [['fits','真心開心',3],['differs','激動生氣',1],['unsure','',1]]){
   const r={...trial,typedText:trial.typed};ctx.TypingJourney.feedback(r,value,confirmed);

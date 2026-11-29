@@ -43,6 +43,32 @@ function openClassSheet_() {
   return ss;
 }
 
+// 試算表第 2 欄「時間」寫台灣時間，打開表就能直接看；最後一欄的完整紀錄仍保留原本的國際標準時間（結尾 Z）。
+var TIME_COLUMN_VERSION = "tw-1";
+function taipeiTime_(iso) {
+  var d = iso ? new Date(iso) : new Date();
+  if (isNaN(d.getTime())) return String(iso || "");
+  return Utilities.formatDate(d, "Asia/Taipei", "yyyy-MM-dd HH:mm:ss");
+}
+
+// 舊資料只轉一次：第 2 欄裡還是國際標準時間寫法的字串才換，其他欄位與其他格式都不動。
+function convertTimeColumn_(ss) {
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty("TIME_COLUMN_VERSION") === TIME_COLUMN_VERSION) return;
+  ["prosody", "voice", "typing"].forEach(function(key) {
+    var sheet = ss.getSheetByName(SHEET_NAMES[key]);
+    if (!sheet || sheet.getLastRow() < 2) return;
+    var range = sheet.getRange(2, 2, sheet.getLastRow() - 1, 1);
+    var values = range.getValues(), changed = false;
+    for (var i = 0; i < values.length; i++) {
+      var v = values[i][0];
+      if (typeof v === "string" && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(v)) { values[i][0] = taipeiTime_(v); changed = true; }
+    }
+    if (changed) range.setValues(values);
+  });
+  props.setProperty("TIME_COLUMN_VERSION", TIME_COLUMN_VERSION);
+}
+
 // 課堂總覽裡寫著舊頁籤名字的說明文字一起換；只改 A、C 兩欄的純文字，不碰 B 欄的公式與數值。
 var OVERVIEW_RELABEL = {
   "語音對話實測筆數": "② 話中有話筆數（含④小聆語音）",
@@ -181,7 +207,7 @@ function buildVoiceRow_(r, driveInfo) {
 
   return [
     r.uid || "",
-    r.timestamp || new Date().toISOString(),
+    taipeiTime_(r.timestamp),
     r.classCode || "課堂實測",
     r.who || "同學",
     r.sceneId || "",
@@ -214,7 +240,7 @@ function buildVoiceRow_(r, driveInfo) {
 function buildTypingRow_(r) {
   return [
     r.uid || "",
-    r.timestamp || new Date().toISOString(),
+    taipeiTime_(r.timestamp),
     r.classCode || "課堂實測",
     r.who || "同學",
     r.ime || "",
@@ -251,7 +277,7 @@ function buildProsodyRow_(r, driveInfo) {
 
   return [
     r.uid || "",
-    r.timestamp || new Date().toISOString(),
+    taipeiTime_(r.timestamp),
     r.classCode || "課堂實測",
     r.who || "同學",
     r.sourceName || "",
@@ -303,6 +329,8 @@ function doPost(e) {
     }
 
     var ss = openClassSheet_();
+    // 舊資料的時間欄在下一次有人送資料時順手轉成台灣時間；只做一次，失敗不影響收資料。
+    try { convertTimeColumn_(ss); } catch (e) {}
     var classCode = data.classCode || (data.record && data.record.classCode) || "課堂實測";
     var driveInfo = null;
 
