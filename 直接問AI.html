@@ -97,7 +97,7 @@
 
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">⓪</span><div class="page-heading-copy"><h1>直接問 AI</h1><span class="page-subtitle">AI 聽得出、看得出你的心情嗎？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.43</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.44</span>
   <nav class="tabs" aria-label="實驗五支線切換">
     <a href="直接問AI.html" aria-current="page"><i data-ic="ear"></i> ⓪ 直接問 AI</a>
     <a href="語調情緒解析室.html"><i data-ic="wave"></i> ① 聲音校準室</a>
@@ -215,7 +215,7 @@
 </div>
 
 <h2><b>C</b>打字：擊鍵動態怎麼看出情緒</h2>
-<p>擊鍵動態（Keystroke Dynamics）原本是用來<strong>認人</strong>的：每個人每個鍵按住多久、兩個鍵之間隔多久，都有自己的習慣，像簽名一樣。後來有人想：如果心情會改變打字的節奏，那能不能反過來從節奏猜心情？</p>
+<p>擊鍵動態（Keystroke Dynamics）原本是用來<strong>辨識「正在打字的人是誰」</strong>的：每個人每個鍵按住多久、兩個鍵之間隔多久，都有自己的習慣，像簽名一樣。所以有些系統除了密碼，還會看打字節奏像不像本人。後來有人想：如果心情會改變打字的節奏，那能不能反過來從節奏猜心情？</p>
 <figure>
 <div class="scroll"><svg viewBox="0 0 780 250" role="img" aria-label="兩條按鍵時間軸：上面打得順，按鍵間隔短而平均；下面猶豫，中間停了很久，打了兩個字又刪掉">
   <g class="t-body"><text x="60" y="34">打得順：間隔短而平均</text><text x="60" y="150">猶豫：中間停很久，打了又刪</text></g>
@@ -238,10 +238,10 @@
   <tr><td>刪除次數</td><td>變多：改口、話不敢直說</td><td>打錯字</td></tr>
   <tr><td>節奏忽快忽慢的程度</td><td>變大：心情不穩</td><td>注音要按好幾鍵再選字</td></tr>
 </table>
-<p>請注意表格裡每一格都寫「變」：節奏本身不代表心情，要和<strong>你自己平常</strong>比才有意義。這一頁的 AI 沒有你平常的資料，也沒有真的看你打字；是網頁把按鍵時間量成數字，再用文字告訴它。</p>
+<p>請注意中間那一欄寫的都是「變短、變多、變大」，意思是<strong>和你自己平常比起來</strong>有變化。打得慢本身不代表難過；比你平常慢，才算一條線索。這一頁的 AI 沒有你平常的資料，也沒有真的看你打字；是網頁把按鍵時間量成數字，再用文字告訴它。</p>
 
 <div class="limit">
-  <strong>兩種都只是推測。</strong>聲音和打字留下的是「身體和手的狀態」，不是心情本身。同樣的線索可以來自很多原因，所以研究上從節奏猜情緒，比用節奏認人弱很多。畫面上的百分比是模型自己報的把握，不是準確率。
+  <strong>兩種都只是推測。</strong>聲音和打字留下的是「身體和手的狀態」，不是心情本身。同樣的線索可以來自很多原因，所以研究上從節奏猜情緒，比用節奏辨識「是誰在打字」弱很多。上面第 2 步長條旁邊的百分比（例如「放棄委屈 50%」）是模型自己報的把握，不是準確率。
 </div>
 
 <h2><b>D</b>為什麼後面還有 ①②③④</h2>
