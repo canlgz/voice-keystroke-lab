@@ -121,3 +121,9 @@ test('上一版的頁籤名字（含④小聆）改成新名字，總覽的說�
   assert.deepEqual(h.rows('課堂總覽').map(r => r[0]), ['② 話中有話筆數', '③ 打字節奏站筆數']);
   assert.equal(h.props.get('SHEET_TABS_VERSION'), '3');
 });
+
+test('④ 立即重算成功後，聊天室標頭的同步筆數也照現在的試算表更新', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', '情緒對話機器人.html'), 'utf8');
+  const body = html.slice(html.indexOf('ClassroomCloud.rebuildCommunity(pin)'), html.indexOf('let latestCommunityMap'));
+  assert.match(body, /\$\("syncSheetModelBtn"\)\?\.onclick;\s+if \(resync\) await resync\(\);/);
+});

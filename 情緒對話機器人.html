@@ -2032,6 +2032,9 @@ async function rebuildCommunity() {
     const data = await ClassroomCloud.rebuildCommunity(pin);
     applyCommunityResponse(data);
     note.textContent = `已照現在的資料重算：語音 ${data.status.users} 位・${data.status.usableSamples} 筆，打字 ${data.typing.status.users} 位・${data.typing.status.usableSamples} 筆。`;
+    // 聊天室標頭的「已同步語音／打字幾筆」是這台裝置上次同步留下的，重算後一起照現在的試算表更新。
+    const resync = $("syncSheetModelBtn")?.onclick;
+    if (resync) await resync();
   } catch (e) {
     note.hidden = false; note.textContent = `沒有重算成功：${e.message}`;
   } finally { btn.disabled = false; }
