@@ -1088,7 +1088,7 @@ function syncPromptCorrection(rec) {
   if (rec.inputMode !== "microphone" || rec.isPreset) {
     promptsCollapsed = true;
     syncPromptCorrection.justCorrected = true;
-    renderPromptDock(); renderChatStepBar(); return;
+    renderPromptDock(); renderCalUI(); return;
   }
   const hadPending = pendingCorrections.has(rec.uid);
   if (CalibrationFlow.corrected(rec)) pendingCorrections.delete(rec.uid);
@@ -1142,7 +1142,9 @@ function renderCalUI() {
   bar.classList.remove("rec-active");
   const base = VoiceCore.getVoiceBaseline(whoNow());
   renderChatStepBar();
-  if ($("calScriptFold")) $("calScriptFold").open = calBusy || !VoiceCore.hasPersonalVoiceBaseline(base);
+  // 還沒校準也可以先聽示範：看示範／上傳的分析時，先把三句校準台詞收起來，不擋住對話；按「錄下一句」再展開。
+  const viewingExample = Boolean(syncPromptCorrection.justCorrected && CalibrationFlow.example(syncPromptCorrection.record));
+  if ($("calScriptFold")) $("calScriptFold").open = calBusy || (!VoiceCore.hasPersonalVoiceBaseline(base) && !viewingExample);
   if (VoiceCore.hasPersonalVoiceBaseline(base)) {
     bar.className = "cal-bar ok";
     txt.textContent = `✓ 已校準｜平常音高 ${base.meanF0}Hz`;
@@ -1151,7 +1153,8 @@ function renderCalUI() {
     rst.hidden = false;
   } else {
     bar.className = "cal-bar";
-    txt.textContent = VoiceCore.voiceBaselineMicChanged?.(whoNow()) ? "① 換了麥克風：請用現在這支重新校準" : "① 請先完成個人平靜校準";
+    txt.textContent = viewingExample ? "示範可以先聽；要自己錄音時，再做 10 秒校準"
+      : VoiceCore.voiceBaselineMicChanged?.(whoNow()) ? "① 換了麥克風：請用現在這支重新校準" : "① 請先完成個人平靜校準";
     if (btn) btn.textContent = "開始 10 秒校準";
     if (hint) hint.innerHTML = VoiceCore.renderCalibrationScript(undefined, {address:"self"});
     rst.hidden = true;
@@ -1496,6 +1499,7 @@ function startNextChatLine(changeScene = false) {
   syncPromptCorrection.record = null;
   syncPromptCorrection.justCorrected = false;
   promptsCollapsed = false;
+  renderCalUI();
   setPickedEmo("");
   renderPromptDock();
   if (changeScene) $("sceneGrid").querySelector("button")?.focus();

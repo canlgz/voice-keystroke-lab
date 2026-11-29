@@ -94,7 +94,7 @@ for(const file of pages.slice(0,2)) test(`${file}：執行實際校準 handler�
   }
   const ac={...JSON.parse(read('tests/voice-fixtures.json'))[0].ac,totalDur:10,speechSpanSec:8};
   Object.assign(scope,{busy:false,calBusy:false,micPending:false,mediaRecorder:null,Blob,MediaRecorder,AudioContext,
-    labLocked:()=>false,labWho:()=> '同學甲',labText:String,dispatchLab(){},focusLabStep(){},labState:{current:2},whoNow:()=> '同學甲',updateMicReadyUI(){},updateActingTip(){},renderPromptDock(){},renderChatStepBar(){},pendingCorrections:new Map(),
+    labLocked:()=>false,labWho:()=> '同學甲',labText:String,dispatchLab(){},focusLabStep(){},labState:{current:2},whoNow:()=> '同學甲',updateMicReadyUI(){},updateActingTip(){},renderPromptDock(){},renderChatStepBar(){},syncPromptCorrection:{},CalibrationFlow:{example:()=>false},pendingCorrections:new Map(),
     measureAudioAcoustics:()=>ac,analyzePhysicalAcoustics:()=>({metrics:ac}),
     setTimeout(cb,ms){assert.equal(ms,1000);ticks.push(get('calTxt').textContent);cb();}});
   v.getWarmMicStream=async()=>({});
