@@ -30,8 +30,8 @@ for (const [file,title,subtitle] of pages) test(`${file}：新標題、副標、
   for (const cls of ['tabs','mobile-links']) {
     const nav=html.match(new RegExp(`<nav class="${cls}"[^>]*>([\\s\\S]*?)</nav>`))[1];
     const links=[...nav.matchAll(/<a href="([^"]+)"([^>]*)>([\s\S]*?)<\/a>/g)];
-    assert.deepEqual(links.map(m=>m[1]),pages.map(p=>p[0]));
-    assert.deepEqual(links.map(m=>m[3].replace(/<[^>]*>/g,'').trim()),pages.map(p=>p[3]));
+    assert.deepEqual(links.map(m=>m[1]),["直接問AI.html",...pages.map(p=>p[0])]);
+    assert.deepEqual(links.map(m=>m[3].replace(/<[^>]*>/g,'').trim()),["⓪ 直接問 AI",...pages.map(p=>p[3])]);
     assert.deepEqual(links.filter(m=>m[2].includes('aria-current')).map(m=>m[1]),[file]);
   }
   assert.doesNotMatch(html.replace(/(?:href|src)="[^"]*"/g,''), /純語調解析室|語調解析室|語音對話測試|音感情緒對話機器人|打字節奏測試|聽得出真心話嗎？|打字藏著心情嗎？/);

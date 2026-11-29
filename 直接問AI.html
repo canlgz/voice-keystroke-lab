@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>直接問 AI</title>
+<style>
+  :root { --ink:#111827; --mute:#5b6472; --line:#e5e7eb; --soft:#f6f7f9; --accent:#1d4ed8; --bad:#b91c1c; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#fff; color:var(--ink); font:17px/1.7 -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+  a { color:var(--accent); }
+  .wrap { max-width:820px; margin:0 auto; padding:20px 20px 80px; }
+  nav.pages { display:flex; flex-wrap:wrap; gap:4px 16px; font-size:14px; padding-bottom:12px; border-bottom:1px solid var(--line); }
+  nav.pages a { color:var(--mute); text-decoration:none; }
+  nav.pages a:hover { color:var(--accent); }
+  nav.pages a[aria-current] { color:var(--ink); font-weight:700; }
+  nav.pages .ver { margin-left:auto; color:var(--mute); }
+  h1 { font-size:34px; line-height:1.3; margin:36px 0 6px; letter-spacing:.01em; }
+  .lead { color:var(--mute); margin:0 0 28px; font-size:18px; }
+  h2 { font-size:15px; font-weight:700; color:var(--mute); letter-spacing:.08em; margin:40px 0 12px; }
+  h2 b { color:var(--ink); font-size:20px; letter-spacing:0; margin-right:8px; }
+  button, input, textarea { font:inherit; color:inherit; }
+  button { cursor:pointer; border:1px solid var(--line); background:#fff; border-radius:10px; padding:9px 16px; min-height:44px; }
+  button:hover:not(:disabled) { border-color:#9ca3af; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  button.primary { background:var(--ink); color:#fff; border-color:var(--ink); }
+  button.rec { background:var(--bad); color:#fff; border-color:var(--bad); }
+  :focus-visible { outline:3px solid #93c5fd; outline-offset:2px; }
+  .key { display:flex; flex-wrap:wrap; gap:8px; align-items:center; background:var(--soft); border-radius:12px; padding:12px 14px; }
+  .key input { flex:1 1 220px; min-width:0; border:1px solid var(--line); border-radius:10px; padding:9px 12px; min-height:44px; background:#fff; }
+  .key .model { font-size:14px; color:var(--mute); }
+  .small { font-size:14px; color:var(--mute); margin:8px 0 0; }
+  .small.err { color:var(--bad); }
+  .modes { display:flex; gap:8px; margin-bottom:14px; }
+  .modes button[aria-pressed="true"] { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .pane { border:1px solid var(--line); border-radius:14px; padding:18px; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  textarea { width:100%; border:1px solid var(--line); border-radius:10px; padding:12px; min-height:96px; resize:vertical; }
+  audio { height:40px; max-width:100%; }
+  .msg { margin:12px 0 0; min-height:1.7em; color:var(--mute); }
+  .msg.err { color:var(--bad); font-weight:600; }
+  .verdict { font-size:26px; line-height:1.45; margin:0 0 4px; }
+  .verdict strong { font-size:32px; }
+  .bars { margin:14px 0 0; display:grid; grid-template-columns:auto 1fr auto; gap:8px 12px; align-items:center; }
+  .bars .track { height:14px; background:var(--soft); border-radius:7px; overflow:hidden; }
+  .bars .fill { height:100%; background:#9ca3af; border-radius:7px; }
+  .bars .top .fill { background:var(--ink); }
+  .bars .second .fill { background:#4b5563; }
+  .bars .num { font-variant-numeric:tabular-nums; text-align:right; }
+  ul.cues { margin:10px 0 0; padding-left:1.3em; }
+  .facts { background:var(--soft); border-radius:10px; padding:10px 14px; margin-top:14px; font-size:15px; }
+  .reply { border-left:4px solid var(--ink); padding:4px 0 4px 16px; font-size:21px; line-height:1.6; margin:0; }
+  .heard { color:var(--mute); margin:0 0 10px; }
+  [hidden] { display:none !important; }
+  .why { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .why section { border:1px solid var(--line); border-radius:14px; padding:16px 18px; }
+  .why h3 { margin:0 0 6px; font-size:19px; }
+  .why ol { margin:6px 0 0; padding-left:1.3em; }
+  .why li { margin:4px 0; }
+  .limit { background:var(--soft); border-radius:14px; padding:14px 18px; margin-top:16px; }
+  table { width:100%; border-collapse:collapse; margin-top:8px; font-size:16px; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--mute); font-weight:600; font-size:14px; }
+  @media (max-width:640px) { .why { grid-template-columns:1fr; } h1 { font-size:27px; } .verdict strong { font-size:27px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<nav class="pages" aria-label="切換頁面">
+  <a href="直接問AI.html" aria-current="page">⓪ 直接問 AI</a>
+  <a href="語調情緒解析室.html">① 聲音校準室</a>
+  <a href="index.html">② 話中有話實驗</a>
+  <a href="打字語氣測試.html">③ 打字節奏站</a>
+  <a href="情緒對話機器人.html">④ 小聆</a>
+  <span class="ver">v4.40</span>
+</nav>
+
+<h1>AI 聽得出、看得出你的心情嗎？</h1>
+<p class="lead">同學，先什麼都不教它。說一句話，或打一句話，看現成的 AI 會怎麼猜、怎麼回你。</p>
+
+<div class="key">
+  <input type="password" id="keyInput" placeholder="貼上 Gemini 金鑰" autocomplete="off" aria-label="Gemini 金鑰">
+  <button type="button" id="keyTest">測試</button>
+  <button type="button" id="keyClear">清除</button>
+  <span class="model">模型：gemini-4-hydrogen</span>
+</div>
+<p class="small" id="keyMsg">這一頁不上傳、不存檔：錄音和打的字只送去給 AI 判斷這一次，不進共同數據庫，重新整理就沒了。金鑰只留在這個分頁。</p>
+
+<h2><b>1</b>感測：機器收到什麼</h2>
+<div class="modes" role="group" aria-label="輸入方式">
+  <button type="button" id="modeVoice" aria-pressed="true">用說的</button>
+  <button type="button" id="modeType" aria-pressed="false">用打的</button>
+</div>
+
+<div class="pane" id="voicePane">
+  <div class="row">
+    <button type="button" class="primary" id="recBtn">開始錄音</button>
+    <audio id="player" controls hidden></audio>
+    <button type="button" class="primary" id="voiceSend" hidden>交給 AI 聽</button>
+  </div>
+  <p class="small">想說什麼都可以，最長 20 秒。可以試同一句話用不同語氣各說一次。</p>
+</div>
+
+<div class="pane" id="typePane" hidden>
+  <textarea id="typeBox" placeholder="在這裡打一句話。照你現在的心情打，不用修得很漂亮。" aria-label="打一句話"></textarea>
+  <div class="row" style="margin-top:10px">
+    <button type="button" class="primary" id="typeSend">交給 AI 看</button>
+    <button type="button" id="typeReset">重打</button>
+    <span class="small" id="typeLive" style="margin:0"></span>
+  </div>
+  <p class="small">網頁會記下你每個按鍵的時間（不是只有字），一起交給 AI。貼上的字沒有節奏可以看。</p>
+</div>
+
+<p class="msg" id="status" role="status"></p>
+
+<div id="result" hidden>
+  <h2><b>2</b>辨識：AI 猜你的心情</h2>
+  <p class="heard" id="heard"></p>
+  <p class="verdict" id="verdict"></p>
+  <div class="bars" id="bars"></div>
+  <ul class="cues" id="cues"></ul>
+  <div class="facts" id="facts"></div>
+
+  <h2><b>3</b>回應：AI 照這個心情回你</h2>
+  <p class="reply" id="reply"></p>
+  <p class="small">它猜對了嗎？回得貼切嗎？記住這個感覺，再去 <a href="情緒對話機器人.html">④ 小聆</a> 說同一句話比比看。</p>
+</div>
+
+<h2><b>？</b>它是怎麼猜的</h2>
+<div class="why">
+  <section>
+    <h3>聲音</h3>
+    <ol>
+      <li>錄音被切成很短的小段，每一段變成一串數字，記下音高、音量、快慢和音色。</li>
+      <li>模型把這串數字和字的意思一起讀。它在訓練時聽過大量的人聲，學到「聲音長這樣的時候，人們多半怎麼形容」。</li>
+      <li>所以它是在比對「像不像它聽過的樣子」，例如句尾往下掉、拖長、音量突然變大。</li>
+    </ol>
+  </section>
+  <section>
+    <h3>打字</h3>
+    <ol>
+      <li>AI 沒有看你打字。是這個網頁量了每個按鍵之間隔多久、停了幾次、刪了幾次，整理成數字。</li>
+      <li>這些數字和你打的字一起用文字交給模型。</li>
+      <li>模型靠的是它讀過的說法，例如「猶豫的人會停頓、改口」，再套到你的數字上去推論。</li>
+    </ol>
+  </section>
+</div>
+<div class="limit">
+  <strong>兩種都只是推測。</strong>它不認識你，不知道你平常講話多快、打字多快；聲音大可能是生氣，也可能只是教室很吵；打得慢可能是難過，也可能是在想字怎麼選。畫面上的百分比是它自己報的把握，不是準確率。
+</div>
+
+<h2><b>↔</b>和 ④ 小聆差在哪</h2>
+<table>
+  <tr><th></th><th>⓪ 這一頁</th><th>④ 小聆</th></tr>
+  <tr><td>認識你嗎</td><td>不認識，第一次聽就猜</td><td>先在 ① 量過你平常的聲音和打字</td></tr>
+  <tr><td>誰教它的</td><td>模型公司的大量資料，看不到內容</td><td>同學在 ②③ 自己錄、自己校正的資料</td></tr>
+  <tr><td>看得到依據嗎</td><td>只有它自己寫的理由</td><td>量到的數字和採用條件都攤開</td></tr>
+  <tr><td>你的資料去哪</td><td>只送去判斷這一次，不留</td><td>合格的會進共同數據庫</td></tr>
+</table>
+
+</div>
+<script>
+const EMOS = ["真心開心", "平靜自然", "冷淡嘲諷", "激動生氣", "放棄委屈"];
+const MODEL = "gemini-4-hydrogen"; // 固定用這一個；額度用完就報錯，不換別的模型、不改用本機估算
+const API = "https://generativelanguage.googleapis.com/v1/interactions";
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+let busy = false;
+
+// ===== 金鑰：只放在這個分頁（sessionStorage），這一頁沒有其他儲存或上傳 =====
+$("keyInput").value = sessionStorage.getItem("direct-ai-key") || "";
+$("keyInput").oninput = () => sessionStorage.setItem("direct-ai-key", $("keyInput").value.trim());
+function setKeyMsg(text, isErr) { $("keyMsg").textContent = text; $("keyMsg").className = "small" + (isErr ? " err" : ""); }
+$("keyClear").onclick = () => { $("keyInput").value = ""; sessionStorage.removeItem("direct-ai-key"); setKeyMsg("金鑰已清除。"); };
+$("keyTest").onclick = async () => {
+  setKeyMsg("測試中…");
+  try {
+    const out = await callModel("你是連線測試。", [{ type:"text", text:"請只回「好」。" }], null);
+    setKeyMsg(out ? "連得上，可以開始。" : "有連上，但模型沒有回字。", !out);
+  } catch (e) { setKeyMsg(e.message, true); }
+};
+
+function setStatus(text, isErr) { $("status").textContent = text; $("status").className = "msg" + (isErr ? " err" : ""); }
+
+// 把模型服務的錯誤翻成一句看得懂的話；額度用完要明講
+function explainError(status, detail) {
+  const d = String(detail || "");
+  if (status === 429 || /RESOURCE_EXHAUSTED|quota|rate limit/i.test(d)) return `額度用完了（${MODEL}）。這把金鑰目前不能再問，請等額度恢復或換一把金鑰。`;
+  if (status === 401 || status === 403 || /API key not valid|API_KEY_INVALID|PERMISSION_DENIED/i.test(d)) return "金鑰不對，或這把金鑰不能用這個模型。";
+  if (status === 404) return `找不到模型 ${MODEL}，這把金鑰可能還不能用它。`;
+  if (status >= 500) return `模型服務暫時出問題（${status}），等一下再試。`;
+  return `模型服務回報錯誤（${status}）：${d.slice(0, 160)}`;
+}
+
+async function callModel(sys, input, schema) {
+  const key = $("keyInput").value.trim();
+  if (key.length < 10) throw new Error("還沒貼金鑰。請先在最上面貼上 Gemini 金鑰。");
+  const body = { model: MODEL, store: false, system_instruction: sys, generation_config: { temperature: 0.2 }, input };
+  if (schema) body.response_format = { type:"text", mime_type:"application/json", schema };
+  let resp;
+  try { resp = await fetch(API, { method:"POST", headers:{ "Content-Type":"application/json", "x-goog-api-key": key }, body: JSON.stringify(body) }); }
+  catch (e) { throw new Error("連不到模型服務，請檢查網路。"); }
+  if (!resp.ok) {
+    let detail = "";
+    try { const j = await resp.json(); detail = [j?.error?.status, j?.error?.message].filter(Boolean).join(" "); } catch (e) {}
+    throw new Error(explainError(resp.status, detail));
+  }
+  const data = await resp.json();
+  let out = data.output_text || "";
+  if (!out && Array.isArray(data.steps)) {
+    out = data.steps.filter(s => s.type === "model_output" && Array.isArray(s.content))
+      .flatMap(s => s.content.filter(c => c.type === "text").map(c => c.text)).join("");
+  }
+  return out;
+}
+
+const SCHEMA = {
+  type:"object",
+  properties: {
+    transcript: { type:"string" },
+    emotions: { type:"object", properties: Object.fromEntries(EMOS.map(e => [e, { type:"integer" }])), required: EMOS },
+    cues: { type:"array", items:{ type:"string" } },
+    literal_guess: { type:"string" },
+    reply: { type:"string" }
+  },
+  required: ["transcript", "emotions", "cues", "literal_guess", "reply"]
+};
+const SYS_COMMON = [
+  "你在一堂「情意運算」課上示範：辨識一位同學這句話的情緒，再照這個情緒回應他。全部用繁體中文。",
+  `情緒只能用這五類：${EMOS.join("、")}。emotions 填五類各佔幾成，整數，加起來 100。不確定就把比例分散，不要硬選一個。`,
+  "cues 寫 2 到 4 條你判斷的依據，每條一句白話，只寫你真的收到的線索。",
+  "literal_guess 填「如果只看字面、不管其他線索」會選的那一類（五類之一）。",
+  "reply 是你照判斷出的情緒回這位同學的話：像同學聊天，最多兩句，先接他說的事；不要唸百分比，不要斷言他的心情。"
+].join("\n");
+
+async function analyze(input, sysExtra) {
+  const raw = await callModel(SYS_COMMON + "\n" + sysExtra, input, SCHEMA);
+  const m = raw.match(/\{[\s\S]*\}/);
+  if (!m) throw new Error("模型沒有照格式回答，請再試一次。");
+  try { return JSON.parse(m[0]); } catch (e) { throw new Error("模型的回答讀不懂，請再試一次。"); }
+}
+
+function showResult(kind, r, factsHtml) {
+  const rawNums = EMOS.map(e => Math.max(0, Number(r.emotions?.[e]) || 0));
+  const sum = rawNums.reduce((a, b) => a + b, 0);
+  if (!sum) throw new Error("模型沒有給出情緒比例，請再試一次。");
+  const rows = EMOS.map((e, i) => ({ e, p: Math.round(rawNums[i] / sum * 100) })).sort((a, b) => b.p - a.p);
+  const [top, second] = rows;
+  $("heard").textContent = (kind === "voice" ? "它聽到的字：" : "你打的字：") + "「" + (r.transcript || "（沒有聽出字）") + "」";
+  $("verdict").innerHTML = `主要是 <strong>${esc(top.e)}</strong> ${top.p}%` + (second.p > 0 ? `，帶一點 <strong>${esc(second.e)}</strong> ${second.p}%` : "");
+  $("bars").innerHTML = rows.map((x, i) => `<div class="${i === 0 ? "top" : i === 1 ? "second" : ""}" style="display:contents"><span>${esc(x.e)}</span><div class="track"><div class="fill" style="width:${x.p}%"></div></div><span class="num">${x.p}%</span></div>`).join("");
+  $("cues").innerHTML = (Array.isArray(r.cues) ? r.cues : []).slice(0, 4).map(c => `<li>${esc(c)}</li>`).join("");
+  const lit = EMOS.includes(r.literal_guess) ? r.literal_guess : "";
+  const litLine = lit ? `只看字面的話，它會猜「${esc(lit)}」${lit === top.e ? "，和上面一樣。" : `；加上${kind === "voice" ? "語氣" : "打字節奏"}之後改成「${esc(top.e)}」。`}` : "";
+  $("facts").innerHTML = [litLine, factsHtml].filter(Boolean).join("<br>");
+  $("reply").textContent = r.reply || "（它沒有回話）";
+  $("result").hidden = false;
+  $("result").scrollIntoView({ behavior:"smooth", block:"start" });
+}
+
+async function run(kind, input, sysExtra, factsHtml) {
+  if (busy) return;
+  busy = true; $("voiceSend").disabled = $("typeSend").disabled = true;
+  $("result").hidden = true; // 不留上一次的結果，免得出錯時被誤認成這一次的
+  setStatus(kind === "voice" ? "AI 正在聽…" : "AI 正在看…");
+  try {
+    showResult(kind, await analyze(input, sysExtra), factsHtml);
+    setStatus("");
+  } catch (e) { $("result").hidden = true; setStatus("沒有成功：" + e.message, true); }
+  busy = false; $("voiceSend").disabled = $("typeSend").disabled = false;
+}
+
+// ===== 切換說／打 =====
+function setMode(voice) {
+  $("modeVoice").setAttribute("aria-pressed", voice); $("modeType").setAttribute("aria-pressed", !voice);
+  $("voicePane").hidden = !voice; $("typePane").hidden = voice;
+  if (!voice) $("typeBox").focus();
+}
+$("modeVoice").onclick = () => setMode(true);
+$("modeType").onclick = () => setMode(false);
+
+// ===== 用說的 =====
+let recorder = null, chunks = [], recTimer = null, recStart = 0, wavB64 = "", recSeconds = 0;
+
+function floatToWavB64(samples, srcSr, targetSr = 16000) {
+  const ratio = srcSr / targetSr, n = Math.max(1, Math.floor(samples.length / ratio));
+  const view = new DataView(new ArrayBuffer(44 + n * 2));
+  const ws = (o, s) => { for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i)); };
+  ws(0, "RIFF"); view.setUint32(4, 36 + n * 2, true); ws(8, "WAVE"); ws(12, "fmt ");
+  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+  view.setUint32(24, targetSr, true); view.setUint32(28, targetSr * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+  ws(36, "data"); view.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) {
+    const x = i * ratio, i0 = Math.floor(x), i1 = Math.min(samples.length - 1, i0 + 1);
+    const v = Math.max(-1, Math.min(1, samples[i0] * (1 - (x - i0)) + samples[i1] * (x - i0)));
+    view.setInt16(44 + i * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true);
+  }
+  const bytes = new Uint8Array(view.buffer); let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+function stopRec() { if (recorder && recorder.state === "recording") recorder.stop(); }
+$("recBtn").onclick = async () => {
+  if (recorder && recorder.state === "recording") return stopRec();
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch (e) { return setStatus("拿不到麥克風。請在網址列旁邊允許麥克風，再按一次。", true); }
+  chunks = []; wavB64 = ""; $("player").hidden = true; $("voiceSend").hidden = true;
+  const rec = recorder = new MediaRecorder(stream);
+  rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  rec.onstop = async () => {
+    clearInterval(recTimer); stream.getTracks().forEach(t => t.stop());
+    $("recBtn").textContent = "重錄"; $("recBtn").className = "";
+    recSeconds = (performance.now() - recStart) / 1000;
+    if (recSeconds < 0.5) return setStatus("太短了，再錄一次。", true);
+    try {
+      const blob = new Blob(chunks, { type: rec.mimeType });
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const buf = await ctx.decodeAudioData(await blob.arrayBuffer());
+      ctx.close();
+      wavB64 = floatToWavB64(buf.getChannelData(0), buf.sampleRate);
+      $("player").src = URL.createObjectURL(blob); $("player").hidden = false; $("voiceSend").hidden = false;
+      setStatus(`錄好了，${recSeconds.toFixed(1)} 秒。可以先聽一次，再交給 AI。`);
+    } catch (e) { setStatus("這段錄音讀不出來，再錄一次。", true); }
+  };
+  rec.start(); recStart = performance.now();
+  $("recBtn").className = "rec"; $("recBtn").textContent = "講完了（0 秒）";
+  recTimer = setInterval(() => {
+    const s = (performance.now() - recStart) / 1000;
+    $("recBtn").textContent = `講完了（${s.toFixed(0)} 秒）`;
+    if (s >= 20) stopRec();
+  }, 250);
+  setStatus("錄音中…");
+};
+$("voiceSend").onclick = () => {
+  if (!wavB64) return;
+  run("voice",
+    [{ type:"audio", data: wavB64, mime_type:"audio/wav" }, { type:"text", text:"這是同學剛錄的一句話。請直接聽他的聲音。" }],
+    "這一題是語音。請直接聽聲音的音高、起伏、快慢、音量和停頓，不要只看字面。transcript 填你聽到的字。cues 寫你從聲音裡聽到的線索。",
+    `機器收到的：一段 ${recSeconds.toFixed(1)} 秒的錄音，沒有任何關於你平常聲音的資料。`);
+};
+
+// ===== 用打的 =====
+let keys = [], downAt = {}, dwell = [], focusAt = 0, imeCount = 0, pasted = false;
+function resetTyping(clearText) {
+  keys = []; downAt = {}; dwell = []; imeCount = 0; pasted = false; focusAt = performance.now();
+  if (clearText) $("typeBox").value = "";
+  $("typeLive").textContent = "";
+}
+const box = $("typeBox");
+box.addEventListener("focus", () => { if (!keys.length) focusAt = performance.now(); });
+box.addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); return $("typeSend").click(); }
+  if (e.repeat || ["Shift", "Control", "Alt", "Meta", "CapsLock", "Tab"].includes(e.key)) return;
+  const t = performance.now();
+  keys.push({ t, del: e.key === "Backspace" || e.key === "Delete" });
+  downAt[e.code] = t;
+  $("typeLive").textContent = `已記下 ${keys.length} 個按鍵`;
+});
+box.addEventListener("keyup", e => { if (downAt[e.code]) { dwell.push(performance.now() - downAt[e.code]); delete downAt[e.code]; } });
+box.addEventListener("compositionend", () => imeCount++);
+box.addEventListener("paste", () => { pasted = true; });
+
+function typingStats(text) {
+  if (keys.length < 2) return null;
+  const gaps = keys.slice(1).map((k, i) => k.t - keys[i].t);
+  const total = (keys[keys.length - 1].t - keys[0].t) / 1000;
+  const chars = [...text].length || 1;
+  const mean = gaps.reduce((a, b) => a + b, 0) / gaps.length;
+  const sd = Math.sqrt(gaps.reduce((a, g) => a + (g - mean) ** 2, 0) / gaps.length);
+  return {
+    startWait: Math.max(0, (keys[0].t - focusAt) / 1000), total, perChar: total / chars, keyCount: keys.length,
+    pauseCount: gaps.filter(g => g >= 600).length, longest: Math.max(0, ...gaps) / 1000, dels: keys.filter(k => k.del).length,
+    cv: mean ? sd / mean : 0, dwell: dwell.length ? dwell.reduce((a, b) => a + b, 0) / dwell.length : 0, imeCount,
+    seq: keys.slice(1, 121).map((k, i) => Math.round(gaps[i]) + (k.del ? "刪" : "")).join(" ")
+  };
+}
+$("typeReset").onclick = () => { resetTyping(true); box.focus(); };
+$("typeSend").onclick = () => {
+  if (busy) return;
+  const text = box.value.trim();
+  if (!text) return setStatus("先打一句話。", true);
+  const s = typingStats(text);
+  let rhythm, facts;
+  // 按鍵數比留下的字還少很多，代表字不是一鍵一鍵打出來的，節奏數字不能用
+  if (!s || pasted || s.keyCount < [...text].length * 0.6) {
+    rhythm = "沒有量到按鍵節奏（可能是貼上或語音輸入），所以這次只能看字面。";
+    facts = "機器收到的：只有字，沒有量到按鍵節奏。";
+  } else {
+    rhythm = [
+      `按下第一個鍵之前等了 ${s.startWait.toFixed(1)} 秒；從第一鍵到最後一鍵 ${s.total.toFixed(1)} 秒；共 ${s.keyCount} 次按鍵，最後留下 ${[...text].length} 個字，平均每字 ${s.perChar.toFixed(2)} 秒。`,
+      `停頓超過 0.6 秒 ${s.pauseCount} 次，最長停 ${s.longest.toFixed(1)} 秒；刪除鍵 ${s.dels} 次；節奏忽快忽慢的程度（變異係數）${s.cv.toFixed(2)}；每鍵平均按住 ${Math.round(s.dwell)} 毫秒；輸入法選字 ${s.imeCount} 次。`,
+      `每兩次按鍵之間隔幾毫秒（「刪」代表那一下是刪除鍵）：${s.seq}`,
+      "注意：這位同學用的可能是注音等中文輸入法，一個字要按好幾個鍵再選字；你沒有他平常打字速度的資料。"
+    ].join("\n");
+    facts = `機器收到的：字，加上網頁量到的節奏——起手等 ${s.startWait.toFixed(1)} 秒、每字 ${s.perChar.toFixed(2)} 秒、停頓 ${s.pauseCount} 次（最長 ${s.longest.toFixed(1)} 秒）、刪除 ${s.dels} 次。沒有你平常打字速度的資料。`;
+  }
+  run("typing",
+    [{ type:"text", text:`同學打的字：「${text}」\n\n網頁量到的打字節奏：\n${rhythm}` }],
+    "這一題是打字。transcript 原樣填同學打的字。除了字面，也要看網頁量到的打字節奏（停頓、刪改、快慢）。cues 要分清楚哪一條來自字面、哪一條來自節奏。",
+    facts);
+};
+resetTyping(false);
+</script>
+</body>
+</html>
