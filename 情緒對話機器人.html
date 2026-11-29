@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>共同數據庫教出來的小聆</title>
-<link rel="stylesheet" href="共用.css?v=4.27">
-<script src="雲端設定.js?v=4.27"></script>
-<script src="打字共同模型.js?v=4.27"></script>
-<script src="共用.js?v=4.27"></script>
-<script src="打字判讀.js?v=4.27"></script>
-<script src="共同模型.js?v=4.27"></script>
+<link rel="stylesheet" href="共用.css?v=4.28">
+<script src="雲端設定.js?v=4.28"></script>
+<script src="打字共同模型.js?v=4.28"></script>
+<script src="共用.js?v=4.28"></script>
+<script src="打字判讀.js?v=4.28"></script>
+<script src="共同模型.js?v=4.28"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -396,13 +396,13 @@
     .msg-row { max-width:94%; }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.27">
+<link rel="stylesheet" href="編排.css?v=4.28">
 </head>
 <body class="line-page">
 
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">④</span><div class="page-heading-copy"><h1>共同數據庫教出來的小聆</h1><span class="page-subtitle">大家的資料，教會了它什麼？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.27</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.28</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html"><i data-ic="wave"></i> ① 聲音校準室</a>
     <a href="index.html"><i data-ic="mic"></i> ② 話中有話實驗</a>
@@ -469,6 +469,52 @@
             </div>
           </div>
           <p class="community-map-note">進到右上角還要再過三關才啟用：滿 50 筆、每種語氣至少 3 位同學、每種語氣都不能太差。這是工程門檻，不是準確率保證。</p>
+          <details class="community-map-explain">
+            <summary>這張圖怎麼看？（方法與原理）</summary>
+            <section>
+              <h3>這張圖在回答什麼</h3>
+              <p>小聆學到的判斷準則，能不能用在沒見過的同學身上？</p>
+            </section>
+            <section>
+              <h3>圖怎麼看</h3>
+              <ul>
+                <li>往右：資料來自越多位同學。未滿 10 位還不能驗證。</li>
+                <li>往上：拿沒看過的同學來考，考得越好。0.55 是及格線。</li>
+                <li>右上綠色區：人數夠、成績也及格。</li>
+                <li>圓點是語音小聆，菱形是打字小聆；外面多一圈代表已經啟用。</li>
+              </ul>
+            </section>
+            <section>
+              <h3>小聆怎麼長大</h3>
+              <ol>
+                <li>累積中：未滿 10 位同學，還不能驗證。</li>
+                <li>可以驗證：滿 10 位、50 筆，每種語氣至少 3 位同學。</li>
+                <li>啟用：成績達 0.55，而且每種語氣至少認得出三成。</li>
+              </ol>
+              <p>每次有新資料就重算。新成績不及格時，留著上一個及格的版本。</p>
+            </section>
+            <section>
+              <h3>小聆怎麼學</h3>
+              <ol>
+                <li>先跟自己比：每位同學先留一段平靜的樣子當基準，之後看的是「比你平常高多少、快多少」。</li>
+                <li>每種語氣算一個典型樣子：把大家的同一種語氣平均起來，每位同學份量一樣。</li>
+                <li>離誰最近就像誰：新的一句話，看它最接近哪一種語氣的典型樣子。</li>
+              </ol>
+              <p>語音看六項：音高、語速、音高起伏、句尾升降、停頓、音量起伏。打字看五項：打字速度、按鍵停留、節奏穩不穩、停頓、刪改多寡。</p>
+            </section>
+            <section>
+              <h3>怎麼考試</h3>
+              <p>先把一位同學的資料全部拿開，用其他人學，再來猜這位同學的每一句。每位同學輪流當一次考生，所以考的是「遇到新同學準不準」。</p>
+              <p>成績（macro-F1）是五種語氣各打一個分數再平均，全部猜同一種拿不到高分。亂猜大約 0.2，全對是 1。</p>
+            </section>
+            <section>
+              <h3>要小心</h3>
+              <ul>
+                <li>分數不是準確率：0.73 不代表 100 句對 73 句，只代表過了工程門檻。</li>
+                <li>共同數據庫裡如果有模擬或重複的資料，分數會比真實情況好看。</li>
+              </ul>
+            </section>
+          </details>
         </div>
       </div>
     </details>

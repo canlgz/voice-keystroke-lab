@@ -137,14 +137,17 @@ try {
 
   // Measure inside cards as well as the document; overflow:hidden must not mask a clipped grid.
   await ev(`renderCommunityProgress(${JSON.stringify({ ...status, users: 10, usableSamples: 50, passed: true })},true,{model:${JSON.stringify(typingModel)},status:${JSON.stringify(typingStatus)}})`);
-  await ev(`window.originalCards=botTurns.map(turn=>turn.cardEl);window.originalMap=$('communityMapContent')`);
+  await ev(`window.originalCards=botTurns.map(turn=>turn.cardEl);window.originalMap=$('communityMapContent');
+    window.originalExplain=originalMap.querySelector('.community-map-explain')`);
+  assert(await ev(`originalExplain && !originalExplain.open && originalExplain.querySelectorAll('h3').length===6`));
   for (const width of [320, 375, 768, 1024, 1179, 1180, 1280, 1440, 1920, 375]) {
     await call('Emulation.setDeviceMetricsOverride', { width, height: width === 1280 ? 720 : width === 1920 ? 1080 : width === 375 ? 667 : 900, deviceScaleFactor: 1, mobile: false });
     const wide = width >= 1180;
     await wait(`wideChat === ${wide}`);
     assert(await ev(`botTurns.every((turn,i)=>turn.cardEl===originalCards[i]) &&
       document.querySelectorAll('.line-emo-card').length===originalCards.length &&
-      document.querySelectorAll('#communityMapContent').length===1 && originalMap===$('communityMapContent')`));
+      document.querySelectorAll('#communityMapContent').length===1 && originalMap===$('communityMapContent') &&
+      originalExplain===originalMap.querySelector('.community-map-explain')`));
     assert(await ev(`document.querySelector('.line-dock').getBoundingClientRect().bottom<=innerHeight+1`));
     if (wide) {
       assert(await ev(`originalMap.parentNode===$('wideMapSlot') && !$('communityProgress').getClientRects().length &&
@@ -194,8 +197,37 @@ try {
         }
       }
     }
+    // The same static explanation moves with the map. Native summary activation must work
+    // in both the bounded overlay and the independently scrolling desktop side panel.
+    await ev(`if (!wideChat) $('communityProgress').open=true;
+      originalExplain.querySelector('summary').click()`);
+    await wait('originalExplain.open');
+    await ev(`originalExplain.querySelector('summary').click()`);
+    await wait('!originalExplain.open');
+    await ev(`originalExplain.querySelector('summary').focus()`);
+    if (wide) assert(await ev(`document.activeElement.getBoundingClientRect().height>=32`));
+    await call('Input.dispatchKeyEvent', {type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
+    await call('Input.dispatchKeyEvent', {type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
+    await wait('originalExplain.open');
+    assert(await ev(`getComputedStyle(document.activeElement).outlineStyle==='solid' &&
+      getComputedStyle(document.activeElement).outlineWidth==='3px'`), `explanation focus outline at ${width}`);
+    await ev('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');
+    assert(await ev(`document.documentElement.scrollWidth<=innerWidth &&
+      [originalMap,originalExplain,...originalExplain.querySelectorAll('summary,h3,p,ul,ol,li')].every(el=>el.scrollWidth<=el.clientWidth+1)`),
+      `expanded explanation horizontal overflow at ${width}`);
+    assert(await ev(`(() => {
+      const panel=wideChat ? originalMap.closest('.line-side-body') : $('mapOverlay');
+      panel.scrollTop=panel.scrollHeight;
+      const last=originalExplain.lastElementChild.getBoundingClientRect(), box=panel.getBoundingClientRect();
+      return getComputedStyle(panel).overflowY==='auto' && panel.scrollHeight>panel.clientHeight &&
+        last.bottom<=box.top+panel.clientTop+panel.clientHeight+1 && last.top>=box.top;
+    })()`), `explanation ending must be reachable inside the panel at ${width}`);
     const shot = await call('Page.captureScreenshot', { format: 'png' });
     fs.writeFileSync(path.join(os.tmpdir(), `community-ui-${width}.png`), Buffer.from(shot.data, 'base64'));
+    await ev(`originalExplain.querySelector('summary').focus()`);
+    await call('Input.dispatchKeyEvent', {type:'keyDown',key:' ',code:'Space',windowsVirtualKeyCode:32});
+    await call('Input.dispatchKeyEvent', {type:'keyUp',key:' ',code:'Space',windowsVirtualKeyCode:32});
+    await wait('!originalExplain.open');
   }
   // Real keyboard activation and Escape, plus close button and focus restoration.
   await ev(`document.querySelector('#communityProgress').open=false;document.querySelector('#communityProgress summary').focus()`);
@@ -217,7 +249,7 @@ try {
   assert.match(await ev('botTurns[0].cardEl.querySelector(".community-comparison-grid section:last-child").textContent'), /需要先做個人校準/);
   assert.equal(await ev('botTurns[0].cardEl.querySelectorAll(".community-comparison-grid section:last-child progress").length'), 0);
   assert.deepEqual(errors, []); assert.deepEqual(external, []);
-  console.log('Passed: offline/partial/active/retained progress; live feedback; typing count; five-class comparison; 320–1920px, three-column selection, 1179/1180 breakpoint and return to mobile; XY map, overlay height/feed stability, SVG font size, mobile stacking, keyboard open/Esc/close, typing feedback and common-model inference. No cloud requests.');
+  console.log('Passed: offline/partial/active/retained progress; live feedback; typing count; five-class comparison; 320–1920px, three-column selection, 1179/1180 breakpoint and return to mobile; XY map, overlay height/feed stability, SVG font size, mobile stacking, keyboard open/Esc/close, typing feedback and common-model inference; map explanation default collapse, node identity, click/Enter/Space, focus outline, no horizontal overflow and reachable ending in both panels. No cloud requests.');
 } finally {
   chrome.kill();
   await chromeExit;

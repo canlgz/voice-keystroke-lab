@@ -124,10 +124,10 @@ test('③ 打字站：送不出去時說明原因，不是按了沒反應', () =
   assert(read('打字語氣測試.html').includes('id="pasteWarn" role="alert"'));
 });
 
-test('四頁版本是 v4.27', () => {
+test('四頁版本是 v4.28', () => {
   for (const f of PAGES) {
     const html = read(f);
-    assert(html.includes('title="網頁版本號">v4.27<'), f);
-    for (const m of html.matchAll(/(?:src|href)="[^"?]+\.(?:js|css)\?v=([^"]+)"/g)) assert.equal(m[1], '4.27', f);
+    assert(html.includes('title="網頁版本號">v4.28<'), f);
+    for (const m of html.matchAll(/(?:src|href)="[^"?]+\.(?:js|css)\?v=([^"]+)"/g)) assert.equal(m[1], '4.28', f);
   }
 });

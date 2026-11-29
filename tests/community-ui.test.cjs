@@ -21,6 +21,24 @@ const fakeModel = { schema: CommunityModel.schema, version: 'synthetic-only',
 const status = (users, usableSamples, extra = {}) => ({ users, usableSamples,
   counts: Object.fromEntries(CommunityModel.labels.map(e => [e, usableSamples / 5])), passed: false, ...extra });
 
+test('位置圖白話說明：位於搬移節點內、預設收合並含六個小標', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../情緒對話機器人.html'), 'utf8');
+  const start = html.indexOf('<div id="communityMapContent">');
+  assert(start >= 0);
+  let depth = 0, content = '';
+  for (const tag of html.slice(start).matchAll(/<\/?div\b[^>]*>/g)) {
+    depth += tag[0].startsWith('</') ? -1 : 1;
+    if (depth === 0) { content = html.slice(start, start + tag.index); break; }
+  }
+  const explain = content.match(/<details\b([^>]*\bclass="community-map-explain"[^>]*)>([\s\S]*?)<\/details>/);
+  assert(explain, '說明必須在 communityMapContent 內，才能隨位置圖搬移');
+  assert.doesNotMatch(explain[1], /\bopen(?:\s|=|$)/);
+  assert.match(content, /<p class="community-map-note">[^<]*<\/p>\s*<details class="community-map-explain">/);
+  assert.match(explain[2], /<summary>這張圖怎麼看？（方法與原理）<\/summary>/);
+  assert.deepEqual([...explain[2].matchAll(/<h3>([^<]+)<\/h3>/g)].map(m => m[1]),
+    ['這張圖在回答什麼', '圖怎麼看', '小聆怎麼長大', '小聆怎麼學', '怎麼考試', '要小心']);
+});
+
 for (const [name, change, reason] of [
   ['示範', { isPreset: true }, '不是現場錄音（示範／上傳）'],
   ['上傳', { inputMode: 'upload' }, '不是現場錄音（示範／上傳）'],
