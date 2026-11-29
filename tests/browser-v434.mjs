@@ -84,6 +84,26 @@ try {
     text:document.getElementById('communityMapContent').textContent})`);
   assert.equal(cardResult.lines,2);assert.match(cardResult.text,/只用真人資料/);assert.match(cardResult.text,/人數還少，只能參考/);
   assert(cardResult.scroll<=375,JSON.stringify(cardResult));report.push({page:'小聆',...cardResult,text:undefined});
+  // v4.35：所有回應均為本機模擬，驗證重算完成與長錯誤提示在 375px 不溢出。
+  await ev(`ClassroomCloud.ensureAdminPin=()=> 'offline-test';
+    window.confirm=message=>{window.rebuildConfirm=message;return true;};
+    ClassroomCloud.rebuildCommunity=async pin=>{
+      if(pin!=='offline-test')throw Error('沒有帶通行碼');
+      const status={users:9,usableSamples:45,counts:Object.fromEntries(CommunityModel.labels.map(l=>[l,9])),passed:false};
+      return {ok:true,scope:'__real__',model:null,status,typing:{model:null,status}};
+    };
+    await document.getElementById('communityRebuildBtn').onclick();`);
+  const rebuildResult=await ev(`({scroll:document.documentElement.scrollWidth,width:innerWidth,
+    text:document.getElementById('communityRebuildNote').textContent,
+    disabled:document.getElementById('communityRebuildBtn').disabled,confirm:window.rebuildConfirm,
+    right:document.getElementById('communityRebuildBtn').getBoundingClientRect().right})`);
+  assert.match(rebuildResult.confirm,/所有人的小聆都會跟著換/);
+  assert.equal(rebuildResult.text,'已照現在的資料重算：語音 9 位・45 筆，打字 9 位・45 筆。');
+  assert.equal(rebuildResult.disabled,false);assert(rebuildResult.scroll<=375,JSON.stringify(rebuildResult));assert(rebuildResult.right<=375);
+  report.push({page:'立即重算',...rebuildResult});
+  await ev(`ClassroomCloud.rebuildCommunity=async()=>{throw Error('本機測試錯誤'.repeat(30));};
+    await document.getElementById('communityRebuildBtn').onclick();`);
+  assert(await ev(`document.documentElement.scrollWidth<=375 && document.getElementById('communityRebuildNote').textContent.startsWith('沒有重算成功：')`));
   await call('Page.captureScreenshot',{format:'png'}).then(r=>fs.writeFileSync(path.join(os.tmpdir(),'v434-map-375.png'),Buffer.from(r.data,'base64')));
   await call('Page.navigate',{url:origin+'/打字語氣測試.html?cloud=off'});
   await wait(`!!window.ClassroomCloud && !!document.getElementById('roundRosterLoad').onclick`);

@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>共同數據庫教出來的小聆</title>
-<link rel="stylesheet" href="共用.css?v=4.34">
-<script src="雲端設定.js?v=4.34"></script>
-<script src="打字共同模型.js?v=4.34"></script>
-<script src="共用.js?v=4.34"></script>
-<script src="打字判讀.js?v=4.34"></script>
-<script src="共同模型.js?v=4.34"></script>
+<link rel="stylesheet" href="共用.css?v=4.35">
+<script src="雲端設定.js?v=4.35"></script>
+<script src="打字共同模型.js?v=4.35"></script>
+<script src="共用.js?v=4.35"></script>
+<script src="打字判讀.js?v=4.35"></script>
+<script src="共同模型.js?v=4.35"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -397,14 +397,15 @@
   }
   .cm-holdout { overflow-wrap:anywhere; }
   #communityScopeSelect { min-width:0; max-width:100%; }
+  #communityRebuildNote { flex:1 1 100%; margin:0; min-width:0; overflow-wrap:anywhere; }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.34">
+<link rel="stylesheet" href="編排.css?v=4.35">
 </head>
 <body class="line-page">
 
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">④</span><div class="page-heading-copy"><h1>共同數據庫教出來的小聆</h1><span class="page-subtitle">大家的資料，教會了它什麼？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.34</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.35</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html"><i data-ic="wave"></i> ① 聲音校準室</a>
     <a href="index.html"><i data-ic="mic"></i> ② 話中有話實驗</a>
@@ -458,7 +459,9 @@
           <div class="community-scope">
             <span id="communityScopeLabel">共同模型範圍：全部課程</span>
             <button type="button" id="communityScopeBtn" title="需要管理者通行碼；改了之後所有人都會跟著換">管理者選範圍</button>
+            <button type="button" id="communityRebuildBtn" title="需要管理者通行碼；照現在試算表的資料重算">立即重算</button>
             <select id="communityScopeSelect" aria-label="共同模型範圍" hidden></select>
+            <span id="communityRebuildNote" class="community-map-note" role="status" hidden></span>
           </div>
           <p id="communityScopeNote" class="community-map-note" role="status" hidden></p>
           <div class="community-map-layout">
@@ -1982,13 +1985,13 @@ let communityScopeCode = "";
 function updateCommunityScopeLabel() {
   $("communityScopeLabel").textContent = communityScopeCode === "__real__" ? "共同模型範圍：只用真人資料" : communityScopeCode ? `共同模型範圍：只用「${communityScopeCode}」` : "共同模型範圍：全部課程";
 }
-// 把雲端回傳的共同模型套到畫面；換了範圍而新範圍沒有可用模型時，不沿用舊範圍的。
+// 把雲端回傳的共同模型套到畫面；明確回傳 null 時清掉舊模型，離線或舊服務缺欄位時保留。
 function applyCommunityResponse(data) {
   const scope = data.ok ? String(data.scope || "") : communityScopeCode;
   if (scope !== communityScopeCode) { window.activeCommunityModel = null; window.activeTypingCommunityModel = null; }
   communityScopeCode = scope;
-  if (data.ok && CommunityModel.accepts(data.model)) window.activeCommunityModel = data.model;
-  if (data.ok && typeof TypingCommunityModel !== "undefined" && TypingCommunityModel.accepts(data.typing?.model)) window.activeTypingCommunityModel = data.typing.model;
+  if (data.ok && data.model !== undefined) window.activeCommunityModel = CommunityModel.accepts(data.model) ? data.model : null;
+  if (data.ok && data.typing?.model !== undefined && typeof TypingCommunityModel !== "undefined") window.activeTypingCommunityModel = TypingCommunityModel.accepts(data.typing.model) ? data.typing.model : null;
   renderCommunityProgress(data.status, Boolean(data.ok), data.typing);
 }
 async function loadCommunityScopeChoices() {
@@ -2019,6 +2022,23 @@ async function changeCommunityScope() {
     select.value = select.dataset.current || "";
     note.textContent = `沒有改成功：${e.message}`;
   } finally { select.disabled = false; }
+}
+
+async function rebuildCommunity() {
+  const btn = $("communityRebuildBtn"), note = $("communityRebuildNote");
+  if (btn.disabled) return;
+  btn.disabled = true;
+  try {
+    const pin = ClassroomCloud.ensureAdminPin(false);
+    if (!pin) { note.hidden = false; note.textContent = "已取消輸入通行碼。"; return; }
+    if (!confirm("要照現在試算表裡的資料重新計算小聆的共同準則嗎？所有人的小聆都會跟著換；資料不夠時會回到『累積中』。")) return;
+    note.hidden = false; note.textContent = "正在照現在試算表的資料重算共同準則…";
+    const data = await ClassroomCloud.rebuildCommunity(pin);
+    applyCommunityResponse(data);
+    note.textContent = `已照現在的資料重算：語音 ${data.status.users} 位・${data.status.usableSamples} 筆，打字 ${data.typing.status.users} 位・${data.typing.status.usableSamples} 筆。`;
+  } catch (e) {
+    note.hidden = false; note.textContent = `沒有重算成功：${e.message}`;
+  } finally { btn.disabled = false; }
 }
 
 let latestCommunityMap = null;
@@ -2095,6 +2115,7 @@ async function refreshCommunityModel() {
 }
 $("refreshCommunityBtn").onclick = refreshCommunityModel;
 $("communityScopeBtn").onclick = loadCommunityScopeChoices;
+$("communityRebuildBtn").onclick = rebuildCommunity;
 $("communityScopeSelect").onchange = changeCommunityScope;
 initCommunityMapPanel();
 const chatLayoutQuery = window.matchMedia("(min-width: 1180px)");

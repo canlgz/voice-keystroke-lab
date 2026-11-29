@@ -2158,7 +2158,7 @@ if (typeof window !== "undefined") (function () {
     const j = await r.json();
     if (!j || !j.ok) {
       if (String(j?.error || "").includes("通行碼")) savePin("");
-      throw new Error(/Unknown action/.test(j?.error || "") ? "雲端服務還沒更新，暫時不能選範圍" : j?.error || "雲端沒有回應");
+      throw new Error(/Unknown action/.test(j?.error || "") ? "雲端服務還沒更新，暫時不能選範圍或立即重算" : j?.error || "雲端沒有回應");
     }
     return j;
   }
@@ -2166,6 +2166,8 @@ if (typeof window !== "undefined") (function () {
   const fetchCommunityScopes = pin => adminCommunityCall("action=community_scopes", pin);
   // 把共同模型範圍改成全部（空字串）或某個課程代碼；對所有人生效，回傳重算後的共同模型。
   const setCommunityScope = (classCode, pin) => adminCommunityCall(`action=set_community_scope&classCode=${encodeURIComponent(classCode || "")}`, pin);
+  // 不改範圍，照現在試算表的資料立即重算。
+  const rebuildCommunity = pin => adminCommunityCall("action=rebuild_community", pin);
 
   async function fetchDriveAudioUrl(fileId, pin = "") {
     if (!fileId) return null;
@@ -2339,6 +2341,7 @@ if (typeof window !== "undefined") (function () {
     fetchCommunityModel,
     fetchCommunityScopes,
     setCommunityScope,
+    rebuildCommunity,
     fetchDriveAudioUrl,
     buildStudentShareUrl,
     mountHeaderCloudUI,

@@ -251,7 +251,7 @@ test('畫面流程：進度刷新、保留舊模型、斷線清除全班數字�
   await scope.refreshCommunityModel();
   assert.match($('communityProgressState').textContent, /已啟用.*0\.68/);
   assert.equal(scope.activeCommunityModel, fakeModel);
-  scope.ClassroomCloud.fetchCommunityModel = async () => ({ ok: true, status: status(12, 60, { macroF1: 0.4 }), model: null });
+  scope.ClassroomCloud.fetchCommunityModel = async () => ({ ok: true, status: status(12, 60, { macroF1: 0.4 }), model: fakeModel });
   await scope.refreshCommunityModel();
   assert.match($('communityProgressState').textContent, /驗證未過（保留舊版）/);
   scope.ClassroomCloud.fetchCommunityModel = async () => { throw Error('offline'); };

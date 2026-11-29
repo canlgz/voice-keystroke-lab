@@ -418,6 +418,10 @@ function doGet(e) {
       return jsonOut_(setCommunityScope_(String(params.classCode || "").trim()));
     }
 
+    if (action === "rebuild_community") {
+      return jsonOut_(rebuildCommunity_());
+    }
+
     if (action === "audio") {
       var fid = String(params.fileId || "").trim();
       if (!fid) return jsonOut_({ ok: false, error: "缺少 fileId" });
@@ -519,20 +523,37 @@ function setCommunityScope_(code) {
   try {
     if (code !== (props.getProperty("COMMUNITY_SCOPE") || "")) {
       if (code) props.setProperty("COMMUNITY_SCOPE", code); else props.deleteProperty("COMMUNITY_SCOPE");
-      // 換了範圍，舊範圍教出來的模型不再沿用（留一份在 PREVIOUS 備查），統計全部重算。
-      [["COMMUNITY_ACTIVE", "COMMUNITY_PREVIOUS"], ["TYPING_COMMUNITY_ACTIVE", "TYPING_COMMUNITY_PREVIOUS"]].forEach(function(pair) {
-        var active = props.getProperty(pair[0]);
-        if (active) props.setProperty(pair[1], active);
-        props.deleteProperty(pair[1] + "_SCOPE");
-        props.deleteProperty(pair[0]);
-      });
-      props.deleteProperty("COMMUNITY_STATUS");
-      props.deleteProperty("TYPING_COMMUNITY_STATUS");
-      props.deleteProperty("COMMUNITY_REVIEW_AT");
-      props.setProperty("COMMUNITY_DIRTY", "1");
+      resetCommunityModels_(props);
     }
   } finally { lock.releaseLock(); }
   return communityModelResponse_();
+}
+
+// 換範圍不比較舊範圍；同範圍重算才記下 PREVIOUS_SCOPE，讓上一版考同一份考卷。
+// 呼叫者須先取得指令碼鎖。沒有 ACTIVE 時保留既有 PREVIOUS 備查。
+function resetCommunityModels_(props, previousScope) {
+  ["COMMUNITY", "TYPING_COMMUNITY"].forEach(function(prefix) {
+    var active = props.getProperty(prefix + "_ACTIVE");
+    if (active) {
+      props.setProperty(prefix + "_PREVIOUS", active);
+      if (previousScope !== undefined) props.setProperty(prefix + "_PREVIOUS_SCOPE", previousScope);
+    }
+    if (previousScope === undefined) props.deleteProperty(prefix + "_PREVIOUS_SCOPE");
+    props.deleteProperty(prefix + "_ACTIVE");
+    props.deleteProperty(prefix + "_STATUS");
+  });
+  props.deleteProperty("COMMUNITY_REVIEW_AT");
+  props.setProperty("COMMUNITY_DIRTY", "1");
+}
+
+// 管理者用：照目前試算表重算，資料不足時不沿用含已刪資料的啟用版，範圍不變。
+function rebuildCommunity_() {
+  var props = PropertiesService.getScriptProperties(), lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return {ok:false, error:"雲端正在忙，請稍後再試一次"};
+  try {
+    resetCommunityModels_(props, props.getProperty("COMMUNITY_SCOPE") || "");
+    return communityModelResponse_(lock);
+  } finally { lock.releaseLock(); }
 }
 
 // 公開模型只含彙總參數與驗證統計，不含姓名、逐字稿、個別特徵或音檔連結。
@@ -564,8 +585,8 @@ function saveCommunityReview_(ss, props, prefix, modality, scope, M, records) {
   var review = M.build(records), active = JSON.parse(props.getProperty(prefix + "_ACTIVE") || "null");
   var previous = props.getProperty(prefix + "_PREVIOUS_SCOPE") === scope ? JSON.parse(props.getProperty(prefix + "_PREVIOUS") || "null") : null;
   if (review.passed && M.accepts(review.model)) {
-    previous = active;
     if (active) {
+      previous = active;
       props.setProperty(prefix + "_PREVIOUS", JSON.stringify(active));
       props.setProperty(prefix + "_PREVIOUS_SCOPE", scope);
     }
@@ -578,8 +599,9 @@ function saveCommunityReview_(ss, props, prefix, modality, scope, M, records) {
   props.setProperty(prefix + "_STATUS", JSON.stringify(review));
   snapshotReview_(ss,props,prefix,modality,scope,review,active);
 }
-function communityModelResponse_() {
-  var props = PropertiesService.getScriptProperties(), lock = LockService.getScriptLock();
+// 立即重算可沿用已取得的鎖，避免重設後放鎖、卻來不及重新拿鎖讀表。
+function communityModelResponse_(heldLock) {
+  var props = PropertiesService.getScriptProperties(), lock = heldLock || LockService.getScriptLock();
   var voiceDirty = props.getProperty("COMMUNITY_DIRTY") === "1";
   var scope = props.getProperty("COMMUNITY_SCOPE") || "";
   // schema 保持不變；舊統計缺新欄位時補算。不通過仍按既有規則保留啟用版。
@@ -589,7 +611,7 @@ function communityModelResponse_() {
   };
   var voiceMissing = needsReview("COMMUNITY_STATUS",CommunityModel);
   var typingMissing = needsReview("TYPING_COMMUNITY_STATUS",TypingCommunityModel);
-  if ((voiceDirty || voiceMissing || typingMissing) && Date.now() - Number(props.getProperty("COMMUNITY_REVIEW_AT") || 0) > 30000 && lock.tryLock(500)) {
+  if ((voiceDirty || voiceMissing || typingMissing) && Date.now() - Number(props.getProperty("COMMUNITY_REVIEW_AT") || 0) > 30000 && (heldLock || lock.tryLock(500))) {
     try {
       props.setProperty("COMMUNITY_REVIEW_AT", String(Date.now()));
       var ss = openClassSheet_();
@@ -600,7 +622,7 @@ function communityModelResponse_() {
       var typingRecords = readCommunityRecords_(ss, [SHEET_NAMES.typing], scope);
       saveCommunityReview_(ss,props,"TYPING_COMMUNITY","打字",scope,TypingCommunityModel,typingRecords);
       props.deleteProperty("COMMUNITY_DIRTY");
-    } finally { lock.releaseLock(); }
+    } finally { if (!heldLock) lock.releaseLock(); }
   }
   var active = props.getProperty("COMMUNITY_ACTIVE"), status = props.getProperty("COMMUNITY_STATUS");
   var typingActive = props.getProperty("TYPING_COMMUNITY_ACTIVE"), typingStatus = props.getProperty("TYPING_COMMUNITY_STATUS");
