@@ -46,9 +46,9 @@ test('範圍：頁面不自己重算，改由雲端設定；送出前先確認�
 test('語音 GENERATED 鏡像與共同模型.js 完全一致；雲端只在統計裡多存足跡', () => {
   const gas = fs.readFileSync(path.join(__dirname, '../雲端收集器_AppsScript.gs'), 'utf8');
   const src = fs.readFileSync(path.join(__dirname, '../共同模型.js'), 'utf8');
-  assert.equal(gas.split('// BEGIN GENERATED COMMUNITY MODEL — source: 共同模型.js\n')[1].split('// END GENERATED COMMUNITY MODEL')[0], src + '\n');
+  assert.equal(gas.split('// BEGIN GENERATED COMMUNITY MODEL — source: 共同模型.js\n')[1].split('// END GENERATED COMMUNITY MODEL')[0], src);
   assert.doesNotMatch(src, /\|\|=|&&=|\?\?=/);
-  assert.match(gas, /review\.history = history;/); assert.match(gas, /typingReview\.history = TypingCommunityModel\.footprints\(typingRecords\);/);
+  assert.match(gas, /review\.history = M\.footprints\(records\);/);
 });
 
 test('卡片資料：成績、每種語氣幾成與足跡；和現在同人數的那一步不重複', () => {

@@ -4,13 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>打字節奏站</title>
-<link rel="stylesheet" href="共用.css?v=4.33">
-<script src="雲端設定.js?v=4.33"></script>
-<script src="打字共同模型.js?v=4.33"></script>
-<script src="共用.js?v=4.33"></script>
-<script src="語音校正.js?v=4.33"></script>
-<script src="打字判讀.js?v=4.33"></script>
-<script src="打字流程.js?v=4.33"></script>
+<link rel="stylesheet" href="共用.css?v=4.34">
+<script src="雲端設定.js?v=4.34"></script>
+<script src="共同模型.js?v=4.34"></script>
+<script src="打字共同模型.js?v=4.34"></script>
+<script src="共用.js?v=4.34"></script>
+<script src="語音校正.js?v=4.34"></script>
+<script src="打字判讀.js?v=4.34"></script>
+<script src="打字流程.js?v=4.34"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -246,14 +247,19 @@
     .chat-shell { height:72vh; min-height:480px; }
     .flow-preview, .mini-highlights { grid-template-columns:1fr; }
   }
+  .round-roster, .round-roster .body { min-width:0; max-width:100%; }
+  .round-roster-controls { display:flex; flex-wrap:wrap; gap:6px; }
+  .round-roster-controls select { min-width:0; max-width:100%; }
+  .round-roster-scroll { max-width:100%; overflow-x:auto; }
+  .round-roster-scroll table { white-space:nowrap; }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.33">
-<link rel="stylesheet" href="打字流程.css?v=4.33">
+<link rel="stylesheet" href="編排.css?v=4.34">
+<link rel="stylesheet" href="打字流程.css?v=4.34">
 </head>
 <body>
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">③</span><div class="page-heading-copy"><h1>打字節奏站</h1><span class="page-subtitle">打字藏得住心情嗎？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.33</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.34</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html"><i data-ic="wave"></i> ① 聲音校準室</a>
     <a href="index.html"><i data-ic="mic"></i> ② 話中有話實驗</a>
@@ -422,6 +428,22 @@
       <button type="button" class="btn btn-primary btn-sm" id="cloudPullBtn">遠端同步數據庫（打字紀錄）</button>
       <span id="cloudPullMsg" class="note" style="font-size:12px"></span>
     </div>
+
+    <details class="fold round-roster" id="roundRoster">
+      <summary>誰做完一輪</summary>
+      <div class="body">
+        <p class="note">用三站的雲端紀錄核對，需管理者通行碼；資料只留在這次開啟的頁面。</p>
+        <div class="round-roster-controls">
+          <button type="button" class="btn btn-sm" id="roundRosterLoad">讀取三站紀錄</button>
+          <select id="roundRosterClass" aria-label="完成輪次課程篩選"><option value="">全部課程</option></select>
+          <button type="button" class="btn btn-sm" id="roundRosterCsv" disabled>下載 CSV</button>
+        </div>
+        <p class="note" id="roundRosterMsg" role="status">尚未讀取。</p>
+        <div class="round-roster-scroll" tabindex="0" aria-label="誰做完一輪表格，可橫向捲動">
+          <table class="stat-tbl"><thead><tr><th>課程</th><th>代稱</th><th>第幾輪</th><th>① /5</th><th>② /6</th><th>③ /11</th><th>是否完整</th><th>是否考卷同學</th><th>最後一筆時間（台灣）</th></tr></thead><tbody id="roundRosterRows"></tbody></table>
+        </div>
+      </div>
+    </details>
 
     <div class="ds-banner">
       <div id="dsSummary">目前 <b>0</b> 筆資料</div>
@@ -1895,7 +1917,7 @@ function anaCloudLineHtml() {
   if (!d) return "雲端目前的共同打字準則：讀取中…";
   if (!d.ok || !t) return "雲端目前的共同打字準則：沒有連線或尚未更新，下面只看得到這一頁資料的試算。";
   const score = Number.isFinite(t.macroF1) ? `考試 ${t.macroF1.toFixed(2)} 分` : "還沒考試";
-  return `雲端目前的共同打字準則：範圍「${esc(d.scope || "全部課程")}」・${t.users} 位・${t.usableSamples} 筆・${score}・${TypingCommunityModel.accepts(d.typing.model) ? "已啟用" : "未啟用"}`;
+  return `雲端目前的共同打字準則：範圍「${esc(d.scope === "__real__" ? "只用真人資料" : d.scope || "全部課程")}」・${t.users} 位・${t.usableSamples} 筆・${score}・${TypingCommunityModel.accepts(d.typing.model) ? "已啟用" : "未啟用"}`;
 }
 function buildLooModelHtml(records) {
   const M = TypingCommunityModel, rows = communityInputRows(records);
@@ -1950,22 +1972,9 @@ function buildLooModelHtml(records) {
   const trend = steps.length >= 2 ? (d => d >= 0.01 ? "↑ 比上一步進步" : d <= -0.01 ? "↓ 比上一步退步" : "→ 和上一步差不多")(steps[steps.length - 1].macroF1 - steps[steps.length - 2].macroF1) : "";
   const trailHtml = `<p style="margin:8px 0 0"><b>足跡</b>　${steps.length ? steps.map(x => `${x.users} 位 ${x.macroF1.toFixed(2)}`).join(" → ") + (trend ? `　${trend}` : "") : "還沒有：要滿 10 位同學、能考試之後才有。"}</p>`;
 
-  // 干擾題：心情平靜但一邊心算。看新準則會不會把「分心」誤當成情緒。
-  let noiseNote = "";
-  const noise = rows.filter(r => r.g === "N");
-  if (noise.length && res.model) {
-    const counts = {};
-    let n = 0;
-    for (const r of noise) {
-      const base = M.baselineFor(rows, r.participantId), p = base ? M.predict(res.model, r, base) : null;
-      if (!p) continue;
-      n++; counts[p.top] = (counts[p.top] || 0) + 1;
-    }
-    if (n) noiseNote = `<p class="note" style="margin:8px 0 0;color:#5c4100;background:var(--warn-soft);padding:6px 8px;border-radius:6px">
-      <b>干擾題測試：</b>${n} 筆心算題（心情平靜）被準則判成：${Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([e, c]) => `「${short[e]}」${c} 筆`).join("、")}。判成平靜以外的，就是把分心誤當成情緒。</p>`;
-  } else if (noise.length) {
-    noiseNote = `<p class="note" style="margin:8px 0 0">有 ${noise.length} 筆干擾題；準則通過考試後，這裡才會顯示它們被判成什麼。</p>`;
-  }
+  const d = res.distractor;
+  const noiseNote = `<p class="note" style="margin:8px 0 0"><b>干擾題測試：</b>${d.samples} 筆合格心算題；${Number.isFinite(d.rate) ? `${d.misread} 筆被判成平靜以外，誤判率 ${(d.rate*100).toFixed(1)}%。` : "準則通過考試後才計算誤判率。"}不含考卷同學。</p>`;
+  const holdoutNote = `<p class="note" style="overflow-wrap:anywhere">${esc(VoiceCore.holdoutText(res.holdout))}</p>`;
 
   if (!anaCloudCache) refreshAnaCloudLine();
   return `
@@ -1973,7 +1982,7 @@ function buildLooModelHtml(records) {
       <h3>共同打字準則試算（和 ④ 小聆、雲端同一套算法）</h3>
       <p class="note" id="anaCloudLine" style="margin:0 0 6px">${anaCloudLineHtml()}</p>
       <p class="note" style="margin:0 0 6px">下面是用<b>這一頁目前看到的 ${rows.length} 筆</b>重算的結果${hasDemo ? "（含示範資料，示範資料不會進雲端）" : ""}。要和雲端一樣，請先按上面的「遠端同步數據庫」，並把資料來源切到「實測」。</p>
-      ${gates}${confusion}${funnelHtml}${groupHtml}${scaleHtml}${trailHtml}${noiseNote}
+      ${gates}${holdoutNote}${confusion}${funnelHtml}${groupHtml}${scaleHtml}${trailHtml}${noiseNote}
     </div>`;
 }
 
@@ -2287,6 +2296,47 @@ $("sideNextWho").onclick = () => {
 $("who").value = ClassroomCloud.getSharedWho();
 syncTypingRoundBtn();
 $("who").addEventListener("input", () => { ClassroomCloud.setSharedWho(whoNow()); resetTypingRun(); syncTypingRoundBtn(); renderSideSimState(); });
+
+// 獨立記憶體清單；不併入 realRows、不呼叫 saveReal，不寫 localStorage。
+let roundRosterRows = [];
+function roundRosterCells(r) {
+  const date = r.lastAt ? new Date(r.lastAt).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false}) : "—";
+  return [r.classCode || "未填課程",`${r.who}（末碼 ${r.suffix}）`,r.roundNo,`${r.prosody}/5`,`${r.voice}/6`,`${r.typing}/11`,r.complete?"完整":"未完成",r.holdout?"是":"否",date];
+}
+function filteredRoundRoster() {
+  const code=$("roundRosterClass").value;
+  return roundRosterRows.filter(r=>!code || r.classCode===code);
+}
+function renderRoundRoster() {
+  const rows=filteredRoundRoster();
+  $("roundRosterRows").innerHTML=rows.map(r=>`<tr>${roundRosterCells(r).map(c=>`<td>${esc(c)}</td>`).join("")}</tr>`).join("");
+  $("roundRosterMsg").textContent=`共 ${rows.length} 組輪次，${rows.filter(r=>r.complete).length} 組完整。`;
+  $("roundRosterCsv").disabled=!rows.length;
+}
+$("roundRosterLoad").onclick = async () => {
+  const btn=$("roundRosterLoad"), msg=$("roundRosterMsg");
+  btn.disabled=true; msg.textContent="正在讀取三站紀錄…";
+  try {
+    const pin=ClassroomCloud.ensureAdminPin(false);
+    if (!pin) throw new Error("已取消輸入通行碼。");
+    const [prosody,voice,typing]=await Promise.all(["prosody","voice","typing"].map(branch=>ClassroomCloud.pullClassRecords(branch,"",pin)));
+    roundRosterRows=RoundProgress.classRounds({prosody,voice,typing},CommunityModel.holdoutOf);
+    const select=$("roundRosterClass"), previous=select.value;
+    select.replaceChildren(new Option("全部課程",""), ...[...new Set(roundRosterRows.map(r=>r.classCode))].filter(Boolean).sort().map(code=>new Option(code,code)));
+    select.value=[...select.options].some(o=>o.value===previous)?previous:"";
+    renderRoundRoster();
+  } catch(e) { msg.textContent=`讀取未完成：${e.message}`; }
+  finally { btn.disabled=false; }
+};
+$("roundRosterClass").onchange=renderRoundRoster;
+$("roundRosterCsv").onclick=()=>{
+  const headers=["課程","代稱","第幾輪","① x/5","② x/6","③ x/11","是否完整","是否考卷同學","最後一筆時間（台灣）"];
+  const csv="\uFEFF"+[headers,...filteredRoundRoster().map(roundRosterCells)].map(row=>row.map(v=>{
+    let text=String(v??""); if (/^[=+@-]/.test(text)) text="'"+text;
+    return '"'+text.replace(/"/g,'""')+'"';
+  }).join(",")).join("\r\n");
+  downloadFile("誰做完一輪.csv",csv,"text/csv;charset=utf-8");
+};
 
 $("cloudPullBtn").onclick = async () => {
   const msgEl = $("cloudPullMsg");

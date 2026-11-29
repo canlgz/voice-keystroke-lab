@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>共同數據庫教出來的小聆</title>
-<link rel="stylesheet" href="共用.css?v=4.33">
-<script src="雲端設定.js?v=4.33"></script>
-<script src="打字共同模型.js?v=4.33"></script>
-<script src="共用.js?v=4.33"></script>
-<script src="打字判讀.js?v=4.33"></script>
-<script src="共同模型.js?v=4.33"></script>
+<link rel="stylesheet" href="共用.css?v=4.34">
+<script src="雲端設定.js?v=4.34"></script>
+<script src="打字共同模型.js?v=4.34"></script>
+<script src="共用.js?v=4.34"></script>
+<script src="打字判讀.js?v=4.34"></script>
+<script src="共同模型.js?v=4.34"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -395,14 +395,16 @@
     .line-chat { border-radius:0; border-left:0; border-right:0; }
     .msg-row { max-width:94%; }
   }
+  .cm-holdout { overflow-wrap:anywhere; }
+  #communityScopeSelect { min-width:0; max-width:100%; }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.33">
+<link rel="stylesheet" href="編排.css?v=4.34">
 </head>
 <body class="line-page">
 
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">④</span><div class="page-heading-copy"><h1>共同數據庫教出來的小聆</h1><span class="page-subtitle">大家的資料，教會了它什麼？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.33</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.34</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html"><i data-ic="wave"></i> ① 聲音校準室</a>
     <a href="index.html"><i data-ic="mic"></i> ② 話中有話實驗</a>
@@ -1970,7 +1972,7 @@ function renderCommunityCard(data, card) {
   const trail = !scored ? ""
     : card.trail.length ? `<p class="cm-trail" data-trend="${card.trend}"><span class="cm-name">足跡</span>${card.trail.length > 3 ? "… → " : ""}${steps.join(" → ")} → <b>現在 ${data.users} 位 ${card.score.toFixed(2)}</b><em>${trendText}${card.trend === "flat" ? "" : ` ${Math.abs(card.delta).toFixed(2)}`}</em></p>`
     : `<p class="cm-trail"><span class="cm-name">足跡</span>${card.hasHistory ? "目前只有這一步，等更多同學加入，就看得出進步還是退步。" : "雲端服務更新後，才看得到之前走過的位置。"}</p>`;
-  return `<div class="cm-gates">${gate("同學", data.users, 10, "位")}${gate("資料", data.usableSamples, 50, "筆")}${score}</div>
+  return `<div class="cm-gates">${gate("同學", data.users, 10, "位")}${gate("資料", data.usableSamples, 50, "筆")}${score}${card.holdoutText ? `<p class="cm-hint cm-holdout">${esc(card.holdoutText)}</p>` : ""}</div>
     <p class="cm-title">${card.recall ? "五種語氣，各認得出幾成（每種至少 3 成）" : "五種語氣，各收到幾筆"}</p>
     <div class="cm-emos">${emos}</div>${trail}`;
 }
@@ -1978,7 +1980,7 @@ function renderCommunityCard(data, card) {
 // 共同模型範圍存在雲端：空字串是全部課程，否則只用那個課程代碼的資料。管理者一改，所有人看到的都跟著換。
 let communityScopeCode = "";
 function updateCommunityScopeLabel() {
-  $("communityScopeLabel").textContent = communityScopeCode ? `共同模型範圍：只用「${communityScopeCode}」` : "共同模型範圍：全部課程";
+  $("communityScopeLabel").textContent = communityScopeCode === "__real__" ? "共同模型範圍：只用真人資料" : communityScopeCode ? `共同模型範圍：只用「${communityScopeCode}」` : "共同模型範圍：全部課程";
 }
 // 把雲端回傳的共同模型套到畫面；換了範圍而新範圍沒有可用模型時，不沿用舊範圍的。
 function applyCommunityResponse(data) {
@@ -1995,8 +1997,8 @@ async function loadCommunityScopeChoices() {
   try {
     const data = await ClassroomCloud.fetchCommunityScopes();
     const options = Array.isArray(data.options) ? data.options : [];
-    select.replaceChildren(new Option("全部課程", ""), ...options.map(o => new Option(`${o.code}（${o.users} 位・${o.records} 筆）`, o.code)));
-    select.value = options.some(o => o.code === data.scope) ? data.scope : "";
+    select.replaceChildren(new Option("全部課程", ""), new Option(`只用真人資料（排除 AI模擬）（${data.real?.users || 0} 位・${data.real?.records || 0} 筆）`, "__real__"), ...options.map(o => new Option(`${o.code}（${o.users} 位・${o.records} 筆）`, o.code)));
+    select.value = data.scope === "__real__" || options.some(o => o.code === data.scope) ? data.scope : "";
     select.dataset.current = select.value;
     select.hidden = false; btn.textContent = "重新讀取課程";
     note.textContent = `讀到 ${options.length} 個課程代碼。選好之後，所有人的小聆都會改用那個範圍的資料。`;
@@ -2006,7 +2008,7 @@ async function loadCommunityScopeChoices() {
 }
 async function changeCommunityScope() {
   const select = $("communityScopeSelect"), note = $("communityScopeNote"), code = select.value;
-  const name = code ? `只用「${code}」` : "全部課程";
+  const name = code === "__real__" ? "只用真人資料" : code ? `只用「${code}」` : "全部課程";
   if (!confirm(`要把共同模型範圍改成${name}嗎？\n\n所有人的小聆都會跟著換，位置圖會整個重算。`)) { select.value = select.dataset.current || ""; return; }
   select.disabled = true; note.hidden = false; note.textContent = "正在用新的範圍重算共同模型…";
   try {

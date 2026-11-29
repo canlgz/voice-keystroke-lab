@@ -1,6 +1,10 @@
 /**
  * 「聽得出真心話嗎？ × 打字藏著心情嗎？ × 純語調解析室」課堂雲端收集轉接器
  *
+ * 【v4.34 管理者通行碼】
+ * 到 Apps Script「專案設定 → 指令碼屬性」新增 ADMIN_PIN，填入老師設定的通行碼。
+ * 改通行碼不用改程式、不用重新部署；未設定時才沿用原服務的預設值。
+ *
  * 【v4.17 更新既有服務（由老師操作）】
  * 在原 Apps Script 專案貼上本檔全部內容並儲存（含兩個 GENERATED 區塊）。
  * 「部署」→「管理部署作業」→ 編輯原網頁應用程式 → 版本選「新版本」→「部署」。
@@ -23,7 +27,13 @@
 
 var SPREADSHEET_ID = "14PuePauh_7N72j5RNepJKwuO3ZMQOndsEuybpjSKw_I";
 var AUDIO_ROOT_FOLDER_NAME = "語音語調課堂實驗_錄音檔庫";
-var ADMIN_PIN = "8888"; // 若要修改管理者後台拉取/聽音通行碼，請同步修改此密碼後重新部署
+// 到 Apps Script「專案設定 → 指令碼屬性」新增 ADMIN_PIN，填入老師的通行碼。
+// 設定後立即生效，不用改程式、不用重新部署；尚未設定才沿用原服務的預設值。
+var ADMIN_PIN = "8888";
+function adminPin_() {
+  var configured = PropertiesService.getScriptProperties().getProperty("ADMIN_PIN");
+  return configured || ADMIN_PIN;
+}
 
 var SHEET_NAMES = {
   overview: "課堂總覽",
@@ -331,7 +341,8 @@ function doPost(e) {
     var ss = openClassSheet_();
     // 舊資料的時間欄在下一次有人送資料時順手轉成台灣時間；只做一次，失敗不影響收資料。
     try { convertTimeColumn_(ss); } catch (e) {}
-    var classCode = data.classCode || (data.record && data.record.classCode) || "課堂實測";
+    var classCode = String(data.classCode || (data.record && data.record.classCode) || "課堂實測").trim();
+    if (classCode === "__real__") return jsonOut_({ok:false,error:"__real__ 是共同模型保留範圍，請換一個課程代碼。"});
     var driveInfo = null;
 
     if (data.wav16kB64 && (action === "submit_voice" || action === "submit_prosody")) {
@@ -395,7 +406,7 @@ function doGet(e) {
       return jsonOut_(communityModelResponse_());
     }
 
-    if (String(params.pin || "") !== String(ADMIN_PIN)) {
+    if (String(params.pin || "") !== String(adminPin_())) {
       return jsonOut_({ ok: false, error: "通行碼錯誤（請輸入老師設定的管理者通行碼）" });
     }
 
@@ -441,7 +452,8 @@ function doGet(e) {
           if (fileIdCol >= 0 && row[fileIdCol] && !parsed.driveFileId) {
             parsed.driveFileId = String(row[fileIdCol]);
           }
-          out.push(parsed);
+          if (classCol >= 0) parsed.classCode = String(row[classCol] || "").trim();
+        out.push(parsed);
         } catch (parseErr) {}
       }
       return jsonOut_({ ok: true, count: out.length, records: out });
@@ -464,7 +476,9 @@ function readCommunityRecords_(ss, names, scope) {
     for (var i = 1; i < values.length; i++) {
       try {
         var rec = JSON.parse(String(values[i][col] || ""));
-        if (scope && String((classCol >= 0 ? values[i][classCol] : rec.classCode) || "").trim() !== scope) continue;
+        rec.classCode = String((classCol >= 0 ? values[i][classCol] : rec.classCode) || "").trim();
+        if (rec.classCode === "__real__") continue;
+        if (scope === "__real__" ? CommunityModel.isSimulated(rec) : scope && rec.classCode !== scope) continue;
         out.push(rec);
       } catch(e) {}
     }
@@ -474,33 +488,30 @@ function readCommunityRecords_(ss, names, scope) {
 
 // 管理者用：列出有哪些課堂代碼、各有幾位同學與幾筆（只有彙總數字）。
 function communityScopeOptions_() {
-  var ss = openClassSheet_(), groups = {};
-  [SHEET_NAMES.voice, SHEET_NAMES.prosody, SHEET_NAMES.typing].forEach(function(name) {
-    var sheet = ss.getSheetByName(name);
-    if (!sheet || sheet.getLastRow() < 2) return;
-    var values = sheet.getDataRange().getValues();
-    var col = values[0].length - 1, classCol = values[0].indexOf("課堂代碼");
-    for (var i = 1; i < values.length; i++) {
-      try {
-        var rec = JSON.parse(String(values[i][col] || ""));
-        var code = String((classCol >= 0 ? values[i][classCol] : rec.classCode) || "").trim();
-        if (!code) continue;
-        if (!groups[code]) groups[code] = {people:{}, records:0};
-        groups[code].records++;
-        if (rec.participantId) groups[code].people[rec.participantId] = 1;
-      } catch(e) {}
+  var records = readCommunityRecords_(openClassSheet_(), [SHEET_NAMES.voice, SHEET_NAMES.prosody, SHEET_NAMES.typing], "");
+  var groups = {}, realPeople = {}, realRecords = 0;
+  records.forEach(function(rec) {
+    var code = rec.classCode;
+    if (!CommunityModel.isSimulated(rec)) {
+      realRecords++;
+      if (rec.participantId) realPeople[rec.participantId] = 1;
     }
+    if (!code) return;
+    if (!groups[code]) groups[code] = {people:{}, records:0};
+    groups[code].records++;
+    if (rec.participantId) groups[code].people[rec.participantId] = 1;
   });
   var options = Object.keys(groups).map(function(code) {
     return {code:code, users:Object.keys(groups[code].people).length, records:groups[code].records};
   }).sort(function(a, b) { return b.users - a.users || b.records - a.records; });
-  return {ok:true, scope:PropertiesService.getScriptProperties().getProperty("COMMUNITY_SCOPE") || "", options:options};
+  return {ok:true, scope:PropertiesService.getScriptProperties().getProperty("COMMUNITY_SCOPE") || "", options:options,
+    real:{users:Object.keys(realPeople).length, records:realRecords}};
 }
 
 // 管理者用：把共同模型的範圍改成全部（空字串）或某個課堂代碼，並立刻重算。對所有人生效。
 function setCommunityScope_(code) {
   var props = PropertiesService.getScriptProperties();
-  if (code && !communityScopeOptions_().options.some(function(o) { return o.code === code; })) {
+  if (code && code !== "__real__" && !communityScopeOptions_().options.some(function(o) { return o.code === code; })) {
     return {ok:false, error:"找不到這個課程代碼：" + code};
   }
   var lock = LockService.getScriptLock();
@@ -512,6 +523,7 @@ function setCommunityScope_(code) {
       [["COMMUNITY_ACTIVE", "COMMUNITY_PREVIOUS"], ["TYPING_COMMUNITY_ACTIVE", "TYPING_COMMUNITY_PREVIOUS"]].forEach(function(pair) {
         var active = props.getProperty(pair[0]);
         if (active) props.setProperty(pair[1], active);
+        props.deleteProperty(pair[1] + "_SCOPE");
         props.deleteProperty(pair[0]);
       });
       props.deleteProperty("COMMUNITY_STATUS");
@@ -524,64 +536,74 @@ function setCommunityScope_(code) {
 }
 
 // 公開模型只含彙總參數與驗證統計，不含姓名、逐字稿、個別特徵或音檔連結。
+// 成績快照只存彙總；寫入失敗不影響模型與收資料。
+var SNAPSHOT_SHEET = "成績快照";
+var SNAPSHOT_HEADERS = ["時間","模態","範圍","算法 schema","模型版本","是否啟用","訓練人數","訓練筆數","留一驗證 macro-F1",
+  "真心開心 recall","平靜自然 recall","冷淡嘲諷 recall","激動生氣 recall","放棄委屈 recall",
+  "考卷人數","考卷筆數","考卷 macro-F1（這一版）","考卷 macro-F1（上一版）","干擾題誤判率"];
+function snapshotReview_(ss, props, prefix, modality, scope, review, active) {
+  try {
+    var now = Date.now(), key = prefix + "_SNAPSHOT_LAST", last = JSON.parse(props.getProperty(key) || "null");
+    if (last && last.users === review.users && last.schema === review.schema && last.scope === scope && now - last.at <= 86400000) return;
+    var sheet = ss.getSheetByName(SNAPSHOT_SHEET);
+    if (!sheet) {
+      sheet = ss.insertSheet(SNAPSHOT_SHEET);
+      sheet.appendRow(SNAPSHOT_HEADERS);
+      if (ss.getSheets && ss.setActiveSheet && ss.moveActiveSheet) { ss.setActiveSheet(sheet); ss.moveActiveSheet(ss.getSheets().length); }
+    } else if (sheet.getLastRow() === 0) sheet.appendRow(SNAPSHOT_HEADERS);
+    var h = review.holdout, current = h.current;
+    var numberOrBlank = function(n) { return Number.isFinite(n) ? n : ""; };
+    sheet.appendRow([taipeiTime_(new Date(now).toISOString()),modality,scope === "__real__" ? "只用真人資料" : scope || "全部課程",review.schema,
+      active ? active.version : "",review.passed ? "是" : "否",review.users,review.usableSamples,numberOrBlank(review.macroF1)]
+      .concat(CommunityModel.labels.map(function(_,i) { return numberOrBlank((review.recall || [])[i]); }))
+      .concat([current.users,current.samples,numberOrBlank(current.macroF1),numberOrBlank(h.previous && h.previous.macroF1),numberOrBlank(review.distractor && review.distractor.rate)]));
+    props.setProperty(key, JSON.stringify({users:review.users,schema:review.schema,scope:scope,at:now}));
+  } catch (e) {}
+}
+function saveCommunityReview_(ss, props, prefix, modality, scope, M, records) {
+  var review = M.build(records), active = JSON.parse(props.getProperty(prefix + "_ACTIVE") || "null");
+  var previous = props.getProperty(prefix + "_PREVIOUS_SCOPE") === scope ? JSON.parse(props.getProperty(prefix + "_PREVIOUS") || "null") : null;
+  if (review.passed && M.accepts(review.model)) {
+    previous = active;
+    if (active) {
+      props.setProperty(prefix + "_PREVIOUS", JSON.stringify(active));
+      props.setProperty(prefix + "_PREVIOUS_SCOPE", scope);
+    }
+    active = review.model;
+    props.setProperty(prefix + "_ACTIVE", JSON.stringify(active));
+  }
+  review.holdout = {current:M.evaluate(active,records),previous:previous ? M.evaluate(previous,records) : null};
+  delete review.model;
+  review.history = M.footprints(records);
+  props.setProperty(prefix + "_STATUS", JSON.stringify(review));
+  snapshotReview_(ss,props,prefix,modality,scope,review,active);
+}
 function communityModelResponse_() {
-  var props = PropertiesService.getScriptProperties();
-  var lock = LockService.getScriptLock();
+  var props = PropertiesService.getScriptProperties(), lock = LockService.getScriptLock();
   var voiceDirty = props.getProperty("COMMUNITY_DIRTY") === "1";
-  // 管理者指定的範圍：空字串代表全部課程，否則只用那個課堂代碼的資料。
   var scope = props.getProperty("COMMUNITY_SCOPE") || "";
-  // 新版第一次讀取即建立既有打字資料的統計，不必等下一筆上傳；語音仍只在原本的 dirty 條件下重建。
-  // 打字模型改版（schema 不同）時，舊版留下的統計也要重算。
-  var typingStatusRaw = props.getProperty("TYPING_COMMUNITY_STATUS");
-  var typingMissing = !typingStatusRaw || typingStatusRaw.indexOf('"' + TypingCommunityModel.schema + '"') < 0;
-  // 舊版存下來的統計沒有「足跡」；第一次讀取時補算一次，不必等下一筆上傳。
-  var lacksHistory = function(key) { var raw = props.getProperty(key); return !!raw && raw.indexOf('"history"') < 0; };
-  var voiceNeedsHistory = lacksHistory("COMMUNITY_STATUS");
-  var typingNeedsHistory = lacksHistory("TYPING_COMMUNITY_STATUS");
-  if ((voiceDirty || typingMissing || voiceNeedsHistory || typingNeedsHistory) && Date.now() - Number(props.getProperty("COMMUNITY_REVIEW_AT") || 0) > 30000 && lock.tryLock(500)) {
+  // schema 保持不變；舊統計缺新欄位時補算。不通過仍按既有規則保留啟用版。
+  var needsReview = function(key, M) {
+    var raw = props.getProperty(key);
+    return !raw || raw.indexOf('"' + M.schema + '"') < 0 || raw.indexOf('"history"') < 0 || raw.indexOf('"holdout"') < 0;
+  };
+  var voiceMissing = needsReview("COMMUNITY_STATUS",CommunityModel);
+  var typingMissing = needsReview("TYPING_COMMUNITY_STATUS",TypingCommunityModel);
+  if ((voiceDirty || voiceMissing || typingMissing) && Date.now() - Number(props.getProperty("COMMUNITY_REVIEW_AT") || 0) > 30000 && lock.tryLock(500)) {
     try {
       props.setProperty("COMMUNITY_REVIEW_AT", String(Date.now()));
       var ss = openClassSheet_();
-      if (voiceDirty || voiceNeedsHistory) {
+      if (voiceDirty || voiceMissing) {
         var records = readCommunityRecords_(ss, [SHEET_NAMES.voice, SHEET_NAMES.prosody], scope);
-        // 足跡只有人數、筆數與成績，讓位置圖看得出進步還是退步。
-        var history = CommunityModel.footprints(records);
-        if (voiceDirty) {
-          var review = CommunityModel.build(records);
-          if (review.passed && CommunityModel.accepts(review.model)) {
-            var previous = props.getProperty("COMMUNITY_ACTIVE");
-            if (previous) props.setProperty("COMMUNITY_PREVIOUS", previous);
-            props.setProperty("COMMUNITY_ACTIVE", JSON.stringify(review.model));
-          }
-          delete review.model;
-          review.history = history;
-          props.setProperty("COMMUNITY_STATUS", JSON.stringify(review));
-        } else {
-          // 沒有新資料：模型與統計都不重建，只替既有統計補上足跡。
-          var kept = JSON.parse(props.getProperty("COMMUNITY_STATUS"));
-          kept.history = history;
-          props.setProperty("COMMUNITY_STATUS", JSON.stringify(kept));
-        }
+        saveCommunityReview_(ss,props,"COMMUNITY","語音",scope,CommunityModel,records);
       }
-      // ③ 劇本與④ 自由打字都經 submit_typing 寫在同一張表。
       var typingRecords = readCommunityRecords_(ss, [SHEET_NAMES.typing], scope);
-      var typingReview = TypingCommunityModel.build(typingRecords);
-      if (typingReview.passed && TypingCommunityModel.accepts(typingReview.model)) {
-        var previousTyping = props.getProperty("TYPING_COMMUNITY_ACTIVE");
-        if (previousTyping) props.setProperty("TYPING_COMMUNITY_PREVIOUS", previousTyping);
-        props.setProperty("TYPING_COMMUNITY_ACTIVE", JSON.stringify(typingReview.model));
-      }
-      delete typingReview.model;
-      typingReview.history = TypingCommunityModel.footprints(typingRecords);
-      props.setProperty("TYPING_COMMUNITY_STATUS", JSON.stringify(typingReview));
+      saveCommunityReview_(ss,props,"TYPING_COMMUNITY","打字",scope,TypingCommunityModel,typingRecords);
       props.deleteProperty("COMMUNITY_DIRTY");
     } finally { lock.releaseLock(); }
   }
-  var active = props.getProperty("COMMUNITY_ACTIVE");
-  var status = props.getProperty("COMMUNITY_STATUS");
-  var typingActive = props.getProperty("TYPING_COMMUNITY_ACTIVE");
-  var typingStatus = props.getProperty("TYPING_COMMUNITY_STATUS");
-  // 舊版格式的打字模型不再送出，避免新舊算法混用。
+  var active = props.getProperty("COMMUNITY_ACTIVE"), status = props.getProperty("COMMUNITY_STATUS");
+  var typingActive = props.getProperty("TYPING_COMMUNITY_ACTIVE"), typingStatus = props.getProperty("TYPING_COMMUNITY_STATUS");
   if (typingActive && typingActive.indexOf('"' + TypingCommunityModel.schema + '"') < 0) typingActive = null;
   return {ok:true, scope:scope, typing:{model:typingActive ? JSON.parse(typingActive) : null,
     status:typingStatus ? JSON.parse(typingStatus) : null}, model:active ? JSON.parse(active) : null,
@@ -627,7 +649,7 @@ var CommunityModel = (() => {
     probs[top]+=100-Object.values(probs).reduce((a,b)=>a+b,0);
     return {probs,top};
   }
-  function build(records) {
+  function sampleRows(records) {
     const unique=new Map();
     for(const r of records||[]) if(r?.uid) unique.set(r.uid,r);
     const rows=[];
@@ -639,10 +661,43 @@ var CommunityModel = (() => {
     // 每人每一類最多保留最近 20 筆；不讓大量重複送件的單一使用者主導模型。
     const groups={};rows.forEach(r=>(groups[r.user+":"+r.label] || (groups[r.user+":"+r.label] = [])).push(r));
     const sampled=Object.values(groups).flatMap(a=>a.slice(-20));
+    return sampled;
+  }
+  function isSimulated(record) {
+    return String(record?.classCode || "").trim().startsWith("AI模擬");
+  }
+  // FNV-1a：逐一混入 UTF-16 字元，以 32 位無號整數運算；固定取餘數 0 的同學。
+  function isHoldout(participantId) {
+    if (!participantId) return false;
+    let hash = 2166136261;
+    for (const ch of String(participantId).split("")) hash = Math.imul(hash ^ ch.charCodeAt(0), 16777619) >>> 0;
+    return hash % 5 === 0;
+  }
+  const holdoutOf = record => !isSimulated(record) && isHoldout(record?.participantId);
+  function scoreRows(model, rows) {
+    const counts = Object.fromEntries(labels.map(l=>[l,rows.filter(r=>r.label===l).length]));
+    const result = {users:new Set(rows.map(r=>r.user)).size, samples:rows.length, macroF1:null, recall:null, counts};
+    if (!accepts(model) || !rows.length) return result;
+    const cm = labels.map(()=>labels.map(()=>0)), weights = new Map();
+    rows.forEach(r=>{const key=JSON.stringify([r.user,r.label]);weights.set(key,(weights.get(key)||0)+1);});
+    for (const r of rows) {
+      const p = predict(model,r.ac,r.base);
+      if (!p) return result;
+      cm[labels.indexOf(r.label)][labels.indexOf(p.top)] += 1/weights.get(JSON.stringify([r.user,r.label]));
+    }
+    const recall=labels.map((_,i)=>cm[i][i]/Math.max(1,cm[i].reduce((a,b)=>a+b,0)));
+    const f1=labels.map((_,i)=>2*cm[i][i]/Math.max(1,cm[i].reduce((a,b)=>a+b,0)+cm.reduce((n,row)=>n+row[i],0)));
+    return {...result, macroF1:f1.reduce((a,b)=>a+b,0)/labels.length, recall};
+  }
+  function evaluate(model, records) {
+    return scoreRows(model, sampleRows((records||[]).filter(holdoutOf)));
+  }
+  function build(records) {
+    const sampled=sampleRows((records||[]).filter(r=>!holdoutOf(r)));
     const users=[...new Set(sampled.map(r=>r.user))];
     const counts=Object.fromEntries(labels.map(l=>[l,sampled.filter(r=>r.label===l).length]));
     const coverage=labels.every(l=>new Set(sampled.filter(r=>r.label===l).map(r=>r.user)).size>=3);
-    const status={schema,usableSamples:sampled.length,users:users.length,counts,passed:false,method:"leave-one-user-out"};
+    const status={holdout:evaluate(null,records),schema,usableSamples:sampled.length,users:users.length,counts,passed:false,method:"leave-one-user-out"};
     if(users.length<10||sampled.length<50||!coverage)return {...status,reason:"待累積：至少 10 位使用者、50 筆本人標註資料，各情緒至少 3 位使用者。"};
     const cm=labels.map(()=>labels.map(()=>0));let evaluated=0;
     for(const user of users) {
@@ -663,8 +718,9 @@ var CommunityModel = (() => {
     const macroF1=f1.reduce((a,b)=>a+b,0)/labels.length;
     // 工程發布門檻，不代表達到實務準確率；仍需持續以新使用者驗證。
     const passed=evaluated===sampled.length&&macroF1>=0.55&&Math.min(...recall)>=0.3;
-    return {...status,passed,macroF1,recall,reason:passed?"通過分使用者驗證":"跨使用者驗證未達發布門檻，保留既有模型。",
-      model:passed?{schema,version:new Date().toISOString(),centroids:centroids(sampled),validation:{method:status.method,users:users.length,samples:sampled.length,macroF1,recall}}:null};
+    const model=passed?{schema,version:new Date().toISOString(),centroids:centroids(sampled),validation:{method:status.method,users:users.length,samples:sampled.length,macroF1,recall}}:null;
+    return {...status,holdout:evaluate(model,records),passed,macroF1,recall,reason:passed?"通過分使用者驗證":"跨使用者驗證未達發布門檻，保留既有模型。",
+      model};
   }
   // 足跡：照紀錄時間重播，每多幾位同學就重算一次驗證成績。只回傳彙總數字，不含任何個人資料。
   // 後來才補的本人標註會算在原本那一筆的時間上，所以這是「用現在的標註回頭看」的近似。
@@ -674,7 +730,7 @@ var CommunityModel = (() => {
     const sorted=[...unique.values()].map((r,i)=>({r,i,t:Date.parse(r.timestamp)||0})).sort((a,b)=>a.t-b.t||a.i-b.i).map(o=>o.r);
     const seen=new Set();let cuts=[];
     sorted.forEach((r,i)=>{
-      if(!r.participantId||seen.has(r.participantId))return;
+      if(holdoutOf(r)||!r.participantId||seen.has(r.participantId))return;
       // 新同學出現前的那一刻是一步；未滿 10 位不可能驗證，不必算。
       if(seen.size>=10)cuts.push(i);
       seen.add(r.participantId);
@@ -695,10 +751,9 @@ var CommunityModel = (() => {
       Array.isArray(model.validation.recall)&&model.validation.recall.length===5&&model.validation.recall.every(x=>Number.isFinite(x)&&x>=0.3&&x<=1)&&
       labels.every(k=>Array.isArray(model.centroids?.[k])&&model.centroids[k].length===scale.length&&model.centroids[k].every(Number.isFinite));
   }
-  return {labels,schema,features,predict,build,accepts,footprints};
+  return {labels,schema,features,predict,build,accepts,footprints,isSimulated,isHoldout,holdoutOf,evaluate};
 })();
 if(typeof module!=="undefined")module.exports=CommunityModel;
-
 // END GENERATED COMMUNITY MODEL
 
 // BEGIN GENERATED TYPING COMMUNITY MODEL — source: 打字共同模型.js
@@ -731,15 +786,15 @@ var TypingCommunityModel = (() => {
       ...extraKeys.map(k=>hasExtra(m,k) && hasExtra(base,k) ? Math.log((m[k]+300)/(base[k]+300)) : 0)];
     return x.every(Number.isFinite) ? x : null;
   }
-  function basicReason(r) {
+  function basicReason(r, allowDistractor = false) {
     const m = metrics(r);
     if (r.isDemo) return "示範資料";
     if (!r.uid || !r.participantId) return "缺匿名代碼";
     if (r.pasted || r.isPasted || m?.pasted || m?.isPasted) return "是貼上的";
     if (!(m?.keyCount >= 8 && m?.charCount > 3)) return "太短";
     if (isStation(r)) {
-      if (r.g === "N") return "干擾題";
-      if (r.distracted) return "有分心";
+      if (!allowDistractor && r.g === "N") return "干擾題";
+      if (!allowDistractor && r.distracted) return "有分心";
       if (!(r.matchRatio >= MIN_MATCH_RATIO && r.matchRatio <= 1)) return "和台詞差太多";
       if (hasFeedback(r)) {
         if (r.emotionFeedback === "unsure") return "標了說不準";
@@ -750,7 +805,7 @@ var TypingCommunityModel = (() => {
         if (!(r.immersion >= 2)) return "還沒自評";
       }
     }
-    if (!labels.includes(labelOf(r))) return "還沒標註";
+    if (!labels.includes(allowDistractor && !hasFeedback(r) ? "平靜自然" : labelOf(r))) return "還沒標註";
     if (!isStation(r) && r.emotionFeedback === "unsure") return "標了說不準";
     if (!validMetrics(m)) return "節奏資料不完整";
     return "";
@@ -877,7 +932,7 @@ var TypingCommunityModel = (() => {
     const c = centroids(sampled);
     return {groups, scale:c ? scaleFrom(sampled,c) : null, fixedScale:scale.slice(), calibrationAsSample:sampled.filter(r=>r.calib).length};
   }
-  function build(records, detail) {
+  function sampleRows(records) {
     const unique = uniqueRecords(records), groups = baselineRows(unique), rows = [];
     for (const r of unique) {
       const result = inspect(r, groups);
@@ -893,10 +948,50 @@ var TypingCommunityModel = (() => {
     // 每人每一類最多保留最近 20 筆；不讓大量重複送件的單一使用者主導模型。
     const sampledGroups={};kept.forEach(r=>(sampledGroups[r.user+":"+r.label] || (sampledGroups[r.user+":"+r.label] = [])).push(r));
     const sampled=Object.values(sampledGroups).flatMap(a=>a.slice(-20));
+    return sampled;
+  }
+  function isSimulated(record) {
+    return String(record?.classCode || "").trim().startsWith("AI模擬");
+  }
+  // FNV-1a：逐一混入 UTF-16 字元，以 32 位無號整數運算；固定取餘數 0 的同學。
+  function isHoldout(participantId) {
+    if (!participantId) return false;
+    let hash = 2166136261;
+    for (const ch of String(participantId).split("")) hash = Math.imul(hash ^ ch.charCodeAt(0), 16777619) >>> 0;
+    return hash % 5 === 0;
+  }
+  const holdoutOf = record => !isSimulated(record) && isHoldout(record?.participantId);
+  function scoreRows(model, rows) {
+    const counts = Object.fromEntries(labels.map(l=>[l,rows.filter(r=>r.label===l).length]));
+    const result = {users:new Set(rows.map(r=>r.user)).size, samples:rows.length, macroF1:null, recall:null, counts};
+    if (!accepts(model) || !rows.length) return result;
+    const cm = labels.map(()=>labels.map(()=>0)), weights = new Map();
+    rows.forEach(r=>{const key=JSON.stringify([r.user,r.label]);weights.set(key,(weights.get(key)||0)+1);});
+    for (const r of rows) {
+      const p = predict(model,r.ac,r.base);
+      if (!p) return result;
+      cm[labels.indexOf(r.label)][labels.indexOf(p.top)] += 1/weights.get(JSON.stringify([r.user,r.label]));
+    }
+    const recall=labels.map((_,i)=>cm[i][i]/Math.max(1,cm[i].reduce((a,b)=>a+b,0)));
+    const f1=labels.map((_,i)=>2*cm[i][i]/Math.max(1,cm[i].reduce((a,b)=>a+b,0)+cm.reduce((n,row)=>n+row[i],0)));
+    return {...result, macroF1:f1.reduce((a,b)=>a+b,0)/labels.length, recall};
+  }
+  function evaluate(model, records) {
+    return scoreRows(model, sampleRows((records||[]).filter(holdoutOf)));
+  }
+  function distractor(model, records) {
+    const unique=uniqueRecords((records||[]).filter(r=>!holdoutOf(r))), groups=baselineRows(unique);
+    const rows=unique.filter(r=>r.g==="N" && !basicReason(r,true)).map(r=>({r,base:baselineFrom(groups,r.participantId,"")})).filter(o=>o.base && features(o.r,o.base));
+    let misread=0;
+    if (accepts(model)) for(const o of rows) if(predict(model,o.r,o.base).top!=="平靜自然")misread++;
+    return {samples:rows.length,misread,rate:accepts(model)&&rows.length?misread/rows.length:null};
+  }
+  function build(records, detail) {
+    const sampled=sampleRows((records||[]).filter(r=>!holdoutOf(r)));
     const users=[...new Set(sampled.map(r=>r.user))];
     const counts=Object.fromEntries(labels.map(l=>[l,sampled.filter(r=>r.label===l).length]));
     const coverage=labels.every(l=>new Set(sampled.filter(r=>r.label===l).map(r=>r.user)).size>=3);
-    const status={schema,usableSamples:sampled.length,users:users.length,counts,passed:false,method:"leave-one-user-out"};
+    const status={holdout:evaluate(null,records),distractor:distractor(null,records),schema,usableSamples:sampled.length,users:users.length,counts,passed:false,method:"leave-one-user-out"};
     if(detail)status.detail=describeRows(sampled);
     if(users.length<10||sampled.length<50||!coverage)return {...status,reason:"待累積：至少 10 位使用者、50 筆本人標註資料，各情緒至少 3 位使用者。"};
     const cm=labels.map(()=>labels.map(()=>0));let evaluated=0;
@@ -921,8 +1016,9 @@ var TypingCommunityModel = (() => {
     const finalCentroids=passed?centroids(sampled):null;
     // 混淆表：列是本人標的語氣、欄是模型猜的；每位同學每種語氣合計算 1。
     const confusion=cm.map(row=>row.map(v=>Math.round(v*100)/100));
-    return {...status,passed,macroF1,recall,confusion,reason:passed?"通過分使用者驗證":"跨使用者驗證未達發布門檻，保留既有模型。",
-      model:passed?{schema,version:new Date().toISOString(),centroids:finalCentroids,scale:scaleFrom(sampled,finalCentroids),validation:{method:status.method,users:users.length,samples:sampled.length,macroF1,recall}}:null};
+    const model=passed?{schema,version:new Date().toISOString(),centroids:finalCentroids,scale:scaleFrom(sampled,finalCentroids),validation:{method:status.method,users:users.length,samples:sampled.length,macroF1,recall}}:null;
+    return {...status,holdout:evaluate(model,records),distractor:distractor(model,records),passed,macroF1,recall,confusion,reason:passed?"通過分使用者驗證":"跨使用者驗證未達發布門檻，保留既有模型。",
+      model};
   }
   // 足跡：照紀錄時間重播，每多幾位同學就重算一次驗證成績。只回傳彙總數字，不含任何個人資料。
   // 後來才補的本人標註會算在原本那一筆的時間上，所以這是「用現在的標註回頭看」的近似。
@@ -932,7 +1028,7 @@ var TypingCommunityModel = (() => {
     const sorted=[...unique.values()].map((r,i)=>({r,i,t:Date.parse(r.timestamp)||0})).sort((a,b)=>a.t-b.t||a.i-b.i).map(o=>o.r);
     const seen=new Set();let cuts=[];
     sorted.forEach((r,i)=>{
-      if(!r.participantId||seen.has(r.participantId))return;
+      if(holdoutOf(r)||!r.participantId||seen.has(r.participantId))return;
       // 新同學出現前的那一刻是一步；未滿 10 位不可能驗證，不必算。
       if(seen.size>=10)cuts.push(i);
       seen.add(r.participantId);
@@ -954,7 +1050,7 @@ var TypingCommunityModel = (() => {
       (model.scale===undefined||validScale(model.scale))&&
       labels.every(k=>Array.isArray(model.centroids?.[k])&&model.centroids[k].length>0&&model.centroids[k].every(c=>Array.isArray(c)&&c.length===scale.length&&c.every(Number.isFinite)));
   }
-  return {labels,schema,EMO_MAP,scale,MIN_MATCH_RATIO,features,predict,build,accepts,eligibility,baselineFor,footprints,readings,
+  return {labels,schema,EMO_MAP,scale,MIN_MATCH_RATIO,features,predict,build,accepts,eligibility,baselineFor,footprints,readings,isSimulated,isHoldout,holdoutOf,evaluate,
     featureNames:["每字耗時","按鍵停留","節奏變異","長停頓","刪改比例","起手等待","最長停頓"]};
 })();
 if(typeof module!=="undefined")module.exports=TypingCommunityModel;

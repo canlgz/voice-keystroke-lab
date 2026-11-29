@@ -31,7 +31,7 @@ function stationHarness(){
   setTimeout:fn=>{timers.push(fn);return timers.length;},performance:{now:()=>1}};
  ctx.window=ctx;vm.createContext(ctx);
  vm.runInContext(read('共用.js').split('// ===== 課堂雲端收集器')[0],ctx);
- ctx.VoiceCore.sampleIdentity=()=>({participantId:'anonymous'});
+ ctx.VoiceCore.sampleIdentity=()=>({participantId:require('./model-fixtures.cjs').trainingId('anonymous')});
  vm.runInContext(read('打字判讀.js')+'\n'+read('打字流程.js'),ctx);
  vm.runInContext(html.slice(html.indexOf('const SCRIPTS ='),html.indexOf('const FEATURES =')),ctx);
  vm.runInContext(html.slice(html.indexOf('function updateTypingJourney('),html.indexOf('function startSimulation(')),ctx);

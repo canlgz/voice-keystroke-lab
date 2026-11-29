@@ -43,10 +43,37 @@
     const first = records.findIndex(r => !r);
     return {records, index:first < 0 ? trialIds.length : first};
   }
-  const api = {summarize, belongs, corrected, voiceRows, typingRows, resumeTyping, voiceRequirements, typingTrials};
+  // 遠端後台用：按課程、匿名代碼、輪次各自統計；輸出只保留代稱與末四碼。
+  function classRounds(branches, holdoutOf) {
+    const groups = new Map();
+    for (const branch of ["prosody","voice","typing"]) for (const r of branches[branch] || []) {
+      if (!r?.participantId) continue;
+      const classCode=String(r.classCode || ""), roundNo=roundOf(r), key=JSON.stringify([classCode,r.participantId,roundNo]);
+      if (!groups.has(key)) groups.set(key,{classCode,participantId:r.participantId,roundNo,prosody:[],voice:[],typing:[]});
+      groups.get(key)[branch].push(r);
+    }
+    return [...groups.values()].map(g=>{
+      const rows=[...g.prosody,...g.voice,...g.typing].sort((a,b)=>(Date.parse(a.timestamp)||0)-(Date.parse(b.timestamp)||0));
+      const last=rows[rows.length-1], progress=summarize(g);
+      return {classCode:g.classCode,who:String(last.who || "同學").replace(/#R\d+$/i,""),suffix:g.participantId.length>4?g.participantId.slice(-4):"—",
+        roundNo:g.roundNo,prosody:progress.prosody.done,voice:progress.voice.done,typing:progress.typing.done,complete:progress.complete,
+        holdout:rows.some(holdoutOf),lastAt:Date.parse(last.timestamp)?last.timestamp:""};
+    }).sort((a,b)=>a.classCode.localeCompare(b.classCode)||a.who.localeCompare(b.who)||a.roundNo-b.roundNo);
+  }
+  const api = {classRounds,summarize, belongs, corrected, voiceRows, typingRows, resumeTyping, voiceRequirements, typingTrials};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.RoundProgress = api;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+// 新欄位選填；相容雲端的 current/previous 與本機 build 的單一成績。
+function communityHoldoutText(holdout) {
+  if (!holdout) return "";
+  const current=holdout.current || holdout, previous=holdout.previous;
+  if (!current.samples) return "還沒有考卷同學的資料";
+  const score=Number.isFinite(current.macroF1)?current.macroF1.toFixed(2):"還沒考";
+  const before=Number.isFinite(previous?.macroF1)?previous.macroF1.toFixed(2):"還沒考";
+  return `考卷同學 ${current.users} 位・${current.samples} 筆：這一版 ${score}（上一版 ${before}）${current.users<10?"；人數還少，只能參考":""}`;
+}
 
 // 共用工具：線條圖示、DOM 輔助、常駐免重複授權麥克風引擎、錄音前處理、個人音準基準
 const ICON_PATHS = {
@@ -1466,7 +1493,7 @@ if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded
       .map(s => ({ x: s.users, y: s.macroF1 }));
     const last = trail[trail.length - 1];
     const delta = score !== null && last ? score - last.y : null;
-    return { active, score, recall, trail, delta, hasHistory: Array.isArray(status.history),
+    return { active, score, recall, trail, delta, holdoutText:communityHoldoutText(status.holdout), hasHistory: Array.isArray(status.history),
       trend: delta === null ? "" : delta >= 0.01 ? "up" : delta <= -0.01 ? "down" : "flat" };
   }
 
@@ -1511,6 +1538,7 @@ if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded
     communityProgress,
     communityMap,
     communityCard,
+    holdoutText:communityHoldoutText,
     communityComparison,
     sampleIdentity,
     CAL_SCRIPT_LINE: CAL_SCRIPT_LINES.join(""),
@@ -2086,8 +2114,7 @@ if (typeof window !== "undefined") (function () {
     if (!forcePrompt && isLocal && !isCloudEnabled()) return "8888";
     let pin = getSavedPin();
     if (!pin || forcePrompt) {
-      const hint = cfgDefaults().ADMIN_PIN_HINT || "預設 8888";
-      const entered = prompt(`請輸入管理者後台通行碼（${hint}）：`, pin || "");
+      const entered = prompt("請輸入老師設定的管理者通行碼", pin || "");
       if (entered === null) return null;
       pin = entered.trim();
       if (!pin) return null;

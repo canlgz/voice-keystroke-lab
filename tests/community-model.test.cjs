@@ -1,3 +1,4 @@
+const {trainingId}=require('./model-fixtures.cjs');
 const {test}=require('node:test');const assert=require('node:assert/strict');
 const model=require('../共同模型.js');const fs=require('node:fs');const path=require('node:path');
 // Synthetic fixtures verify gating and data isolation, not real-world emotion accuracy.
@@ -5,7 +6,7 @@ function syntheticUsers(n=10){
  const rows=[];
  for(let user=0;user<n;user++)for(let i=0;i<5;i++){
   const mean=110+user*9;
-  rows.push({uid:`${user}-${i}`,participantId:`test-user-${user}`,confirmedEmotion:model.labels[i],isPreset:false,inputMode:'microphone',
+  rows.push({uid:`${user}-${i}`,participantId:trainingId(`test-user-${user}`),confirmedEmotion:model.labels[i],isPreset:false,inputMode:'microphone',
    personalBaseline:{featureVersion:'prosody-v2',meanF0:mean,sylPerSec:4},
    acoustics:{featureVersion:'prosody-v2',meanF0:mean*2**((i-2)*3/12),sylPerSec:2+i,semitones:2+i*4,tailSt:-4+i*2,pauseCount:i,speechSpanSec:5,envCv:0.2+i*0.2,rawMeanDb:-20,voicedFraction:0.7,clippedFraction:0}});
  }

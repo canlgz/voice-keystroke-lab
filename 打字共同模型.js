@@ -27,15 +27,15 @@ var TypingCommunityModel = (() => {
       ...extraKeys.map(k=>hasExtra(m,k) && hasExtra(base,k) ? Math.log((m[k]+300)/(base[k]+300)) : 0)];
     return x.every(Number.isFinite) ? x : null;
   }
-  function basicReason(r) {
+  function basicReason(r, allowDistractor = false) {
     const m = metrics(r);
     if (r.isDemo) return "示範資料";
     if (!r.uid || !r.participantId) return "缺匿名代碼";
     if (r.pasted || r.isPasted || m?.pasted || m?.isPasted) return "是貼上的";
     if (!(m?.keyCount >= 8 && m?.charCount > 3)) return "太短";
     if (isStation(r)) {
-      if (r.g === "N") return "干擾題";
-      if (r.distracted) return "有分心";
+      if (!allowDistractor && r.g === "N") return "干擾題";
+      if (!allowDistractor && r.distracted) return "有分心";
       if (!(r.matchRatio >= MIN_MATCH_RATIO && r.matchRatio <= 1)) return "和台詞差太多";
       if (hasFeedback(r)) {
         if (r.emotionFeedback === "unsure") return "標了說不準";
@@ -46,7 +46,7 @@ var TypingCommunityModel = (() => {
         if (!(r.immersion >= 2)) return "還沒自評";
       }
     }
-    if (!labels.includes(labelOf(r))) return "還沒標註";
+    if (!labels.includes(allowDistractor && !hasFeedback(r) ? "平靜自然" : labelOf(r))) return "還沒標註";
     if (!isStation(r) && r.emotionFeedback === "unsure") return "標了說不準";
     if (!validMetrics(m)) return "節奏資料不完整";
     return "";
@@ -173,7 +173,7 @@ var TypingCommunityModel = (() => {
     const c = centroids(sampled);
     return {groups, scale:c ? scaleFrom(sampled,c) : null, fixedScale:scale.slice(), calibrationAsSample:sampled.filter(r=>r.calib).length};
   }
-  function build(records, detail) {
+  function sampleRows(records) {
     const unique = uniqueRecords(records), groups = baselineRows(unique), rows = [];
     for (const r of unique) {
       const result = inspect(r, groups);
@@ -189,10 +189,50 @@ var TypingCommunityModel = (() => {
     // 每人每一類最多保留最近 20 筆；不讓大量重複送件的單一使用者主導模型。
     const sampledGroups={};kept.forEach(r=>(sampledGroups[r.user+":"+r.label] || (sampledGroups[r.user+":"+r.label] = [])).push(r));
     const sampled=Object.values(sampledGroups).flatMap(a=>a.slice(-20));
+    return sampled;
+  }
+  function isSimulated(record) {
+    return String(record?.classCode || "").trim().startsWith("AI模擬");
+  }
+  // FNV-1a：逐一混入 UTF-16 字元，以 32 位無號整數運算；固定取餘數 0 的同學。
+  function isHoldout(participantId) {
+    if (!participantId) return false;
+    let hash = 2166136261;
+    for (const ch of String(participantId).split("")) hash = Math.imul(hash ^ ch.charCodeAt(0), 16777619) >>> 0;
+    return hash % 5 === 0;
+  }
+  const holdoutOf = record => !isSimulated(record) && isHoldout(record?.participantId);
+  function scoreRows(model, rows) {
+    const counts = Object.fromEntries(labels.map(l=>[l,rows.filter(r=>r.label===l).length]));
+    const result = {users:new Set(rows.map(r=>r.user)).size, samples:rows.length, macroF1:null, recall:null, counts};
+    if (!accepts(model) || !rows.length) return result;
+    const cm = labels.map(()=>labels.map(()=>0)), weights = new Map();
+    rows.forEach(r=>{const key=JSON.stringify([r.user,r.label]);weights.set(key,(weights.get(key)||0)+1);});
+    for (const r of rows) {
+      const p = predict(model,r.ac,r.base);
+      if (!p) return result;
+      cm[labels.indexOf(r.label)][labels.indexOf(p.top)] += 1/weights.get(JSON.stringify([r.user,r.label]));
+    }
+    const recall=labels.map((_,i)=>cm[i][i]/Math.max(1,cm[i].reduce((a,b)=>a+b,0)));
+    const f1=labels.map((_,i)=>2*cm[i][i]/Math.max(1,cm[i].reduce((a,b)=>a+b,0)+cm.reduce((n,row)=>n+row[i],0)));
+    return {...result, macroF1:f1.reduce((a,b)=>a+b,0)/labels.length, recall};
+  }
+  function evaluate(model, records) {
+    return scoreRows(model, sampleRows((records||[]).filter(holdoutOf)));
+  }
+  function distractor(model, records) {
+    const unique=uniqueRecords((records||[]).filter(r=>!holdoutOf(r))), groups=baselineRows(unique);
+    const rows=unique.filter(r=>r.g==="N" && !basicReason(r,true)).map(r=>({r,base:baselineFrom(groups,r.participantId,"")})).filter(o=>o.base && features(o.r,o.base));
+    let misread=0;
+    if (accepts(model)) for(const o of rows) if(predict(model,o.r,o.base).top!=="平靜自然")misread++;
+    return {samples:rows.length,misread,rate:accepts(model)&&rows.length?misread/rows.length:null};
+  }
+  function build(records, detail) {
+    const sampled=sampleRows((records||[]).filter(r=>!holdoutOf(r)));
     const users=[...new Set(sampled.map(r=>r.user))];
     const counts=Object.fromEntries(labels.map(l=>[l,sampled.filter(r=>r.label===l).length]));
     const coverage=labels.every(l=>new Set(sampled.filter(r=>r.label===l).map(r=>r.user)).size>=3);
-    const status={schema,usableSamples:sampled.length,users:users.length,counts,passed:false,method:"leave-one-user-out"};
+    const status={holdout:evaluate(null,records),distractor:distractor(null,records),schema,usableSamples:sampled.length,users:users.length,counts,passed:false,method:"leave-one-user-out"};
     if(detail)status.detail=describeRows(sampled);
     if(users.length<10||sampled.length<50||!coverage)return {...status,reason:"待累積：至少 10 位使用者、50 筆本人標註資料，各情緒至少 3 位使用者。"};
     const cm=labels.map(()=>labels.map(()=>0));let evaluated=0;
@@ -217,8 +257,9 @@ var TypingCommunityModel = (() => {
     const finalCentroids=passed?centroids(sampled):null;
     // 混淆表：列是本人標的語氣、欄是模型猜的；每位同學每種語氣合計算 1。
     const confusion=cm.map(row=>row.map(v=>Math.round(v*100)/100));
-    return {...status,passed,macroF1,recall,confusion,reason:passed?"通過分使用者驗證":"跨使用者驗證未達發布門檻，保留既有模型。",
-      model:passed?{schema,version:new Date().toISOString(),centroids:finalCentroids,scale:scaleFrom(sampled,finalCentroids),validation:{method:status.method,users:users.length,samples:sampled.length,macroF1,recall}}:null};
+    const model=passed?{schema,version:new Date().toISOString(),centroids:finalCentroids,scale:scaleFrom(sampled,finalCentroids),validation:{method:status.method,users:users.length,samples:sampled.length,macroF1,recall}}:null;
+    return {...status,holdout:evaluate(model,records),distractor:distractor(model,records),passed,macroF1,recall,confusion,reason:passed?"通過分使用者驗證":"跨使用者驗證未達發布門檻，保留既有模型。",
+      model};
   }
   // 足跡：照紀錄時間重播，每多幾位同學就重算一次驗證成績。只回傳彙總數字，不含任何個人資料。
   // 後來才補的本人標註會算在原本那一筆的時間上，所以這是「用現在的標註回頭看」的近似。
@@ -228,7 +269,7 @@ var TypingCommunityModel = (() => {
     const sorted=[...unique.values()].map((r,i)=>({r,i,t:Date.parse(r.timestamp)||0})).sort((a,b)=>a.t-b.t||a.i-b.i).map(o=>o.r);
     const seen=new Set();let cuts=[];
     sorted.forEach((r,i)=>{
-      if(!r.participantId||seen.has(r.participantId))return;
+      if(holdoutOf(r)||!r.participantId||seen.has(r.participantId))return;
       // 新同學出現前的那一刻是一步；未滿 10 位不可能驗證，不必算。
       if(seen.size>=10)cuts.push(i);
       seen.add(r.participantId);
@@ -250,7 +291,7 @@ var TypingCommunityModel = (() => {
       (model.scale===undefined||validScale(model.scale))&&
       labels.every(k=>Array.isArray(model.centroids?.[k])&&model.centroids[k].length>0&&model.centroids[k].every(c=>Array.isArray(c)&&c.length===scale.length&&c.every(Number.isFinite)));
   }
-  return {labels,schema,EMO_MAP,scale,MIN_MATCH_RATIO,features,predict,build,accepts,eligibility,baselineFor,footprints,readings,
+  return {labels,schema,EMO_MAP,scale,MIN_MATCH_RATIO,features,predict,build,accepts,eligibility,baselineFor,footprints,readings,isSimulated,isHoldout,holdoutOf,evaluate,
     featureNames:["每字耗時","按鍵停留","節奏變異","長停頓","刪改比例","起手等待","最長停頓"]};
 })();
 if(typeof module!=="undefined")module.exports=TypingCommunityModel;
