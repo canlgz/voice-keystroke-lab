@@ -1555,7 +1555,7 @@ function recordOrigin(rec, currentWho) {
 function recordOriginLabel(rec, currentWho, mineText = "我錄的") {
   const origin = recordOrigin(rec, currentWho);
   if (origin === "other") return `這台裝置・${String(rec?.who || "沒寫代稱")}`;
-  return ({demo:"示範", class:"全班拉回", file:"匯入檔", mine:mineText})[origin];
+  return ({demo:"示範", class:"遠端拉回", file:"匯入檔", mine:mineText})[origin];
 }
 function recordOriginChip(rec, currentWho, mineText) {
   return `<span class="origin-chip" data-origin="${recordOrigin(rec, currentWho)}">${esc(recordOriginLabel(rec, currentWho, mineText))}</span>`;
@@ -1574,7 +1574,7 @@ function recordTimeText(iso, now = new Date()) {
 function recordOriginCounts(list, currentWho, mineText = "我錄的") {
   const n = {mine:0, other:0, class:0, file:0, demo:0};
   for (const r of list || []) n[recordOrigin(r, currentWho)]++;
-  const names = {mine:mineText, other:"這台裝置其他人", class:"全班拉回", file:"匯入檔", demo:"示範"};
+  const names = {mine:mineText, other:"這台裝置其他人", class:"遠端拉回", file:"匯入檔", demo:"示範"};
   return {counts:n, mixed:n.other + n.class + n.file > 0,
     text:Object.keys(n).filter(k => n[k]).map(k => `${names[k]} ${n[k]}`).join("・")};
 }
@@ -1974,7 +1974,7 @@ window.TypingCommunityUI = (() => {
     await restoreSampleQueue();
     const previous=pendingSamples.get(rec.uid);
     const cleanRecord=JSON.parse(JSON.stringify(rec));
-    // 「全班拉回／匯入檔」只是這台裝置的顯示標記，不寫回雲端。
+    // 「遠端拉回／匯入檔」只是這台裝置的顯示標記，不寫回雲端。
     delete cleanRecord.pulledFromCloud;delete cleanRecord.importedFromFile;
     const item={uid:rec.uid,branch,record:cleanRecord,endpoint:getGasUrl(),revision:Date.now()+Math.random(),
       options:{fileTag:opts.fileTag||previous?.options.fileTag||"",wav16kB64:opts.wav16kB64||previous?.options.wav16kB64||""}};

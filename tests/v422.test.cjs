@@ -18,7 +18,7 @@ function helpers() {
   return ctx.api;
 }
 
-test('v4.22 紀錄來源：示範 → 全班拉回 → 匯入檔 → 我的 → 這台裝置其他人', () => {
+test('v4.22 紀錄來源：示範 → 遠端拉回 → 匯入檔 → 我的 → 這台裝置其他人', () => {
   const h = helpers();
   assert.equal(h.recordOrigin({who:'同學甲', isPreset:true, pulledFromCloud:true}, '同學甲'), 'demo');
   assert.equal(h.recordOrigin({who:'同學甲', isDemo:true}, '同學甲'), 'demo');
@@ -29,7 +29,7 @@ test('v4.22 紀錄來源：示範 → 全班拉回 → 匯入檔 → 我的 → 
   assert.equal(h.recordOrigin({}, '同學甲'), 'other');
   assert.equal(h.recordOriginLabel({who:'同學乙'}, '同學甲'), '這台裝置・同學乙');
   assert.equal(h.recordOriginLabel({who:'同學甲'}, '同學甲', '我打的'), '我打的');
-  assert.equal(h.recordOriginLabel({pulledFromCloud:true}, '同學甲'), '全班拉回');
+  assert.equal(h.recordOriginLabel({pulledFromCloud:true}, '同學甲'), '遠端拉回');
   const chip = h.recordOriginChip({who:'<b>'}, '同學甲');
   assert.match(chip, /data-origin="other"/);
   assert(!chip.includes('<b>'));
@@ -41,7 +41,7 @@ test('v4.22 來源小計：全是自己的不算混合，有別人或拉回才�
   assert.equal(own.mixed, false);
   const mixed = h.recordOriginCounts([{who:'同學甲'}, {who:'同學乙', pulledFromCloud:true}, {who:'同學乙'}], '同學甲');
   assert.equal(mixed.mixed, true);
-  assert.equal(mixed.text, '我錄的 1・這台裝置其他人 1・全班拉回 1');
+  assert.equal(mixed.text, '我錄的 1・這台裝置其他人 1・遠端拉回 1');
 });
 
 test('v4.22 建立時間：今天、昨天、較早、缺漏', () => {
@@ -87,8 +87,8 @@ test('v4.22 ②③ 明細表有時間與來源兩欄', () => {
 test('v4.22 四頁版本與快取網址', () => {
   for (const file of ['index.html','語調情緒解析室.html','打字語氣測試.html','情緒對話機器人.html']) {
     const page = read(file);
-    assert.match(page, /id="verPill"[^>]*>v4\.25</);
-    for (const [, url] of page.matchAll(/(?:src|href)="([^"]+\.(?:css|js)(?:\?[^"]*)?)"/g)) assert.match(url, /\?v=4\.25$/);
+    assert.match(page, /id="verPill"[^>]*>v4\.26</);
+    for (const [, url] of page.matchAll(/(?:src|href)="([^"]+\.(?:css|js)(?:\?[^"]*)?)"/g)) assert.match(url, /\?v=4\.26$/);
   }
 });
 

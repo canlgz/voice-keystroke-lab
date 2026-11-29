@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>打字節奏站</title>
-<link rel="stylesheet" href="共用.css?v=4.25">
-<script src="雲端設定.js?v=4.25"></script>
-<script src="打字共同模型.js?v=4.25"></script>
-<script src="共用.js?v=4.25"></script>
-<script src="語音校正.js?v=4.25"></script>
-<script src="打字判讀.js?v=4.25"></script>
-<script src="打字流程.js?v=4.25"></script>
+<link rel="stylesheet" href="共用.css?v=4.26">
+<script src="雲端設定.js?v=4.26"></script>
+<script src="打字共同模型.js?v=4.26"></script>
+<script src="共用.js?v=4.26"></script>
+<script src="語音校正.js?v=4.26"></script>
+<script src="打字判讀.js?v=4.26"></script>
+<script src="打字流程.js?v=4.26"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -243,13 +243,13 @@
     .flow-preview, .mini-highlights { grid-template-columns:1fr; }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.25">
-<link rel="stylesheet" href="打字流程.css?v=4.25">
+<link rel="stylesheet" href="編排.css?v=4.26">
+<link rel="stylesheet" href="打字流程.css?v=4.26">
 </head>
 <body>
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">③</span><div class="page-heading-copy"><h1>打字節奏站</h1><span class="page-subtitle">打字藏得住心情嗎？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.25</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.26</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html"><i data-ic="wave"></i> ① 聲音校準室</a>
     <a href="index.html"><i data-ic="mic"></i> ② 話中有話實驗</a>
@@ -414,7 +414,7 @@
     <div class="cloud-sync-bar">
       <span>☁️ 全班雲端資料：</span>
       <input type="text" id="cloudPullRoom" placeholder="課堂代碼（空白=全部）" aria-label="篩選課堂代碼">
-      <button type="button" class="btn btn-primary btn-sm" id="cloudPullBtn">同步全班打字紀錄</button>
+      <button type="button" class="btn btn-primary btn-sm" id="cloudPullBtn">遠端同步數據庫（打字紀錄）</button>
       <span id="cloudPullMsg" class="note" style="font-size:12px"></span>
     </div>
 
@@ -2211,7 +2211,7 @@ $("who").addEventListener("input", () => { ClassroomCloud.setSharedWho(whoNow())
 
 $("cloudPullBtn").onclick = async () => {
   const msgEl = $("cloudPullMsg");
-  msgEl.textContent = "正在從試算表拉取全班打字紀錄…";
+  msgEl.textContent = "正在從遠端數據庫拉取所有測試者的打字紀錄…";
   try {
     const room = ($("cloudPullRoom")?.value || "").trim();
     const list = await ClassroomCloud.pullClassRecords("typing", room);
@@ -2231,7 +2231,7 @@ $("cloudPullBtn").onclick = async () => {
     }
     saveReal();
     renderAnalytics();
-    msgEl.textContent = `✓ 已同步（新增 ${added} 筆、更新 ${updated} 筆，共 ${realRows.length} 筆）`;
+    msgEl.textContent = `✓ 已同步遠端數據庫（新增 ${added} 筆、更新 ${updated} 筆，共 ${realRows.length} 筆）`;
   } catch (e) {
     msgEl.textContent = `同步失敗：${e.message}`;
   }

@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>聲音校準室</title>
-<link rel="stylesheet" href="共用.css?v=4.25">
-<script src="雲端設定.js?v=4.25"></script>
-<script src="共同模型.js?v=4.25"></script>
-<script src="語音校正.js?v=4.25"></script>
-<script src="共用.js?v=4.25"></script>
-<script src="音檔/預設音檔庫.js?v=4.25"></script>
+<link rel="stylesheet" href="共用.css?v=4.26">
+<script src="雲端設定.js?v=4.26"></script>
+<script src="共同模型.js?v=4.26"></script>
+<script src="語音校正.js?v=4.26"></script>
+<script src="共用.js?v=4.26"></script>
+<script src="音檔/預設音檔庫.js?v=4.26"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -142,14 +142,14 @@
     .ac-3 { grid-template-columns:repeat(3,1fr); }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.25">
-<link rel="stylesheet" href="聲音校準流程.css?v=4.25">
-<script src="聲音校準流程.js?v=4.25"></script>
+<link rel="stylesheet" href="編排.css?v=4.26">
+<link rel="stylesheet" href="聲音校準流程.css?v=4.26">
+<script src="聲音校準流程.js?v=4.26"></script>
 </head>
 <body class="calibration-page">
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">①</span><div class="page-heading-copy"><h1>聲音校準室</h1><span class="page-subtitle">機器認得你平常的聲音嗎？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.25</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.26</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html" aria-current="page"><i data-ic="wave"></i> ① 聲音校準室</a>
     <a href="index.html"><i data-ic="mic"></i> ② 話中有話實驗</a>
@@ -186,7 +186,7 @@
       <h2>
         <span><span id="histTitle">我的紀錄</span>（<span id="histCount">0</span>）</span>
         <span style="display:inline-flex;gap:4px">
-          <button type="button" class="btn btn-sm" id="pullProsodyBtn" style="min-height:22px;padding:0 6px;font-size:11px" title="老師用：從雲端拉取全班紀錄，需要通行碼">老師同步</button>
+          <button type="button" class="btn btn-sm" id="pullProsodyBtn" style="min-height:22px;padding:0 6px;font-size:11px" title="從遠端的共同數據庫拉取所有測試者的紀錄，需要通行碼">遠端同步數據庫</button>
           <button type="button" class="btn btn-sm" id="exportCsvBtn" style="min-height:22px;padding:0 6px;font-size:11px">CSV</button>
           <button type="button" class="btn btn-sm" id="clearHistBtn" style="min-height:22px;padding:0 6px;font-size:11px">清空</button>
         </span>
@@ -554,7 +554,7 @@ function syncProsodyServer() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.25 · ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.26 · ${j.count} 筆`;
     }).catch(() => {});
   }
 }
@@ -1972,7 +1972,7 @@ $("labNextWho").onclick = () => {
 $("pullProsodyBtn").onclick = async () => {
   if (labLocked()) return;
   $("errMsg").style.display = "none";
-  $("busyBadge").textContent = "同步雲端…";
+  $("busyBadge").textContent = "同步遠端數據庫…";
   try {
     const list = await ClassroomCloud.pullClassRecords("prosody", "");
     const exist = new Set(records.map(r => r.uid));
@@ -1987,7 +1987,7 @@ $("pullProsodyBtn").onclick = async () => {
       activeUid = records[0].uid;
       renderReport(records[0]);
     }
-    alert(`已從試算表「① 聲音校準室」拉取全班紀錄（新增 ${added} 筆，共 ${records.length} 筆）`);
+    alert(`已從遠端數據庫「① 聲音校準室」同步所有測試者的紀錄（新增 ${added} 筆，共 ${records.length} 筆）`);
   } catch (e) {
     $("historyStatus").textContent = `拉取雲端失敗：${labText(e.message)}`;
   } finally {

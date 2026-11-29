@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>全班教出來的小聆</title>
-<link rel="stylesheet" href="共用.css?v=4.25">
-<script src="雲端設定.js?v=4.25"></script>
-<script src="打字共同模型.js?v=4.25"></script>
-<script src="共用.js?v=4.25"></script>
-<script src="打字判讀.js?v=4.25"></script>
-<script src="共同模型.js?v=4.25"></script>
+<link rel="stylesheet" href="共用.css?v=4.26">
+<script src="雲端設定.js?v=4.26"></script>
+<script src="打字共同模型.js?v=4.26"></script>
+<script src="共用.js?v=4.26"></script>
+<script src="打字判讀.js?v=4.26"></script>
+<script src="共同模型.js?v=4.26"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -396,13 +396,13 @@
     .msg-row { max-width:94%; }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.25">
+<link rel="stylesheet" href="編排.css?v=4.26">
 </head>
 <body class="line-page">
 
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">④</span><div class="page-heading-copy"><h1>全班教出來的小聆</h1><span class="page-subtitle">大家的資料，教會了它什麼？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.25</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.26</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="語調情緒解析室.html"><i data-ic="wave"></i> ① 聲音校準室</a>
     <a href="index.html"><i data-ic="mic"></i> ② 話中有話實驗</a>
@@ -442,7 +442,7 @@
         <p id="communityModelStatus" class="community-status">共同模型：讀取中…</p>
         <p id="communityTypingCount" class="community-note"></p>
         <button type="button" class="line-ghost-btn" id="refreshCommunityBtn">更新共同模型狀態</button>
-        <button type="button" class="line-ghost-btn" id="syncSheetModelBtn" title="從全班試算表更新語音與打字基準">☁️ 管理者同步實測資料</button>
+        <button type="button" class="line-ghost-btn" id="syncSheetModelBtn" title="從遠端的共同數據庫更新語音與打字基準，需要通行碼">☁️ 遠端同步數據庫</button>
         <button type="button" class="line-ghost-btn" id="resetBotChatBtn">清空對話</button>
       </div>
       </details>
@@ -2048,7 +2048,7 @@ $("syncSheetModelBtn").onclick = async () => {
     const tk = typingModelState.cleanCount || 0;
     updateHeaderSub(
       (vk > 0 || tk > 0)
-        ? `✓ 已同步全班語音 ${vk} 筆・打字 ${tk} 筆基準`
+        ? `✓ 已同步遠端數據庫：語音 ${vk} 筆・打字 ${tk} 筆基準`
         : "試算表尚無同學實測資料，繼續使用內建先驗基準"
     );
   } catch (e) {
