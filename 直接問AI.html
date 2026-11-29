@@ -60,6 +60,31 @@
   .direct table { width:100%; border-collapse:collapse; margin-top:8px; font-size:16px; }
   .direct th, .direct td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--d-line); vertical-align:top; }
   .direct th { color:var(--d-mute); font-weight:600; font-size:14px; }
+  .direct figure { margin:14px 0 18px; }
+  .direct figcaption { font-size:14px; color:var(--d-mute); margin-top:6px; }
+  .direct .scroll { overflow-x:auto; border:1px solid var(--d-line); border-radius:14px; padding:8px; }
+  .direct .scroll svg { display:block; width:100%; min-width:640px; height:auto; font-family:inherit; }
+  .direct svg .box rect { fill:var(--d-soft); stroke:var(--d-line); }
+  .direct svg .arrow path, .direct svg .axis path, .direct svg .bracket path { fill:none; stroke:#5b6472; stroke-width:1.5; }
+  .direct svg .t-title text { font-size:19px; font-weight:700; fill:var(--d-ink); }
+  .direct svg .t-body text { font-size:15px; fill:var(--d-ink); }
+  .direct svg .t-note text, .direct svg .legend text { font-size:13px; fill:var(--d-mute); }
+  .direct svg .line-a { fill:none; stroke:#1d4ed8; stroke-width:3.5; stroke-linecap:round; }
+  .direct svg .line-b { fill:none; stroke:#b45309; stroke-width:3.5; stroke-linecap:round; stroke-dasharray:9 6; }
+  .direct svg .syl-a text { font-size:17px; font-weight:700; fill:#1d4ed8; text-anchor:middle; }
+  .direct svg .syl-b text { font-size:17px; font-weight:700; fill:#b45309; text-anchor:middle; }
+  .direct svg .pause { fill:#fee2e2; }
+  .direct svg .key rect { fill:#374151; }
+  .direct svg .key.del rect { fill:#b91c1c; }
+  .direct svg .t-del text { font-size:13px; font-weight:700; fill:#fff; }
+  .direct .mine { margin-top:8px; }
+  .direct .mine svg { display:block; width:100%; height:auto; }
+  .direct ol.steps { list-style:none; padding:0; margin:14px 0 0; display:grid; gap:12px; }
+  .direct ol.steps li { display:flex; gap:14px; align-items:flex-start; border:1px solid var(--d-line); border-radius:14px; padding:14px 18px; }
+  .direct ol.steps .badge { flex:none; display:grid; place-items:center; width:40px; height:40px; border-radius:50%; background:var(--accent); color:#fff; font-size:25px; line-height:1; text-decoration:none; }
+  .direct ol.steps h3 { margin:2px 0 4px; font-size:19px; }
+  .direct ol.steps p { margin:2px 0; }
+  .direct ol.steps .lack { color:var(--d-mute); }
   .direct details.teacher { margin-top:48px; border-top:1px solid var(--d-line); padding-top:14px; }
   .direct details.teacher summary { cursor:pointer; color:var(--d-mute); font-size:15px; }
   .direct details.teacher input { flex:1 1 220px; min-width:0; border:1px solid var(--d-line); border-radius:10px; padding:9px 12px; min-height:44px; background:#fff; }
@@ -72,7 +97,7 @@
 
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">⓪</span><div class="page-heading-copy"><h1>直接問 AI</h1><span class="page-subtitle">AI 聽得出、看得出你的心情嗎？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.42</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.43</span>
   <nav class="tabs" aria-label="實驗五支線切換">
     <a href="直接問AI.html" aria-current="page"><i data-ic="ear"></i> ⓪ 直接問 AI</a>
     <a href="語調情緒解析室.html"><i data-ic="wave"></i> ① 聲音校準室</a>
@@ -138,28 +163,103 @@
   <p class="small">它猜對了嗎？回得貼切嗎？記住這個感覺，再去 <a href="情緒對話機器人.html">④ 小聆</a> 說同一句話比比看。</p>
 </div>
 
-<h2><b>？</b>它是怎麼猜的</h2>
+<h2><b>A</b>情意運算是什麼</h2>
+<p>情意運算（Affective Computing）是 1990 年代由麻省理工學院的 Rosalind Picard 提出的研究方向：讓電腦能<strong>感測</strong>人的情緒線索、<strong>辨識</strong>那可能是什麼情緒，再<strong>回應</strong>得合適一點。你剛剛在上面做的 1、2、3，就是這三步。</p>
+<figure>
+<div class="scroll"><svg viewBox="0 0 780 200" role="img" aria-label="情意運算的三個步驟：感測、辨識、回應，回應之後人又有新的反應">
+  <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5b6472"/></marker></defs>
+  <g class="box"><rect x="20" y="24" width="220" height="104" rx="14"/><rect x="280" y="24" width="220" height="104" rx="14"/><rect x="540" y="24" width="220" height="104" rx="14"/></g>
+  <g class="arrow"><path d="M244 76H274" marker-end="url(#ah)"/><path d="M504 76H534" marker-end="url(#ah)"/><path d="M650 132V166H130V134" marker-end="url(#ah)"/></g>
+  <g class="t-title"><text x="40" y="58">1　感測</text><text x="300" y="58">2　辨識</text><text x="560" y="58">3　回應</text></g>
+  <g class="t-body"><text x="40" y="86">收下聲音、表情、按鍵</text><text x="300" y="86">猜是哪一種情緒</text><text x="560" y="86">照情緒調整怎麼回</text></g>
+  <g class="t-note"><text x="40" y="110">這一頁：錄音、按鍵時間</text><text x="300" y="110">這一頁：主、副情緒與佔比</text><text x="560" y="110">這一頁：AI 回你的那句話</text>
+  <text x="390" y="188" text-anchor="middle">人聽了回應，又有新的反應，再回到第 1 步</text></g>
+</svg></div>
+<figcaption>三步裡最難的是第 2 步：機器看不到你的心情，只能從外面的線索去推。</figcaption>
+</figure>
+
+<h2><b>B</b>聲音：AI 怎麼聽出情緒</h2>
+<p>同一句話，字一樣，意思可以相反。差別藏在聲音裡，這些聲音線索叫做「副語言」。下面是同一句「你好棒喔」兩種說法的音高示意：</p>
+<figure>
+<div class="scroll"><svg viewBox="0 0 780 250" role="img" aria-label="同一句你好棒喔的兩條音高曲線：真心的整句偏高、很快說完、句尾上揚；嘲諷的前面低平、中間停頓、棒字突然拉高拖長、句尾往下掉">
+  <g class="axis"><path d="M60 24V206H750"/></g>
+  <g class="t-note"><text x="52" y="34" text-anchor="end">高</text><text x="52" y="204" text-anchor="end">低</text><text x="30" y="120" text-anchor="middle" transform="rotate(-90 30 120)">音高</text><text x="750" y="228" text-anchor="end">時間 →</text></g>
+  <rect class="pause" x="232" y="24" width="96" height="182"/>
+  <path class="line-a" d="M72 100C110 92 130 82 160 76S220 66 250 64S300 62 322 54S352 44 366 36"/>
+  <path class="line-b" d="M72 158C120 160 180 160 230 158"/><path class="line-b" d="M330 156C350 150 362 96 392 84S470 74 500 84S560 132 610 164S690 188 720 192"/>
+  <g class="syl-a"><text x="100" y="82">你</text><text x="180" y="66">好</text><text x="262" y="48">棒</text><text x="340" y="30">喔</text></g>
+  <g class="syl-b"><text x="110" y="184">你</text><text x="196" y="184">好</text><text x="420" y="110">棒——</text><text x="640" y="200">喔</text></g>
+  <g class="t-note"><text x="280" y="120" text-anchor="middle">停頓</text><text x="404" y="62">突然拉高、拖長</text><text x="628" y="150">句尾往下掉</text><text x="72" y="42">整句偏高、說得快</text><text x="384" y="34">句尾上揚</text></g>
+  <g class="legend"><path class="line-a" d="M470 226H500"/><text x="506" y="231">真心</text><path class="line-b" d="M560 226H590"/><text x="596" y="231">嘲諷</text></g>
+</svg></div>
+<figcaption>示意圖，不是實際量測。字完全一樣，機器如果只讀字，兩句會得到同一個答案。</figcaption>
+</figure>
+<p>機器從錄音裡量得到的主要是這幾種線索：</p>
+<table>
+  <tr><th>聲音線索</th><th>量的是什麼</th><th>常被當成</th><th>但也可能只是</th></tr>
+  <tr><td>音高</td><td>聲音高低、起伏多大</td><td>高又起伏大：開心或激動</td><td>天生聲音高</td></tr>
+  <tr><td>音量</td><td>大小聲、有沒有突然變大</td><td>大聲：生氣</td><td>教室吵、離麥克風近</td></tr>
+  <tr><td>語速</td><td>每秒說幾個字</td><td>快：激動；慢：冷淡或難過</td><td>在想要怎麼講</td></tr>
+  <tr><td>停頓</td><td>句子中間停幾次、停多久</td><td>多：猶豫、話中有話</td><td>換氣</td></tr>
+  <tr><td>音色</td><td>緊繃、沙啞、帶不帶笑</td><td>緊繃：生氣</td><td>感冒、麥克風不好</td></tr>
+</table>
 <div class="why">
   <section>
-    <h3>聲音</h3>
-    <ol>
-      <li>錄音被切成很短的小段，每一段變成一串數字，記下音高、音量、快慢和音色。</li>
-      <li>模型把這串數字和字的意思一起讀。它在訓練時聽過大量的人聲，學到「聲音長這樣的時候，人們多半怎麼形容」。</li>
-      <li>所以它是在比對「像不像它聽過的樣子」，例如句尾往下掉、拖長、音量突然變大。</li>
-    </ol>
+    <h3>老方法：先量再分類</h3>
+    <p>人先決定要量哪些線索（像上面那張表），算成數字，再用一批「已經標好情緒」的錄音教機器分類。① 和 ② 走的是這條路，而且會先量你平常的聲音來比。</p>
   </section>
   <section>
-    <h3>打字</h3>
-    <ol>
-      <li>AI 沒有看你打字。是這個網頁量了每個按鍵之間隔多久、停了幾次、刪了幾次，整理成數字。</li>
-      <li>這些數字和你打的字一起用文字交給模型。</li>
-      <li>模型靠的是它讀過的說法，例如「猶豫的人會停頓、改口」，再套到你的數字上去推論。</li>
-    </ol>
+    <h3>這一頁：整段交給大模型</h3>
+    <p>錄音被切成很短的小段，每一段變成一串數字，和字的意思一起交給模型。它在訓練時聽過大量人聲，自己學到「聲音長這樣時，人們多半怎麼形容」。它是在比對像不像聽過的樣子。</p>
   </section>
 </div>
+
+<h2><b>C</b>打字：擊鍵動態怎麼看出情緒</h2>
+<p>擊鍵動態（Keystroke Dynamics）原本是用來<strong>認人</strong>的：每個人每個鍵按住多久、兩個鍵之間隔多久，都有自己的習慣，像簽名一樣。後來有人想：如果心情會改變打字的節奏，那能不能反過來從節奏猜心情？</p>
+<figure>
+<div class="scroll"><svg viewBox="0 0 780 250" role="img" aria-label="兩條按鍵時間軸：上面打得順，按鍵間隔短而平均；下面猶豫，中間停了很久，打了兩個字又刪掉">
+  <g class="t-body"><text x="60" y="34">打得順：間隔短而平均</text><text x="60" y="150">猶豫：中間停很久，打了又刪</text></g>
+  <g class="key"><rect x="60" y="46" width="28" height="28" rx="4"/><rect x="108" y="46" width="28" height="28" rx="4"/><rect x="156" y="46" width="28" height="28" rx="4"/><rect x="204" y="46" width="28" height="28" rx="4"/><rect x="252" y="46" width="28" height="28" rx="4"/><rect x="300" y="46" width="28" height="28" rx="4"/><rect x="348" y="46" width="28" height="28" rx="4"/><rect x="396" y="46" width="28" height="28" rx="4"/><rect x="444" y="46" width="28" height="28" rx="4"/><rect x="492" y="46" width="28" height="28" rx="4"/></g>
+  <g class="bracket"><path d="M60 82V88H88V82"/><path d="M88 96V102H108V96"/></g>
+  <g class="t-note"><text x="60" y="118">按住多久（Dwell）</text><text x="200" y="118">兩鍵間隔（Flight）：方塊和方塊之間的空白</text></g>
+  <rect class="pause" x="190" y="156" width="150" height="40"/>
+  <g class="key"><rect x="60" y="162" width="28" height="28" rx="4"/><rect x="108" y="162" width="28" height="28" rx="4"/><rect x="156" y="162" width="28" height="28" rx="4"/><rect x="346" y="162" width="28" height="28" rx="4"/><rect x="394" y="162" width="28" height="28" rx="4"/><rect x="578" y="162" width="28" height="28" rx="4"/><rect x="626" y="162" width="28" height="28" rx="4"/><rect x="674" y="162" width="28" height="28" rx="4"/></g>
+  <g class="key del"><rect x="458" y="162" width="28" height="28" rx="4"/><rect x="506" y="162" width="28" height="28" rx="4"/></g>
+  <g class="t-del"><text x="472" y="181" text-anchor="middle">刪</text><text x="520" y="181" text-anchor="middle">刪</text></g>
+  <g class="t-note"><text x="265" y="181" text-anchor="middle">停頓 1.2 秒</text><text x="496" y="212" text-anchor="middle">打了又刪掉</text><text x="750" y="238" text-anchor="end">時間 →</text></g>
+  <g class="axis"><path d="M60 222H750"/></g>
+</svg></div>
+<figcaption>示意圖。每個方塊是一次按鍵，方塊的寬度是按住的時間，方塊之間的空白是間隔。</figcaption>
+</figure>
+<table>
+  <tr><th>量的是什麼</th><th>常被當成</th><th>但也可能只是</th></tr>
+  <tr><td>按住多久、兩鍵間隔</td><td>變短變快：激動、著急</td><td>這句話很熟、常打</td></tr>
+  <tr><td>停頓次數、最長停多久</td><td>變多變長：猶豫、難過</td><td>在選字、在想內容、有人叫你</td></tr>
+  <tr><td>刪除次數</td><td>變多：改口、話不敢直說</td><td>打錯字</td></tr>
+  <tr><td>節奏忽快忽慢的程度</td><td>變大：心情不穩</td><td>注音要按好幾鍵再選字</td></tr>
+</table>
+<p>請注意表格裡每一格都寫「變」：節奏本身不代表心情，要和<strong>你自己平常</strong>比才有意義。這一頁的 AI 沒有你平常的資料，也沒有真的看你打字；是網頁把按鍵時間量成數字，再用文字告訴它。</p>
+
 <div class="limit">
-  <strong>兩種都只是推測。</strong>它不認識你，不知道你平常講話多快、打字多快；聲音大可能是生氣，也可能只是教室很吵；打得慢可能是難過，也可能是在想字怎麼選。畫面上的百分比是它自己報的把握，不是準確率。
+  <strong>兩種都只是推測。</strong>聲音和打字留下的是「身體和手的狀態」，不是心情本身。同樣的線索可以來自很多原因，所以研究上從節奏猜情緒，比用節奏認人弱很多。畫面上的百分比是模型自己報的把握，不是準確率。
 </div>
+
+<h2><b>D</b>為什麼後面還有 ①②③④</h2>
+<p>這一頁是<strong>對照組</strong>：什麼都不教，看現成的 AI 能做到哪裡。你剛剛應該已經發現它缺了幾樣東西。後面四站每一站補上一樣，最後再回來比。</p>
+<ol class="steps">
+  <li><a class="badge" href="語調情緒解析室.html">①</a><div><h3>聲音校準室</h3>
+    <p class="lack">⓪ 缺的：它不認識你，分不出「你本來就大聲」和「你在生氣」。</p>
+    <p>這一站補的：先錄下你平常的聲音，之後都拿你自己來比。</p></div></li>
+  <li><a class="badge" href="index.html">②</a><div><h3>話中有話實驗</h3>
+    <p class="lack">⓪ 缺的：沒有人知道你真正想表達什麼，AI 猜對猜錯無從檢查。</p>
+    <p>這一站補的：你照指定的心情說，再親自校正機器的答案，於是有了標準答案。</p></div></li>
+  <li><a class="badge" href="打字語氣測試.html">③</a><div><h3>打字節奏站</h3>
+    <p class="lack">⓪ 缺的：打字也一樣，不知道你平常多快，慢不一定是難過。</p>
+    <p>這一站補的：先量你平常怎麼打，再照不同心情打同樣的句子，自己校正。</p></div></li>
+  <li><a class="badge" href="情緒對話機器人.html">④</a><div><h3>小聆</h3>
+    <p class="lack">⓪ 缺的：教它的資料是模型公司的，我們看不到，也改不了。</p>
+    <p>這一站補的：用全班在 ①②③ 留下、通過檢查的資料教出一個小聆，依據都攤開。再拿同一句話回來和 ⓪ 比。</p></div></li>
+</ol>
 
 <h2><b>↔</b>和 ④ 小聆差在哪</h2>
 <table>
@@ -281,10 +381,30 @@ function showResult(kind, r, factsHtml) {
   $("cues").innerHTML = (Array.isArray(r.cues) ? r.cues : []).slice(0, 4).map(c => `<li>${esc(c)}</li>`).join("");
   const lit = EMOS.includes(r.literal_guess) ? r.literal_guess : "";
   const litLine = lit ? `只看字面的話，它會猜「${esc(lit)}」${lit === top.e ? "，和上面一樣。" : `；加上${kind === "voice" ? "語氣" : "打字節奏"}之後改成「${esc(top.e)}」。`}` : "";
-  $("facts").innerHTML = [litLine, factsHtml].filter(Boolean).join("<br>");
+  $("facts").innerHTML = [litLine, factsHtml].filter(Boolean).join("<br>") + mineViz(kind);
   $("reply").textContent = r.reply || "（它沒有回話）";
   $("result").hidden = false;
   $("result").scrollIntoView({ behavior:"smooth", block:"start" });
+}
+
+// 把「機器收到的」畫出來：聲音畫大小起伏，打字畫每一次按鍵落在什麼時間
+let envelope = [], typedViz = null;
+function mineViz(kind) {
+  const W = 700;
+  if (kind === "voice" && envelope.length) {
+    const peak = Math.max(...envelope, 0.02), bw = W / envelope.length;
+    const bars = envelope.map((v, i) => { const h = Math.max(1, v / peak * 26); return `<rect x="${(i * bw).toFixed(1)}" y="${(30 - h).toFixed(1)}" width="${Math.max(1, bw - 1).toFixed(1)}" height="${(h * 2).toFixed(1)}" fill="#374151"/>`; }).join("");
+    return `<div class="mine"><svg viewBox="0 0 ${W} 60" role="img" aria-label="你剛剛這段錄音的音量起伏">${bars}</svg>你剛剛的聲音：每一條是一小段時間的音量，低下去的地方是停頓。</div>`;
+  }
+  if (kind === "typing" && typedViz) {
+    const { times, dels } = typedViz, span = Math.max(1, times[times.length - 1]);
+    const x = t => 6 + t / span * (W - 12);
+    let out = "";
+    for (let i = 1; i < times.length; i++) if (times[i] - times[i - 1] >= 600) out += `<rect x="${x(times[i - 1]).toFixed(1)}" y="4" width="${(x(times[i]) - x(times[i - 1])).toFixed(1)}" height="32" fill="#fee2e2"/>`;
+    out += times.map((t, i) => `<rect x="${(x(t) - 1.5).toFixed(1)}" y="8" width="3" height="24" fill="${dels[i] ? "#b91c1c" : "#374151"}"/>`).join("");
+    return `<div class="mine"><svg viewBox="0 0 ${W} 40" role="img" aria-label="你剛剛每一次按鍵的時間">${out}</svg>你剛剛的按鍵：每一條是一次按鍵，紅色是刪除，淡紅底是停超過 0.6 秒。</div>`;
+  }
+  return "";
 }
 
 async function run(kind, payload, factsHtml) {
@@ -352,7 +472,9 @@ $("recBtn").onclick = async () => {
       const ctx = new (window.AudioContext || window.webkitAudioContext)();
       const buf = await ctx.decodeAudioData(await blob.arrayBuffer());
       ctx.close();
-      wavB64 = floatToWavB64(buf.getChannelData(0), buf.sampleRate);
+      const pcm = buf.getChannelData(0), bins = 140, step = Math.max(1, Math.floor(pcm.length / bins));
+      envelope = Array.from({ length: bins }, (_, b) => { let m = 0; for (let i = b * step; i < Math.min(pcm.length, (b + 1) * step); i += 8) m = Math.max(m, Math.abs(pcm[i])); return m; });
+      wavB64 = floatToWavB64(pcm, buf.sampleRate);
       $("player").src = URL.createObjectURL(blob); $("player").hidden = false; $("voiceSend").hidden = false;
       setStatus(`錄好了，${recSeconds.toFixed(1)} 秒。可以先聽一次，再交給 AI。`);
     } catch (e) { setStatus("這段錄音讀不出來，再錄一次。", true); }
@@ -417,6 +539,7 @@ $("typeSend").onclick = () => {
   const facts = s
     ? `機器收到的：字，加上網頁量到的節奏——起手等 ${s.startWait.toFixed(1)} 秒、每字 ${s.perChar.toFixed(2)} 秒、停頓 ${s.pauseCount} 次（最長 ${s.longest.toFixed(1)} 秒）、刪除 ${s.dels} 次。沒有你平常打字速度的資料。`
     : "機器收到的：只有字，沒有量到按鍵節奏。";
+  typedViz = s ? { times: keys.map(k => k.t - keys[0].t), dels: keys.map(k => k.del) } : null;
   run("typing", { text, rhythm: s }, facts);
 };
 resetTyping(false);
