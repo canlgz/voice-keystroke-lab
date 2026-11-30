@@ -185,7 +185,8 @@ if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded
 if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll("[data-ic]").forEach(el => el.outerHTML = icon(el.dataset.ic));
   document.querySelectorAll("[data-calibration-script]").forEach(el => {
-    el.innerHTML = VoiceCore.renderCalibrationScript(undefined, {address: el.dataset.address});
+    // 頁面自己已經填好（例如「已沿用上次的校準」）就不要蓋回預設說明。
+    if (!el.innerHTML.trim()) el.innerHTML = VoiceCore.renderCalibrationScript(undefined, {address: el.dataset.address});
   });
   const header = document.querySelector("header.top");
   if (header && typeof ResizeObserver !== "undefined") {

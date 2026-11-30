@@ -116,7 +116,7 @@ for(const file of pages.slice(0,2)) test(`${file}：執行實際校準 handler�
   assert.deepEqual(ticks.map(s=>Number(s.match(/剩 (\d+) 秒/)[1])),[10,9,8,7,6,5,4,3,2,1]);
   assert.deepEqual(counts,{start:1,stop:1,closed:1});
   assert(v.hasPersonalVoiceBaseline(v.getVoiceBaseline('同學甲')));
-  assert.equal(get('calRecBtn').textContent,file==='index.html'?'重測':'開始 10 秒校準');
+  assert.equal(get('calRecBtn').textContent,file==='index.html'?'重測':'重新校準 10 秒');
   assert.equal(get('calRecBtn').disabled,false);
   assert.equal(scope.calBusy,false);
   assert.match(get('calScriptHint').innerHTML,/已沿用/);

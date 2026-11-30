@@ -22,6 +22,8 @@
 .adoption-line { display:block; flex-basis:100%; color:#475569; }
 .text-btn { display:inline-flex; align-items:center; border:0; background:transparent; color:#1d4ed8; font:inherit; font-weight:650; text-decoration:underline; text-underline-offset:3px; padding:7px 2px; cursor:pointer; }
 .step-edit { margin-top:5px; }
+#calResetBtn { border:1px solid #1d4ed8; border-radius:8px; padding:5px 12px; text-decoration:none; background:#fff; }
+#calKeepBtn { margin-left:8px; min-height:44px; border-radius:9px; padding:10px 18px; font-size:17px; }
 .calibration-page :is(.sound-stage,.side-rail,.cloud-modal) :is(p,span,small,label,button,input,select,summary,td,th,div) { font-size:max(15px,1em); }
 .calibration-page :is(.sound-stage,.side-rail) [style*="font-size"] { font-size:15px !important; }
 .calibration-page .side-card h2 { font-size:18px; flex-wrap:wrap; }

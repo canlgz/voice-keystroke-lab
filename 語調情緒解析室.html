@@ -269,12 +269,13 @@
       <div class="step-heading"><span class="step-number" aria-hidden="true">1</span>
       <h2 id="stepTitle1" tabindex="-1">校準自己的聲音</h2><span class="step-status" id="stepStatus1">尚未開始</span></div>
       <div class="step-summary" id="stepSummary1" hidden></div>
-      <button type="button" class="text-btn step-edit" hidden id="calResetBtn">重測</button>
+      <button type="button" class="text-btn step-edit" hidden id="calResetBtn">重新校準</button>
       <div class="step-body" id="stepBody1" hidden inert>
       <div class="cal-bar" id="calBar">
       <p id="calTxt" role="status">還沒校準：用平常的聲音念完下面三句。</p>
       <div id="calScriptHint" class="cal-script" data-calibration-script data-address="self"></div>
       <button type="button" class="btn btn-primary" id="calRecBtn">開始 10 秒校準</button>
+      <button type="button" class="btn" id="calKeepBtn" hidden>不重來，沿用原本的校準</button>
       <div id="calibrationCue" hidden role="status">保持平常音量，連續念完三句。</div>
       <p id="calError" role="alert"></p></div></div>
     </section>
@@ -1591,15 +1592,17 @@ function renderCalUI() {
   if (VoiceCore.hasPersonalVoiceBaseline(base)) {
     bar.className = "cal-bar ok";
     txt.textContent = `✓ 已校準 (${base.meanF0}Hz / ${Math.round(base.rawMeanDb)}dB)`;
-    if (btn) btn.textContent = "開始 10 秒校準";
-    if (hint) hint.innerHTML = VoiceCore.renderCalibrationScript("已沿用自己的個人基準；換裝置才需要重新校準。", {address:"self"});
+    if (btn) btn.textContent = "重新校準 10 秒";
+    if (hint) hint.innerHTML = VoiceCore.renderCalibrationScript("已沿用自己上次的校準。想重來就再念一次三句，新的會取代舊的；沒錄好會留著舊的。", {address:"self"});
     rst.hidden = false;
+    if ($("calKeepBtn")) $("calKeepBtn").hidden = false;
   } else {
     bar.className = "cal-bar";
     txt.textContent = VoiceCore.voiceBaselineMicChanged?.(labWho()) ? "換了麥克風：請用現在這支重新校準，念完下面三句。" : "還沒校準：用平常的聲音念完下面三句。";
     if (btn) btn.textContent = "開始 10 秒校準";
     if (hint) hint.innerHTML = VoiceCore.renderCalibrationScript(undefined, {address:"self"});
     rst.hidden = true;
+    if ($("calKeepBtn")) $("calKeepBtn").hidden = true;
   }
   dispatchLab({type:"calibrated", valid:VoiceCore.hasPersonalVoiceBaseline(base)}, false);
 }
@@ -1953,6 +1956,7 @@ $("micBtn").onclick = toggleMic;
 $("cancelRecBtn").onclick = abortRec;
 $("calRecBtn").onclick = runQuickCalibration;
 $("calResetBtn").onclick = () => editLabStep(1);
+$("calKeepBtn").onclick = () => { if (!labLocked()) renderCalUI(); };
 
 $("quickSampleBtns").onclick = e => {
   const b = e.target.closest("button[data-file]");
