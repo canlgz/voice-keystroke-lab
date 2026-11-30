@@ -2047,7 +2047,7 @@ async function rebuildCommunity() {
   if (btn.disabled) return;
   btn.disabled = true;
   try {
-    const pin = ClassroomCloud.ensureAdminPin(false);
+    const pin = await ClassroomCloud.ensureAdminPin(false);
     if (!pin) { note.hidden = false; note.textContent = "已取消輸入通行碼。"; return; }
     if (!confirm("要照現在試算表裡的資料重新計算小聆的共同準則嗎？所有人的小聆都會跟著換；資料不夠時會回到『累積中』。")) return;
     note.hidden = false; note.textContent = "正在照現在試算表的資料重算共同準則…";
@@ -2159,7 +2159,7 @@ $("syncSheetModelBtn").onclick = async () => {
   btn.disabled = true;
   $("syncSheetNote").textContent = "正在讀試算表…";
   try {
-    const pin = ClassroomCloud.ensureAdminPin(false);
+    const pin = await ClassroomCloud.ensureAdminPin(false);
     if (!pin) throw new Error("已取消輸入通行碼。");
     const [vRes, tRes, pRes] = await Promise.allSettled([
       ClassroomCloud.pullClassRecords("voice", "", pin),

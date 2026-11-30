@@ -939,9 +939,9 @@ function updateNavBadge() {
   if (b) b.textContent = allRows().length;
 }
 
-function setMode(mode) {
+async function setMode(mode) {
   if (mode === "analytics" && ClassroomCloud.isCloudEnabled()) {
-    const pin = ClassroomCloud.ensureAdminPin(false);
+    const pin = await ClassroomCloud.ensureAdminPin(false);
     if (!pin) return;
   }
   currentMode = mode;
@@ -2319,7 +2319,7 @@ $("roundRosterLoad").onclick = async () => {
   const btn=$("roundRosterLoad"), msg=$("roundRosterMsg");
   btn.disabled=true; msg.textContent="正在讀取三站紀錄…";
   try {
-    const pin=ClassroomCloud.ensureAdminPin(false);
+    const pin=await ClassroomCloud.ensureAdminPin(false);
     if (!pin) throw new Error("已取消輸入通行碼。");
     const [prosody,voice,typing]=await Promise.all(["prosody","voice","typing"].map(branch=>ClassroomCloud.pullClassRecords(branch,"",pin)));
     roundRosterRows=RoundProgress.classRounds({prosody,voice,typing},CommunityModel.holdoutOf);

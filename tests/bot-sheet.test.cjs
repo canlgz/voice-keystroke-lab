@@ -139,3 +139,18 @@ test('④ 標頭只講雲端的全班共同模型；「更多」把雲端和這�
   assert.match(html, /window\.headerCommunityLine = !progress\.online \? "全班共同模型：目前沒有連線" : `全班共同模型：\$\{peopleLine\}`/);
   assert.match(html, /試算表現在有：語音 \$\{voiceSheet\.length\} 筆・打字 \$\{typingSheet\.length\} 筆。/);
 });
+
+test('管理者通行碼用密碼框輸入，所有呼叫處都等對話框回來', () => {
+  const shared = fs.readFileSync(path.join(__dirname, '..', '共用.js'), 'utf8');
+  const fn = shared.slice(shared.indexOf('function askPinDialog('), shared.indexOf('async function pullClassRecords('));
+  assert.match(fn, /<input type="password" name="pin"/);
+  assert.match(fn, /顯示通行碼/);
+  assert.match(fn, /async function ensureAdminPin\(/);
+  assert.match(fn, /await askPinDialog\(\)/);
+  assert.doesNotMatch(fn, /prompt\("請輸入老師設定的管理者通行碼", pin/);
+  for (const file of ['共用.js', '情緒對話機器人.html', '打字語氣測試.html', 'index.html']) {
+    const src = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+    const calls = src.match(/[^\n]*ensureAdminPin\(false\)[^\n]*/g) || [];
+    for (const line of calls) assert.match(line, /await (ClassroomCloud\.)?ensureAdminPin\(false\)/, `${file}: ${line.trim()}`);
+  }
+});

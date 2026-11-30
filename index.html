@@ -1877,9 +1877,9 @@ async function testGemini() {
 }
 
 // ===== 7. 管理者後台 =====
-function setView(v) {
+async function setView(v) {
   if (v === "admin" && ClassroomCloud.isCloudEnabled()) {
-    const pin = ClassroomCloud.ensureAdminPin(false);
+    const pin = await ClassroomCloud.ensureAdminPin(false);
     if (!pin) return;
   }
   if (v !== "chat" && ((mediaRecorder && mediaRecorder.state === "recording") || micPending)) {

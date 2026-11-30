@@ -2151,13 +2151,50 @@ if (typeof window !== "undefined") (function () {
     try { sessionStorage.setItem(ADMIN_UNLOCK_KEY, String(pin || "")); } catch (e) {}
   }
 
-  function ensureAdminPin(forcePrompt = false) {
+  // 通行碼用密碼框輸入：打字時只看到圓點，投影時全班看不到。沒有對話框可用時（舊瀏覽器、測試）才退回 prompt。
+  function askPinDialog() {
+    const hasDialog = typeof document !== "undefined" && typeof document.createElement === "function"
+      && typeof HTMLDialogElement !== "undefined" && document.body;
+    if (!hasDialog) return Promise.resolve(typeof prompt === "function" ? prompt("請輸入老師設定的管理者通行碼", "") : null);
+    return new Promise(resolve => {
+      const dlg = document.createElement("dialog");
+      dlg.className = "pin-dialog";
+      dlg.setAttribute("aria-labelledby", "pinDialogTitle");
+      dlg.style.cssText = "border:none;border-radius:12px;padding:20px 22px;width:min(340px,88vw);box-shadow:0 12px 40px rgba(0,0,0,.28);font-size:15px;color:#1f2937;";
+      dlg.innerHTML = `<form method="dialog" style="display:flex;flex-direction:column;gap:12px;margin:0">
+        <h2 id="pinDialogTitle" style="margin:0;font-size:18px">老師通行碼</h2>
+        <p style="margin:0;line-height:1.6;color:#4b5563">這個動作會讀取或改到全班的資料，請輸入老師設定的管理者通行碼。</p>
+        <label style="display:flex;flex-direction:column;gap:6px;font-weight:600">通行碼
+          <input type="password" name="pin" autocomplete="off" autocapitalize="off" spellcheck="false" required
+            style="font-size:16px;padding:9px 10px;border:1px solid #9ca3af;border-radius:8px;font-weight:400"></label>
+        <label style="display:flex;align-items:center;gap:6px;color:#4b5563;font-size:14px"><input type="checkbox" name="show"> 顯示通行碼</label>
+        <div style="display:flex;justify-content:flex-end;gap:8px">
+          <button type="button" data-pin-cancel style="padding:8px 14px;border-radius:8px;border:1px solid #9ca3af;background:#fff;font-size:15px;cursor:pointer">取消</button>
+          <button type="submit" style="padding:8px 16px;border-radius:8px;border:none;background:#2563eb;color:#fff;font-size:15px;font-weight:600;cursor:pointer">確定</button>
+        </div></form>`;
+      const form = dlg.querySelector("form"), input = dlg.querySelector('input[name="pin"]');
+      let answer = null;
+      dlg.querySelector('input[name="show"]').onchange = e => { input.type = e.target.checked ? "text" : "password"; input.focus(); };
+      dlg.querySelector("[data-pin-cancel]").onclick = () => dlg.close();
+      form.onsubmit = e => {
+        const value = input.value.trim();
+        if (!value) { e.preventDefault(); input.focus(); return; }
+        answer = value;
+      };
+      dlg.addEventListener("close", () => { input.value = ""; dlg.remove(); resolve(answer); }, { once: true });
+      document.body.appendChild(dlg);
+      dlg.showModal();
+      input.focus();
+    });
+  }
+
+  async function ensureAdminPin(forcePrompt = false) {
     const isLocal = /^(localhost|127\.0\.0\.1)$/i.test(location.hostname) || location.protocol === "file:";
     if (!forcePrompt && isLocal && !isCloudEnabled()) return "8888";
     let pin = getSavedPin();
     if (!pin || forcePrompt) {
-      const entered = prompt("請輸入老師設定的管理者通行碼", pin || "");
-      if (entered === null) return null;
+      const entered = await askPinDialog();
+      if (entered == null) return null;
       pin = entered.trim();
       if (!pin) return null;
       savePin(pin);
@@ -2168,7 +2205,7 @@ if (typeof window !== "undefined") (function () {
   async function pullClassRecords(branch, classCode = "", pin = "") {
     const url = getGasUrl();
     if (!url) throw new Error("尚未設定課堂雲端收集網址（Apps Script URL）。");
-    const usePin = pin || ensureAdminPin(false);
+    const usePin = pin || await ensureAdminPin(false);
     if (!usePin) throw new Error("已取消輸入通行碼。");
     const sep = url.includes("?") ? "&" : "?";
     const reqUrl = `${url}${sep}action=pull&branch=${encodeURIComponent(branch)}&classCode=${encodeURIComponent(classCode || "")}&pin=${encodeURIComponent(usePin)}`;
@@ -2194,7 +2231,7 @@ if (typeof window !== "undefined") (function () {
   async function adminCommunityCall(query, pin = "") {
     const url = getGasUrl();
     if (!url) throw new Error("尚未設定課堂雲端收集網址（Apps Script URL）。");
-    const usePin = pin || ensureAdminPin(false);
+    const usePin = pin || await ensureAdminPin(false);
     if (!usePin) throw new Error("已取消輸入通行碼。");
     const r = await fetch(`${url}${url.includes("?") ? "&" : "?"}${query}&pin=${encodeURIComponent(usePin)}`, { cache: "no-store" });
     const j = await r.json();
@@ -2216,7 +2253,7 @@ if (typeof window !== "undefined") (function () {
     if (audioCache.has(fileId)) return audioCache.get(fileId);
     const url = getGasUrl();
     if (!url) return null;
-    const usePin = pin || ensureAdminPin(false);
+    const usePin = pin || await ensureAdminPin(false);
     if (!usePin) return null;
     const sep = url.includes("?") ? "&" : "?";
     const reqUrl = `${url}${sep}action=audio&fileId=${encodeURIComponent(fileId)}&pin=${encodeURIComponent(usePin)}`;
