@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>共同數據庫教出來的小聆</title>
-<link rel="stylesheet" href="共用.css?v=4.40">
-<script src="雲端設定.js?v=4.40"></script>
-<script src="打字共同模型.js?v=4.40"></script>
-<script src="共用.js?v=4.40"></script>
-<script src="打字判讀.js?v=4.40"></script>
-<script src="共同模型.js?v=4.40"></script>
+<link rel="stylesheet" href="共用.css?v=4.41">
+<script src="雲端設定.js?v=4.41"></script>
+<script src="打字共同模型.js?v=4.41"></script>
+<script src="共用.js?v=4.41"></script>
+<script src="打字判讀.js?v=4.41"></script>
+<script src="共同模型.js?v=4.41"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -404,14 +404,18 @@
   .cm-holdout { overflow-wrap:anywhere; }
   #communityScopeSelect { min-width:0; max-width:100%; }
   #communityRebuildNote { flex:1 1 100%; margin:0; min-width:0; overflow-wrap:anywhere; }
+  /* 「回饋這次判讀」放在判讀結果正下方，直接攤開，不收在摺疊裡 */
+  .turn-feedback { margin:10px 0; padding:8px 12px 10px; border:1px solid #b8c8dc; border-radius:10px; background:#f3f7fd; }
+  .turn-feedback-title { display:block; font-size:14px; color:#315b8a; }
+  .turn-feedback .va-feedback { margin-top:4px; padding-top:0; border-top:0; }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.40">
+<link rel="stylesheet" href="編排.css?v=4.41">
 </head>
 <body class="line-page">
 
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">④</span><div class="page-heading-copy"><h1>共同數據庫教出來的小聆</h1><span class="page-subtitle">大家的資料，教會了它什麼？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.40</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.41</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="直接問AI.html"><i data-ic="ear"></i> ⓪ 直接問 AI</a>
     <a href="語調情緒解析室.html"><i data-ic="wave"></i> ① 聲音校準室</a>
@@ -1351,6 +1355,21 @@ function updateCommunityEligibility(turn) {
   if (el) el.textContent = "這一句是在小聆這裡的測試，會另外存放，不會拿去教小聆。";
 }
 
+// 語音卡片的回饋按鈕原本收在「查看判讀依據與回饋」裡，同學容易漏掉；
+// 畫完後把同一組按鈕搬到判讀結果正下方、「查看判讀依據」前面（只搬不複製，按鈕還是同一組）。
+function liftTurnFeedback(cardEl) {
+  const fb = cardEl.querySelector(".va-detail .va-feedback");
+  const before = cardEl.querySelector(".va-detail");   // 寬螢幕時依據會自動攤開、很長，所以回饋要排在它前面
+  if (!fb || !before) return;
+  const box = document.createElement("div");
+  box.className = "turn-feedback";
+  box.innerHTML = `<b class="turn-feedback-title">回饋這次判讀</b>`;
+  box.append(fb);
+  before.before(box);
+  const summary = cardEl.querySelector(".va-detail > summary");
+  if (summary) summary.textContent = "查看判讀依據";
+}
+
 function renderTurnEmoAndReply(turn) {
   const { cardEl, replyEl, rec, analysis } = turn;
   const w = Math.max(0, Math.min(100, Math.round(Number(botDefaultWeight) || 65)));
@@ -1393,6 +1412,7 @@ function renderTurnEmoAndReply(turn) {
     </details>
     <p class="community-eligibility" data-community-eligibility role="status"></p>`;
   updateCommunityEligibility(turn);
+  liftTurnFeedback(cardEl);
 
   bindVoiceAssessment(cardEl, (value, confirmed) => {
     rec.emotionFeedback = value;
@@ -1691,6 +1711,11 @@ function renderTypedTurnEmoAndReply(turn) {
       ${compactComposition(blended.probs)}
     </div>
     ${blended.mismatch ? rightHeadHtml : ""}
+    <div class="turn-feedback"><b class="turn-feedback-title">回饋這次判讀</b>
+      <div class="va-feedback"><span>情緒判讀符合你的感受嗎？</span><div role="group" aria-label="打字判讀回饋">${[["fits","符合"],["differs","不太符合"],["unsure","說不準"]].map(([v,label])=>`<button type="button" data-emotion-feedback="${v}" aria-pressed="${rec.emotionFeedback===v}">${label}</button>`).join("")}</div>
+      <label class="va-self-report">你當時的感受（選填）<select data-confirmed-emotion><option value="">尚未標註／說不準</option>${EMOS.map(e=>`<option value="${e}" ${rec.confirmedEmotion===e?"selected":""}>${e}</option>`).join("")}</select></label>
+      <small data-feedback-status role="status">${rec.emotionFeedback?"已記錄你的回饋":"比例是候選線索占比，不是準確率。"}</small></div>
+    </div>
     <details class="layout-turn">
       <summary>${icon("kbd")} 查看打字線索</summary>
     <div class="emo-card-head">
@@ -1704,11 +1729,6 @@ function renderTypedTurnEmoAndReply(turn) {
     <details class="layout-turn community-comparison">
       <summary>手寫規則 vs. 共同數據庫</summary>
       <div data-community-comparison>${renderCommunityComparison(turn)}</div>
-    </details>
-    <details class="va-detail"><summary>回饋這次判讀</summary>
-      <div class="va-feedback"><span>情緒判讀符合你的感受嗎？</span><div role="group" aria-label="打字判讀回饋">${[["fits","符合"],["differs","不太符合"],["unsure","說不準"]].map(([v,label])=>`<button type="button" data-emotion-feedback="${v}" aria-pressed="${rec.emotionFeedback===v}">${label}</button>`).join("")}</div>
-      <label class="va-self-report">你當時的感受（選填）<select data-confirmed-emotion><option value="">尚未標註／說不準</option>${EMOS.map(e=>`<option value="${e}" ${rec.confirmedEmotion===e?"selected":""}>${e}</option>`).join("")}</select></label>
-      <small data-feedback-status role="status">${rec.emotionFeedback?"已記錄你的回饋":"比例是候選線索占比，不是準確率。"}</small></div>
     </details>
     <p class="community-eligibility" data-community-eligibility role="status"></p>`;
   updateCommunityEligibility(turn);
