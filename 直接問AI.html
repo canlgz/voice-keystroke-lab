@@ -542,6 +542,22 @@ $("typeSend").onclick = () => {
 };
 resetTyping(false);
 refreshState();
+// 換頁時把課堂代碼帶著走：網址上有 ?room=…（或 cloud=off）就補到這一頁所有站內連結上。
+// 這一頁不碰瀏覽器儲存，所以只照網址帶；其他四頁會自己記住課堂代碼。
+(function () {
+  const sp = new URLSearchParams(location.search);
+  const room = (sp.get("room") || "").trim().slice(0, 24);
+  const off = sp.get("cloud") === "off";
+  if (!room && !off) return;
+  document.querySelectorAll("a[href]").forEach(a => {
+    const m = a.getAttribute("href").match(/^([^:#?\/]+\.html)(?:\?([^#]*))?(#.*)?$/);
+    if (!m) return;
+    const p = new URLSearchParams(m[2] || "");
+    if (room) p.set("room", room);
+    if (off) p.set("cloud", "off");
+    a.setAttribute("href", m[1] + "?" + p.toString() + (m[3] || ""));
+  });
+})();
 </script>
 </body>
 </html>

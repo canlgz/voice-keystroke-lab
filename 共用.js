@@ -1894,8 +1894,46 @@ if (typeof window !== "undefined") (function () {
     try { localStorage.setItem(CLASS_CODE_KEY, clean); } catch (e) {}
     document.querySelectorAll("[data-cloud-room-label]").forEach(el => { el.textContent = clean; });
     syncStatusPill();
+    carryRoomEverywhere();
     return clean;
   }
+
+  // 換頁時把課堂代碼帶著走：站內分頁連結補上 ?room=…（cloud=off 也一起帶），網址列也補上，
+  // 這樣老師和同學在每一頁都看得到自己在哪一堂課；預設代碼不寫進網址。
+  function carryQuery(existing) {
+    const p = new URLSearchParams(existing || "");
+    const room = getClassCode();
+    const defRoom = (cfgDefaults().DEFAULT_CLASS_CODE || "課堂實測").trim();
+    if (room && room !== defRoom) p.set("room", room); else p.delete("room");
+    if (cloudForcedOff) p.set("cloud", "off");
+    return p.toString();
+  }
+  function decorateLink(a) {
+    const raw = a && a.getAttribute && a.getAttribute("href");
+    if (!raw) return;
+    const m = raw.match(/^([^:#?\/]+\.html)(?:\?([^#]*))?(#.*)?$/);
+    if (!m) return;
+    const qs = carryQuery(m[2]);
+    const next = m[1] + (qs ? "?" + qs : "") + (m[3] || "");
+    if (next !== raw) a.setAttribute("href", next);
+  }
+  function carryRoomEverywhere() {
+    document.querySelectorAll("a[href]").forEach(decorateLink);
+    try {
+      const qs = carryQuery(location.search);
+      const next = location.pathname + (qs ? "?" + qs : "") + location.hash;
+      if (next !== location.pathname + location.search + location.hash) history.replaceState(history.state, "", next);
+    } catch (e) {}
+  }
+  const canListen = typeof document !== "undefined" && typeof document.addEventListener === "function";
+  if (canListen) document.addEventListener("DOMContentLoaded", carryRoomEverywhere);
+  // 之後才畫出來的連結（例如「接著到 ④ 小聆」）在滑過、聚焦或點下去時補上
+  if (canListen) ["mouseover", "focusin", "touchstart", "click"].forEach(type => {
+    document.addEventListener(type, e => {
+      const a = e.target && e.target.closest && e.target.closest("a[href]");
+      if (a) decorateLink(a);
+    }, {capture: true, passive: true});
+  });
 
   function genStudentCode() {
     const d1 = 2 + Math.floor(Math.random() * 8);
