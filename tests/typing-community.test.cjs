@@ -329,6 +329,8 @@ test('小聆打字輪次：實際 render 選用共同模型，補標註與說不
  ctx.EMO_META=Object.fromEntries(model.labels.map(e=>[e,{color:'#333'}]));
  ctx.generateLocalChatbotReply=()=>({reply:'測試回覆'});ctx.whoNow=()=>'同學甲';
  ctx.ClassroomCloud={uploadRecord:(kind,record)=>uploads.push({kind,record})};
+ ctx.performance={now:()=>1000};
+ vm.runInContext(html.slice(html.indexOf('const PAUSE_MS ='),html.indexOf('function renderTypedTurnEmoAndReply(')),ctx);
  vm.runInContext(html.slice(html.indexOf('function renderTypedTurnEmoAndReply('),html.indexOf('async function handleTextOnlySend(')),ctx);
  const line={textContent:''},self={value:''},status={textContent:''};
  const buttons=['fits','differs','unsure'].map(value=>({dataset:{emotionFeedback:value},pressed:false,setAttribute(k,v){if(k==='aria-pressed')this.pressed=v==='true';}}));
@@ -339,18 +341,20 @@ test('小聆打字輪次：實際 render 選用共同模型，補標註與說不
   if(s.includes('aria-pressed'))return buttons.find(b=>b.pressed);
  },querySelectorAll:()=>buttons};
  const rules=Object.fromEntries(model.labels.map(e=>[e,e==='平靜自然'?100:0]));
- const turn={modality:'typing',cardEl:card,replyEl:{querySelector:()=>({})},rec:{uid:'live-bot',identity:{participantId:trainingId('anonymous')},text:'今天謝謝同學幫忙',metrics:metric},analysis:{rhythmProbs:rules,rel:{hasValidDwell:true,relSpd:1,relDw:1}}};
+ const turn={modality:'typing',cardEl:card,replyEl:{querySelector:()=>({})},rec:{uid:'live-bot',identity:{participantId:trainingId('anonymous')},text:'今天謝謝同學幫忙',metrics:{...metric,preLatency:1234,maxPauseMs:2400}},analysis:{rhythmProbs:rules,rel:{hasValidDwell:true,relSpd:1,relDw:1}}};
  ctx.renderTypedTurnEmoAndReply(turn);assert.deepEqual(plain(turn.analysis.rhythmProbs),rules);
  assert.match(line.textContent,/不會拿去教小聆/);assert.match(card.innerHTML,/<details class="layout-turn community-comparison">/);
  ctx.activeTypingCommunityModel=model.build(syntheticUsers()).model;
  ctx.renderTypedTurnEmoAndReply(turn);
- assert.deepEqual(plain(turn.analysis.rhythmProbs),model.predict(ctx.activeTypingCommunityModel,metric,metric).probs);
+ assert.deepEqual(plain(turn.analysis.rhythmProbs),model.predict(ctx.activeTypingCommunityModel,turn.rec.metrics,metric).probs);
  assert.deepEqual(plain(turn.analysis.handwrittenProbs),rules);
  self.value='平靜自然';self.onchange();assert.match(line.textContent,/不會拿去教小聆/);
  buttons[2].onclick();assert.match(line.textContent,/不會拿去教小聆/);
  buttons[0].onclick();assert.match(line.textContent,/不會拿去教小聆/);
  assert.equal(uploads.length,3);assert(uploads.every(x=>x.kind==='typing'&&x.record.uid==='live-bot'));
  const saved=JSON.parse(storage.get('bot-measurements-v1'));assert.equal(saved.length,1);
+ assert.match(card.innerHTML,/起手 1.23 秒/);
+ for(const r of [saved[0],...uploads.map(x=>x.record)]) {assert.equal(r.preLatency,1234);assert.equal(r.maxPauseMs,2400);}
  assert.equal(saved[0].msPerChar,300);assert.equal(saved[0].modelVersion,ctx.activeTypingCommunityModel.version);
  assert.equal(saved[0].confirmedEmotion,'平靜自然');
  // 個人基準失效後回到原規則；右欄明確提示，不補比例。

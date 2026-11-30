@@ -47,6 +47,7 @@ function harness() {
   };
   $('mapOverlay').appendChild($('communityMapContent'));
   const ctx = {
+    performance:{now:()=>1000},
     $, document: { createElement: () => new Element(), getElementById: $, addEventListener() {} },
     whoNow: () => '同學', timeNow: () => '12:00', appendChatHtml() {}, mediaRecorder: null,
     botTurns: [], busy: false, aiCfg: {provider:'local'}, sessionTypingSamples: [], typingModelState: {},
@@ -240,10 +241,10 @@ test('v4.20 示範語音的標記隨原輪次保存，搬卡後回饋仍走既�
 test('v4.21 四頁版本、資源與筆數模板一致', () => {
   for (const file of ['index.html','語調情緒解析室.html','打字語氣測試.html','情緒對話機器人.html']) {
     const page = read(file);
-    assert.match(page, /id="verPill"[^>]*>v4\.51<\/span>/);
+    assert.match(page, /id="verPill"[^>]*>v4\.52<\/span>/);
     const assets = [...page.matchAll(/(?:src|href)="([^"]+\.(?:css|js)(?:\?[^"]*)?)"/g)];
     assert(assets.length > 0);
-    for (const [, asset] of assets) assert.match(asset, /\?v=4\.51$/);
-    if (['index.html','語調情緒解析室.html'].includes(file)) assert(page.includes('v4.51 · ${j.count} 筆'));
+    for (const [, asset] of assets) assert.match(asset, /\?v=4\.52$/);
+    if (['index.html','語調情緒解析室.html'].includes(file)) assert(page.includes('v4.52 · ${j.count} 筆'));
   }
 });

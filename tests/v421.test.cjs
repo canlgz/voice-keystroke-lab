@@ -21,6 +21,7 @@ function harness() {
   const stored = new Map(), uploads = [], turns = [];
   const input = {};
   const ctx = {
+    performance:{now:()=>1000},
     document:{addEventListener(){}, getElementById:()=>input}, busy:false, aiCfg:{provider:'local'},
     localStorage:{getItem:k=>stored.get(k), setItem:(k,v)=>stored.set(k,v)},
     TypingCommunityModel:model, whoNow:()=>'同學#R1', timeNow:()=>'12:00',
@@ -304,10 +305,10 @@ test('v4.21 語音示範 20 段逐一比對 v4.20 的五類與十類字面比例
 test('v4.21 四頁版本、快取網址與筆數模板', () => {
   for (const file of ['index.html','語調情緒解析室.html','打字語氣測試.html','情緒對話機器人.html']) {
     const page = read(file);
-    assert.match(page,/id="verPill"[^>]*>v4\.51</);
+    assert.match(page,/id="verPill"[^>]*>v4\.52</);
     for (const [,url] of page.matchAll(/(?:src|href)="([^"]+\.(?:css|js)(?:\?[^"]*)?)"/g)) {
-      assert.match(url,/\?v=4\.51$/);
+      assert.match(url,/\?v=4\.52$/);
     }
-    if (['index.html','語調情緒解析室.html'].includes(file)) assert(page.includes('v4.51 · ${j.count} 筆'));
+    if (['index.html','語調情緒解析室.html'].includes(file)) assert(page.includes('v4.52 · ${j.count} 筆'));
   }
 });

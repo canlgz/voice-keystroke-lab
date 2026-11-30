@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>共同數據庫教出來的小聆</title>
-<link rel="stylesheet" href="共用.css?v=4.51">
-<script src="雲端設定.js?v=4.51"></script>
-<script src="打字共同模型.js?v=4.51"></script>
-<script src="共用.js?v=4.51"></script>
-<script src="打字判讀.js?v=4.51"></script>
-<script src="共同模型.js?v=4.51"></script>
+<link rel="stylesheet" href="共用.css?v=4.52">
+<script src="雲端設定.js?v=4.52"></script>
+<script src="打字共同模型.js?v=4.52"></script>
+<script src="共用.js?v=4.52"></script>
+<script src="打字判讀.js?v=4.52"></script>
+<script src="共同模型.js?v=4.52"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -409,13 +409,13 @@
   .turn-feedback-title { display:block; font-size:14px; color:#315b8a; }
   .turn-feedback .va-feedback { margin-top:4px; padding-top:0; border-top:0; }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.51">
+<link rel="stylesheet" href="編排.css?v=4.52">
 </head>
 <body class="line-page">
 
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">④</span><div class="page-heading-copy"><h1>共同數據庫教出來的小聆</h1><span class="page-subtitle">大家的資料，教會了它什麼？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.51</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.52</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="直接問AI.html"><i data-ic="ear"></i> ⓪ 直接問 AI</a>
     <a href="語調情緒解析室.html"><i data-ic="wave"></i> ① 聲音校準室</a>
@@ -1302,6 +1302,7 @@ function resetBotChat() {
         </div>
       </div>
     </div>`);
+  markTypingReady("replyShownAt");
 }
 
 function compactComposition(probs) {
@@ -1423,7 +1424,7 @@ function renderTurnEmoAndReply(turn) {
   replyEl.className = `msg-row ${localRep.aware ? "aware" : "bot"}`;
   replyEl.querySelector("[data-reply-av]").className = `mini-av ${localRep.aware ? "aware" : ""}`;
   if (!turn.llmReply) {
-    replyEl.querySelector("[data-reply-text]").textContent = localRep.reply;
+    setBotReplyText(replyEl, localRep.reply);
   }
 }
 
@@ -1560,7 +1561,7 @@ async function handleBotAudio(blob, opts = {}) {
       generateLlmReplyIfReady(prep.wavB64, transcript, turn.blended, analysis.rel).then(llmTxt => {
         if (llmTxt) {
           turn.llmReply = llmTxt;
-          replyEl.querySelector("[data-reply-text]").textContent = llmTxt;
+          setBotReplyText(replyEl, llmTxt);
         }
       }).catch(() => {});
     }
@@ -1592,11 +1593,41 @@ async function handleBotAudio(blob, opts = {}) {
 
 // ===== 4B. 打字節奏即時側錄與雙模態渲染 =====
 const PAUSE_MS = 600;
+const MAX_PRE_LATENCY_MS = 20000;
 const IGNORED_KEYS = new Set(["Shift", "Control", "Alt", "Meta", "CapsLock", "Tab", "Escape", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
+const typingReadyTimes = { pageLoadedAt: 0, clearedAt: 0, replyShownAt: 0 };
+// 起手等待只在「同學一直待在輸入框裡」時才算數：點進輸入框的那一刻不能當起點（點了馬上打會被量成起手超快），
+// 中間去按回饋、點別處，等待裡混了別的事，也不採用。
+let typingStartClean = false;
 let typingCapture = createFreshTypingCapture();
 
+function latestTypingReadyAt(times) {
+  return Math.max(0, ...Object.values(times).filter(Number.isFinite));
+}
+
+function markTypingReady(reason, at = performance.now()) {
+  typingReadyTimes[reason] = at;
+  const inp = document.getElementById("manualTextInp");
+  typingStartClean = Boolean(inp) && document.activeElement === inp;
+}
+
+function markFirstTypingInput(at = performance.now()) {
+  if (typingCapture.firstInputAt != null) return;
+  // 在第一個按鍵／組字開始時定案；之後的焦點與回覆不回頭改這一則。
+  typingCapture.firstInputAt = at;
+  typingCapture.startClean = typingStartClean;
+  typingCapture.readyAt = typingStartClean ? latestTypingReadyAt(typingReadyTimes) : null;
+}
+
+function setBotReplyText(replyEl, text) {
+  const el = replyEl.querySelector("[data-reply-text]");
+  if (el.textContent === text) return;
+  el.textContent = text;
+  markTypingReady("replyShownAt");
+}
+
 function createFreshTypingCapture() {
-  return { startedAt: 0, keys: [], activeDown: new Map(), snaps: [], isComposing: false, lastCompEnd: 0, pasted: false };
+  return { firstInputAt: null, readyAt: null, startClean: null, startedAt: 0, keys: [], activeDown: new Map(), snaps: [], isComposing: false, lastCompEnd: 0, pasted: false };
 }
 
 function resetTypingCapture() {
@@ -1621,11 +1652,14 @@ function extractLiveTypingMetrics(cap, typedText) {
 
   const dwells = keys.filter(k => k.up != null && k.up >= k.down).map(k => Math.min(2000, Math.max(10, k.up - k.down)));
   const dds = [];
-  let pauseCount = 0;
+  let pauseCount = 0, maxPauseMs = 0;
   for (let i = 1; i < keys.length; i++) {
     const dd = keys[i].down - keys[i - 1].down;
     if (dd >= 0 && dd < 15000) dds.push(dd);
-    if (dd >= PAUSE_MS) pauseCount++;
+    if (dd >= PAUSE_MS) {
+      pauseCount++;
+      maxPauseMs = Math.max(maxPauseMs, dd);
+    }
   }
   const avgNum = arr => arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null;
   const sdNum = arr => {
@@ -1641,10 +1675,21 @@ function extractLiveTypingMetrics(cap, typedText) {
   const delRatio = (delCount / keys.length) * 100;
   const msPerChar = totalMs / chars;
   const pausePer10 = (pauseCount / chars) * 10;
+  const extra = {};
+  // 和卡片既有的 isPasted／isShort 相同：線索不足就不提供這兩項。
+  if (!cap.pasted && keys.length >= 8 && chars > 3) {
+    extra.maxPauseMs = maxPauseMs;
+    if (cap.startClean === false) extra.preLatencyOmitted = "起手前點過別處，未採用";
+    else if (Number.isFinite(cap.firstInputAt) && Number.isFinite(cap.readyAt)) {
+      const wait = cap.firstInputAt - cap.readyAt;
+      if (wait > MAX_PRE_LATENCY_MS) extra.preLatencyOmitted = "起手等待超過 20 秒，未採用";
+      else if (wait >= 0) extra.preLatency = Math.round(wait);
+    }
+  }
 
   return {
     charCount: chars, keyCount: keys.length, totalMs, msPerChar, meanDwell, meanDD,
-    rhythmCV, pauseCount, pausePer10, delCount, delRatio, pasted: Boolean(cap.pasted)
+    rhythmCV, pauseCount, pausePer10, delCount, delRatio, pasted: Boolean(cap.pasted), ...extra
   };
 }
 
@@ -1690,6 +1735,7 @@ function renderTypedTurnEmoAndReply(turn) {
     metaParts.push(`${Math.round(m.msPerChar)}ms/字`);
     metaParts.push(`頓 ${m.pauseCount}`);
     metaParts.push(`刪 ${Math.round(m.delRatio)}%`);
+    if (Number.isFinite(m.preLatency)) metaParts.push(`起手 ${(m.preLatency / 1000).toFixed(2)} 秒`);
   }
   const rightHeadHtml = blended.mismatch
     ? `<span class="emo-conflict-pill">節奏與字面反差</span>`
@@ -1749,7 +1795,7 @@ function renderTypedTurnEmoAndReply(turn) {
   replyEl.className = `msg-row ${rep.aware ? "aware" : "bot"}`;
   replyEl.querySelector("[data-reply-av]").className = `mini-av ${rep.aware ? "aware" : ""}`;
   if (!turn.llmReply) {
-    replyEl.querySelector("[data-reply-text]").textContent = rep.reply;
+    setBotReplyText(replyEl, rep.reply);
   }
 }
 
@@ -1759,6 +1805,7 @@ async function handleTextOnlySend(text) {
   busy = true;
   const metrics = extractLiveTypingMetrics(typingCapture, clean);
   $("manualTextInp").value = "";
+  markTypingReady("clearedAt");
   resetTypingCapture();
   const stamp = timeNow();
 
@@ -1803,7 +1850,7 @@ async function handleTextOnlySend(text) {
     generateLlmReplyIfReady(null, clean, estimate, null).then(llmTxt => {
       if (llmTxt && !turn.blended.uncertain && turn.blended.topEmo === estimate.topEmo && turn.blended.mismatch === estimate.mismatch) {
         turn.llmReply = llmTxt;
-        replyEl.querySelector("[data-reply-text]").textContent = llmTxt;
+        setBotReplyText(replyEl, llmTxt);
       }
     }).catch(() => {});
   }
@@ -2246,13 +2293,20 @@ $("uploadInput").onchange = async e => {
 };
 
 const manualInp = $("manualTextInp");
-manualInp.addEventListener("compositionstart", () => { typingCapture.isComposing = true; });
+manualInp.addEventListener("focus", () => { typingStartClean = false; });
+manualInp.addEventListener("blur", () => { typingStartClean = false; });
+manualInp.addEventListener("compositionstart", () => {
+  markFirstTypingInput();
+  typingCapture.isComposing = true;
+});
 manualInp.addEventListener("compositionend", () => { typingCapture.isComposing = false; typingCapture.lastCompEnd = performance.now(); });
 manualInp.addEventListener("paste", e => {
   const txt = e.clipboardData?.getData("text") || "";
   if (txt.length > 1) typingCapture.pasted = true;
 });
 manualInp.addEventListener("keydown", e => {
+  // Enter 選字、keyCode 229 也先留下第一個輸入時刻，再套用原本的按鍵規則；單按 Shift、方向鍵這類不算開始打字。
+  if (!IGNORED_KEYS.has(e.key)) markFirstTypingInput();
   if (e.key === "Enter") {
     const justCommitted = (performance.now() - typingCapture.lastCompEnd) < 120;
     if (e.isComposing || typingCapture.isComposing || e.keyCode === 229 || justCommitted) return;
@@ -2299,6 +2353,8 @@ ClassroomCloud.mountHeaderCloudUI();
 updateHeaderSub();
 updateDeviceDataNote();
 resetBotChat();
+if (document.readyState === "complete") markTypingReady("pageLoadedAt");
+else window.addEventListener("load", () => markTypingReady("pageLoadedAt"), { once: true });
 VoiceCore.autoUpgradeFileOrigin();
 VoiceCore.probeLocalStt();
 VoiceCore.initMicPermissionWatcher(() => { updateMicReadyUI(); resetMicButtonUI(); });

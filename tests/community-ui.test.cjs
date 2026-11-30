@@ -195,7 +195,7 @@ function pageHarness() {
   const element = () => ({ textContent: '', innerHTML: '', hidden: false, className: '', getBoundingClientRect: () => ({ width: 320 }) });
   const $ = id => { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); };
   const localStorage = { getItem: k => storage.get(k) || null, setItem: (k, v) => storage.set(k, v) };
-  const scope = { document: { addEventListener() {}, getElementById: $ }, navigator: {}, localStorage, sessionStorage: localStorage,
+  const scope = { performance:{now:()=>1000}, document: { addEventListener() {}, getElementById: $ }, navigator: {}, localStorage, sessionStorage: localStorage,
     CommunityModel, TypingCommunityModel: require('../打字共同模型.js'), console, $, botTurns: [], botDefaultWeight: 65, whoNow: () => '同學',
     EMOS: CommunityModel.labels, EMO_META: Object.fromEntries(CommunityModel.labels.map(e => [e, { color: '#333' }])),
     generateLocalChatbotReply: () => ({ reply: '離線測試回覆', aware: false }),
@@ -203,6 +203,7 @@ function pageHarness() {
   scope.window = scope; vm.createContext(scope);
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../共用.js'), 'utf8').split('// ===== 課堂雲端收集器')[0], scope);
   vm.runInContext(html.slice(html.indexOf('function compactComposition('), html.indexOf('async function handleBotAudio(')), scope);
+  vm.runInContext(html.slice(html.indexOf('const PAUSE_MS ='), html.indexOf('function extractLiveTypingMetrics(')), scope);
   vm.runInContext(html.slice(html.indexOf('window.activeCommunityModel = null;'), html.indexOf('$("refreshCommunityBtn").onclick')), scope);
   const eligibility = element(), selfReport = { value: '' }, feedbackStatus = element(), comparison = element();
   const buttons = ['fits', 'differs', 'unsure'].map(value => ({ dataset: { emotionFeedback: value }, pressed: false,
