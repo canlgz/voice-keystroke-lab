@@ -1190,20 +1190,23 @@ if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded
   // 語速＝比校準快或慢（2 的幾次方）；起伏＝比校準多或少幾個半音；尖亮＝高頻比低頻多幾 dB（緊繃變尖、氣音變悶）；
   // 停頓＝句中停頓佔的比例，短句一口氣念完沒有停頓時不看這一項（沒停頓不代表不是嘲諷或委屈）。
   // 校準綁同一支麥克風，所以可以比音量；校準沒有存某一項（舊資料）時不看那一項。
+  // 2026-11-30 晚上用老師 22 句真人錄音對過一次：真人演嘲諷時音高常常是變高、聲音變悶、停頓變多，
+  // 和假人聲（壓低放慢）相反；委屈也不一定壓低。所以嘲諷、委屈的音高放在中間，主要靠變悶和停頓；
+  // 短句的語速量得不穩，比重放得很輕。只有一個人的資料，課後要用全班真人資料再對一次。
   const VOICE_PROTOTYPES = {
-    "真心開心": { pitch: 2.2, loud: 1.5, rate: 0.12, span: 1.2, tilt: 0.8, pause: 0.04 },
-    "平靜自然": { pitch: 0, loud: 0, rate: 0, span: 0, tilt: 0, pause: 0.04 },
-    "冷淡嘲諷": { pitch: -0.7, loud: -0.8, rate: -0.22, span: -0.8, tilt: -0.5, pause: 0.16 },
-    "激動生氣": { pitch: 1.4, loud: 2.8, rate: 0.12, span: 0.5, tilt: 2.5, pause: 0.04 },
-    "放棄委屈": { pitch: -1.8, loud: -2.5, rate: -0.18, span: -1.0, tilt: -2.0, pause: 0.16 }
+    "真心開心": { pitch: 2.5, loud: 2.2, rate: 0.12, span: 1.2, tilt: 0, pause: 0.05 },
+    "平靜自然": { pitch: 0, loud: 0, rate: 0, span: -0.3, tilt: -0.2, pause: 0.06 },
+    "冷淡嘲諷": { pitch: 0.6, loud: 0.2, rate: -0.08, span: 0.5, tilt: -1.2, pause: 0.22 },
+    "激動生氣": { pitch: 2.0, loud: 3.8, rate: 0.1, span: 1, tilt: 0.8, pause: 0.06 },
+    "放棄委屈": { pitch: -0.5, loud: -1.5, rate: -0.05, span: -1, tilt: -0.9, pause: 0.22 }
   };
-  const VOICE_PROTOTYPE_SCALE = { pitch: 1.7, loud: 3.2, rate: 0.4, span: 4, tilt: 3, pause: 0.14 };
+  const VOICE_PROTOTYPE_SCALE = { pitch: 1.7, loud: 3.0, rate: 0.6, span: 4, tilt: 2.2, pause: 0.14 };
   const VOICE_SHARPNESS = 0.5;
   // 停頓比例低於這個值，就當作「一口氣念完」，不拿停頓來比。
   const VOICE_PAUSE_FLOOR = 0.08;
-  // 自己校正過的句子：只學「這個人的短句整體比校準偏多少」，五種典型樣子一起平移、彼此的間距不變。
-  // （試過讓單一語氣各自往本人的聲音靠，句數少時反而弄亂順序，所以不做。）每種語氣最多看最近幾句。
-  const VOICE_SHIFT_PRIOR = 1.5, VOICE_PERSONAL_MAX = 5;
+  // 自己校正過的句子：先學「這個人的短句整體比校準偏多少」，五種典型樣子一起平移（份量 VOICE_SHIFT_PRIOR）；
+  // 再讓被校正的那一種語氣往本人的聲音靠一點（份量 VOICE_CLASS_PRIOR）。真人資料上主要是前者有用。每種語氣最多看最近幾句。
+  const VOICE_SHIFT_PRIOR = 1.5, VOICE_CLASS_PRIOR = 2, VOICE_PERSONAL_MAX = 5;
   const VOICE_CUE_LIMIT = { pitch: 6, loud: 10, rate: 1, span: 8, tilt: 8 };
   function voiceCues(ac, baseline) {
     const lim = (k, v) => Math.max(-VOICE_CUE_LIMIT[k], Math.min(VOICE_CUE_LIMIT[k], v));
@@ -1240,7 +1243,10 @@ if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded
       shift[k] = sum / (VOICE_SHIFT_PRIOR + weight);
     }
     const protos = Object.fromEntries(Object.entries(VOICE_PROTOTYPES).map(([emo, proto]) =>
-      [emo, Object.fromEntries(Object.keys(proto).map(k => [k, proto[k] + shift[k]]))]));
+      [emo, Object.fromEntries(Object.keys(proto).map(k => {
+        const vals = mine[emo].map(c => c[k]).filter(Number.isFinite), shifted = proto[k] + shift[k];
+        return [k, (VOICE_CLASS_PRIOR * shifted + vals.reduce((x, y) => x + y, 0)) / (VOICE_CLASS_PRIOR + vals.length)];
+      }))]));
     return { protos, used };
   }
   // 從這台裝置的紀錄挑出可以拿來微調的句子：同一個人、同一次校準之後的現場錄音，而且本人明確校正過。
@@ -1320,10 +1326,9 @@ if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded
       : Object.fromEntries(Object.keys(raw5).map(k => [k, 20]));
     // 十類：每一組把八成給最典型的那一種，其餘分給同組的另外幾種。
     // 以前是組內平分，平靜只有一種不用分，結果別組明明比較像，拆開後卻輸給平靜。
-    // 十類不看本人校正過的句子（① 是認識自己聲音的地方，不拿校正來改答案）。
     let calibrated10 = null;
     if (valid && baseline) {
-      const p = prototypeEmo5(ac, baseline);
+      const p = prototypeEmo5(ac, baseline, opts.personal);
       calibrated10 = {
         "喜悅興奮": p["真心開心"] * 0.8, "真誠溫暖": p["真心開心"] * 0.2,
         "平靜中性": p["平靜自然"] * 0.8,

@@ -82,9 +82,9 @@ test('短句沒有停頓也認得出嘲諷與委屈：拖長變慢算線索，�
  const at=st=>({meanF0:base.meanF0*2**(st/12),medianF0:base.medianF0*2**(st/12)});
  const neutral=v.scoreContinuousProsody({...base,pauseRatioPct:0},{baseline:base});
  assert.equal(top(neutral),'平靜自然');
- // 沒有停頓：平平拖長 → 嘲諷；低、小聲、悶、慢 → 委屈。
- const drawl=v.scoreContinuousProsody({...base,...at(-0.5),pauseRatioPct:0,sylPerSec:base.sylPerSec*0.75,semitones:base.semitones-1},{baseline:base});
- const sigh=v.scoreContinuousProsody({...base,...at(-2),pauseRatioPct:0,sylPerSec:base.sylPerSec*0.85,rawMeanDb:base.rawMeanDb-3,hfTiltDb:base.hfTiltDb-2},{baseline:base});
+ // 沒有停頓：聲音變悶、稍微拖長 → 嘲諷；低、小聲、悶、慢 → 委屈。
+ const drawl=v.scoreContinuousProsody({...base,...at(0.6),pauseRatioPct:0,sylPerSec:base.sylPerSec*0.9,semitones:base.semitones+0.5,hfTiltDb:base.hfTiltDb-2},{baseline:base});
+ const sigh=v.scoreContinuousProsody({...base,...at(-1.5),pauseRatioPct:0,sylPerSec:base.sylPerSec*0.9,rawMeanDb:base.rawMeanDb-3,semitones:base.semitones-1.5,hfTiltDb:base.hfTiltDb-1.5},{baseline:base});
  assert.equal(top(drawl),'冷淡嘲諷');assert.equal(top(sigh),'放棄委屈');
  assert(lowered(drawl)>lowered(neutral));
  // 停頓比例很低時不拿停頓來比：0% 和 6% 結果一樣。
@@ -109,8 +109,8 @@ test('自己校正過的句子只會讓五種典型樣子一起平移，而且�
  // 平移之後，比他的短句再低一截的句子仍然認得出委屈（間距沒有被弄亂）。
  const low=v.scoreContinuousProsody({...base,...at(0),rawMeanDb:base.rawMeanDb-3,hfTiltDb:base.hfTiltDb-2,sylPerSec:base.sylPerSec*0.85},{baseline:base,personal});
  assert.equal(top(low),'放棄委屈');
- // 十類不受個人校正影響。
- assert.deepEqual(plain(after.emo10),plain(before.emo10));
+ // 十類（① 聲音校準室）也跟著本人校正過的句子平移。
+ assert.equal(after.top10,'平靜中性');assert.notEqual(before.top10,'平靜中性');
 });
 test('microphone rerecord advice is pure and names the actual quality problem in Traditional Chinese',()=>{
  for(const [change,reason] of [
