@@ -25,7 +25,7 @@ function parse(markup) {
   return {nodes,attr,hook,cls,within};
 }
 
-test('v4.42 結論列、基準小字、兩欄主區、下一步與頁尾依序排列，沒有摺疊區',()=>{
+test('v4.43 結論列、基準小字、兩欄主區、下一步與頁尾依序排列，沒有摺疊區',()=>{
   const markup=Flow.analysis(rec), d=parse(markup);
   const header=d.cls('chat-analysis-header'), conclusion=d.cls('chat-conclusion-row'), main=d.cls('chat-analysis-main'), next=d.cls('chat-next');
   assert.equal(d.nodes.filter(n=>n.tag==='details').length,0);
@@ -39,7 +39,7 @@ test('v4.42 結論列、基準小字、兩欄主區、下一步與頁尾依序�
   assert.doesNotMatch(markup,/chat-advanced|<details|<summary/);
 });
 
-test('v4.42 原有掛勾保留，貼切度緊接主角回覆，基準摘要同列、採用與進度在頁尾',()=>{
+test('v4.43 原有掛勾保留，貼切度緊接主角回覆，基準摘要同列、採用與進度在頁尾',()=>{
   const d=parse(Flow.analysis({...rec,lexicalText:'同學說得真好'})), footer=d.cls('chat-analysis-footer'),main=d.cls('chat-analysis-main');
   for(const hook of ['data-turn-range','data-reset-weight','data-edit-correction','data-turn-lexical','data-turn-lex-edit','data-fit','data-next-tone','data-next-scene','data-mix-table','data-mix-note','data-aware-reply','data-literal-reply','data-confirmed-reply','data-conclusion','data-baseline-comparison','data-community-eligibility','data-voice-community-progress','data-evidence','data-save-status']) assert(d.hook(hook),hook);
   for(const hook of ['data-turn-range','data-reset-weight','data-mix-table','data-mix-note','data-aware-reply','data-literal-reply','data-confirmed-reply']) assert(d.within(d.hook(hook),main),hook);
@@ -107,7 +107,7 @@ test('v4.37 已有雲端事件仍會更新主區標記與頁尾的完整狀態',
   assert.equal(nodes[2].hidden,true);
 });
 
-test('v4.42 合併說明最多四行，聚焦或點擊可展開，保留整列容器寬度與頁尾分隔',()=>{
+test('v4.43 合併說明最多四行，聚焦或點擊可展開，保留整列容器寬度與頁尾分隔',()=>{
   const css=read('話中有話流程.css'), page=read('index.html');
   assert.match(css,/\.msg-row\.me:has\(\[data-chat-analysis\]\) \{ width:100%; \}/);
   assert.match(css,/\[data-mix-note\] \{[^}]*-webkit-line-clamp:4;[^}]*overflow:hidden/);
