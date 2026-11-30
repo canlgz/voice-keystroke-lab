@@ -46,7 +46,7 @@ for(const file of ['index.html','語調情緒解析室.html']) test(`${file}：�
   for (const invalid of [null,{...base,featureVersion:'old'},{...base,meanF0:50},{...base,sylPerSec:0}]) {
     scope.VoiceCore.getVoiceBaseline=()=>invalid;
     await scope.toggleMic();assert.equal(acquired,0);assert(get('calRecBtn').focused);assert(get('calBar').scrolled);
-    assert.match(get(file==='index.html'?'dockErr':'calError').textContent,/先.*第 1 步.*校準/);
+    assert.match(get(file==='index.html'?'dockErr':'calError').textContent,file==='index.html'?/先到「① 聲音校準室」.*校準.*再回來錄音/:/先.*第 1 步.*校準/);
   }
   scope.VoiceCore.getVoiceBaseline=()=>base;
   get("selfTag").value="喜悅興奮";

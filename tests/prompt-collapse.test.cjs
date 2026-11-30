@@ -84,17 +84,17 @@ test('示範／上傳不需校正，直接收成提詞列；多筆現場錄音�
   assert.equal(get('promptToggleBtn')['aria-expanded'],'false');
 });
 
-test('已校準預設收合台詞；未校準、重設或校準中自動展開',()=>{
+test('② 只顯示有沒有校準，並帶同學到 ① 校準：已校準、未校準、換麥克風三種說法',()=>{
   const {scope:s,get}=harness();
   s.VoiceCore.getVoiceBaseline=()=>({valid:true,meanF0:170,rawMeanDb:-22});
-  s.renderCalUI();assert.equal(get('calScriptFold').open,false);
-  assert.match(get('calTxt').textContent,/✓ 已校準.*170Hz/);
-  assert.equal(get('calRecBtn').textContent,'重測');assert.equal(get('calResetBtn').hidden,false);
-  s.calBusy=true;s.renderCalUI();
-  assert.equal(get('calScriptFold').open,true);
-  s.calBusy=false;s.VoiceCore.getVoiceBaseline=()=>null;s.renderCalUI();
-  assert.equal(get('calScriptFold').open,true);assert.equal(get('calResetBtn').hidden,true);
-  assert.equal(get('calRecBtn').textContent,'開始 10 秒校準');
+  s.renderCalUI();
+  assert.match(get('calTxt').textContent,/✓ 已校準.*170Hz.*① 和 ② 共用/);
+  assert.equal(get('calRecBtn').textContent,'到 ① 重新校準');
+  s.VoiceCore.getVoiceBaseline=()=>null;s.renderCalUI();
+  assert.match(get('calTxt').textContent,/還沒校準.*① 聲音校準室/);
+  assert.equal(get('calRecBtn').textContent,'到 ① 校準');
+  s.VoiceCore.voiceBaselineMicChanged=()=>true;s.renderCalUI();
+  assert.match(get('calTxt').textContent,/換了麥克風.*① 聲音校準室/);
 });
 
 test('實際三選一與 index callback 串接：未選心情不能完成不對，保存後才可錄下一句',()=>{

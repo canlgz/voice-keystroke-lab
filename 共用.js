@@ -1822,7 +1822,11 @@ function renderVoiceJourney(bar, stage, calibrated) {
 function requireVoiceCalibration(inputMode, who, errorEl, options = {}) {
   if (inputMode !== "microphone" || VoiceCore.hasPersonalVoiceBaseline(VoiceCore.getVoiceBaseline(who))) return true;
   const micChanged = VoiceCore.voiceBaselineMicChanged?.(who);
-  errorEl.textContent = micChanged
+  // ② 沒有自己的校準入口：一律請同學到 ① 聲音校準室校準（①② 共用同一份）。
+  errorEl.textContent = options.calibrateAt
+    ? (micChanged ? `你換了麥克風，原本的校準是用另一支錄的。請到「${options.calibrateAt}」用現在這支重新校準，再回來錄音。`
+      : `還沒校準：請先到「${options.calibrateAt}」做 10 秒校準，再回來錄音。`)
+    : micChanged
     ? `${options.address === "self" ? "你" : "同學，你"}換了麥克風，原本的校準是用另一支錄的。請用現在這支重新校準 10 秒，再錄音。`
     : options.address === "self" ? "請先完成第 1 步：校準自己的聲音，再開始錄音。" : "同學，這個代稱還沒有合格的個人平靜基準。請先在校準列按「10秒校準」，再開始錄音。";
   errorEl.style.display = "block";

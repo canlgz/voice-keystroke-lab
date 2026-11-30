@@ -34,7 +34,11 @@ test('四頁共用三句中性台詞，單一 h1、步驟徽章、副標及統�
     assert(!html.includes(['心情','錄音站'].join('')));
     assert.doesNotMatch(html,/6\s*秒|六秒/);
   }
-  for(const file of pages.slice(0,2)) {
+  // 校準只在 ① 做：② 沒有自己的校準錄音與台詞，只有帶去 ① 的連結。
+  const chat=read('index.html');
+  assert.doesNotMatch(chat,/runQuickCalibration|data-calibration-script|calResetBtn/);
+  assert.match(chat,/<a class="cal-btn" id="calRecBtn" href="語調情緒解析室\.html"/);
+  for(const file of pages.slice(0,1)) {
     const html=read(file);assert.match(html,/data-calibration-script/);
     assert.match(html,/VoiceCore\.renderCalibrationScript\(/);
     assert.match(html,/left = VoiceCore\.CAL_DURATION_SEC/);
@@ -74,7 +78,7 @@ test('話中有話實驗：四段提詞依序顯示，情境只留名稱與對�
   assert.match(html,/\$\("cueContext"\)\.textContent = sc\.name/);
   assert.match(html,/\$\("cueOpening"\)\.textContent = `「\$\{sc\.opening\}」`/);
 });
-for(const file of pages.slice(0,2)) test(`${file}：執行實際校準 handler，倒數十次、顯示三句且保存成功`,async()=>{
+for(const file of pages.slice(0,1)) test(`${file}：執行實際校準 handler，倒數十次、顯示三句且保存成功`,async()=>{
   const {scope,v}=harness();
   const elements=new Map();
   const get=id=>{

@@ -357,20 +357,15 @@ if (/^https?:$/.test(location.protocol) && !/index\.html$/.test(location.pathnam
         <button type="button" class="reset-btn" id="resetChatBtn">重開對話</button>
       </div>
 
-      <!-- 五步導引保留聊天主舞台，校準在對話上方。 -->
+      <!-- 校準只在 ① 聲音校準室做；這裡只顯示有沒有校準，並帶同學過去。 -->
       <div class="vflow-bar" id="chatStepBar" aria-label="話中有話實驗流程"></div>
       <div class="cal-bar" id="calBar">
         <div class="cal-top">
-          <span class="cal-txt" id="calTxt">① 請先完成個人平靜校準</span>
+          <span class="cal-txt" id="calTxt">① 還沒校準：請先到「① 聲音校準室」做 10 秒校準</span>
           <span class="cal-acts">
-            <button type="button" class="cal-btn" id="calRecBtn" title="用平常聲音連續念完下面三句，約 10 秒建立個人基準；換裝置後請重新校準">開始 10 秒校準</button>
-            <button type="button" class="cal-btn" id="calResetBtn" hidden>重設</button>
+            <a class="cal-btn" id="calRecBtn" href="語調情緒解析室.html" title="校準只要做一次，① 和 ② 共用同一份；換麥克風、換裝置或想重做時，一律到 ① 聲音校準室">到 ① 校準</a>
           </span>
         </div>
-        <details class="cal-script-fold" id="calScriptFold" open>
-          <summary>看校準台詞</summary>
-          <div class="cal-script" id="calScriptHint" data-calibration-script></div>
-        </details>
       </div>
 
       <div class="chat-feed" id="chatFeed" aria-live="polite"></div>
@@ -1128,7 +1123,7 @@ function updateActingTip() {
   if (!mediaRecorder || mediaRecorder.state !== "recording") {
     $("dockStatus").textContent = pendingCorrections.size
       ? "④ 請先在上方完成自己的校正，再錄下一句。"
-      : !VoiceCore.hasPersonalVoiceBaseline(VoiceCore.getVoiceBaseline(whoNow())) ? "① 請先在上方完成校準，不用演。"
+      : !VoiceCore.hasPersonalVoiceBaseline(VoiceCore.getVoiceBaseline(whoNow())) ? "① 請先到「① 聲音校準室」完成校準，再回來錄音。"
       : !pickedEmo ? "② 還沒選語氣：請選這次想表達的語氣，再開始錄音。" : "③ 語氣已選好，看著台詞錄下完整句子。";
   }
   renderPresetList();
@@ -1159,27 +1154,21 @@ function setPickedEmo(emo) {
 }
 
 function renderCalUI() {
-  const bar = $("calBar"), txt = $("calTxt"), btn = $("calRecBtn"), rst = $("calResetBtn"), hint = $("calScriptHint");
-  if (!bar) return;
-  bar.classList.remove("rec-active");
+  const bar = $("calBar"), txt = $("calTxt"), btn = $("calRecBtn");
+  if (!bar || !txt) return;
   const base = VoiceCore.getVoiceBaseline(whoNow());
-  renderChatStepBar();
-  // 還沒校準也可以先聽示範：看示範／上傳的分析時，先把三句校準台詞收起來，不擋住對話；按「錄下一句」再展開。
+  // 還沒校準也可以先聽示範；自己錄音前要先到 ① 校準。
   const viewingExample = Boolean(syncPromptCorrection.justCorrected && CalibrationFlow.example(syncPromptCorrection.record));
-  if ($("calScriptFold")) $("calScriptFold").open = calBusy || (!VoiceCore.hasPersonalVoiceBaseline(base) && !viewingExample);
   if (VoiceCore.hasPersonalVoiceBaseline(base)) {
     bar.className = "cal-bar ok";
-    txt.textContent = `✓ 已校準｜平常音高 ${base.meanF0}Hz`;
-    if (btn) btn.textContent = "重測";
-    if (hint) hint.innerHTML = VoiceCore.renderCalibrationScript("已沿用自己的個人基準；換裝置才需要重新校準。", {address:"self"});
-    rst.hidden = false;
+    txt.textContent = `✓ 已校準｜平常音高 ${base.meanF0}Hz（① 和 ② 共用同一份校準）`;
+    if (btn) btn.textContent = "到 ① 重新校準";
   } else {
     bar.className = "cal-bar";
-    txt.textContent = viewingExample ? "示範可以先聽；要自己錄音時，再做 10 秒校準"
-      : VoiceCore.voiceBaselineMicChanged?.(whoNow()) ? "① 換了麥克風：請用現在這支重新校準" : "① 請先完成個人平靜校準";
-    if (btn) btn.textContent = "開始 10 秒校準";
-    if (hint) hint.innerHTML = VoiceCore.renderCalibrationScript(undefined, {address:"self"});
-    rst.hidden = true;
+    txt.textContent = viewingExample ? "示範可以先聽；要自己錄音時，請先到「① 聲音校準室」做 10 秒校準"
+      : VoiceCore.voiceBaselineMicChanged?.(whoNow()) ? "① 換了麥克風：請到「① 聲音校準室」用現在這支重新校準"
+      : "① 還沒校準：請先到「① 聲音校準室」做 10 秒校準";
+    if (btn) btn.textContent = "到 ① 校準";
   }
 }
 
@@ -1254,7 +1243,7 @@ function appendChatHtml(html) {
   return el;
 }
 
-const IDLE_STATUS = "你先完成個人校準，再選心情錄音；判讀出來後，請親自校正。";
+const IDLE_STATUS = "先在「① 聲音校準室」校準一次，再回來選心情錄音；判讀出來後，請親自校正。";
 
 function syncWaveCanvas(c) {
   const dpr = window.devicePixelRatio || 1;
@@ -1362,7 +1351,7 @@ async function toggleMic() {
     mediaRecorder.stop();
     return;
   }
-  if (!requireVoiceCalibration("microphone", whoNow(), $("dockErr"), {address:"self"})) return;
+  if (!requireVoiceCalibration("microphone", whoNow(), $("dockErr"), {address:"self", calibrateAt:"① 聲音校準室"})) return;
   if (pendingCorrections.size) { focusChatStage(4, $("chatFeed").querySelector("[data-awaiting-correction]")); return; }
   if (!EMOS.includes(pickedEmo)) {
     $("dockErr").textContent = "還沒選這次要用的語氣，請先完成第 2 步。";
@@ -1388,7 +1377,7 @@ async function toggleMic() {
       resetMicButtonUI();
       $("dockStatus").textContent = IDLE_STATUS;
       renderCalUI();
-      requireVoiceCalibration("microphone", whoNow(), $("dockErr"), {address:"self"});
+      requireVoiceCalibration("microphone", whoNow(), $("dockErr"), {address:"self", calibrateAt:"① 聲音校準室"});
       return;
     }
     if (recCancelled || currentView !== "chat") {
@@ -1453,68 +1442,8 @@ async function toggleMic() {
   }
 }
 
-let calBusy = false;
-async function runQuickCalibration() {
-  if (busy || calBusy || micPending || mediaRecorder?.state === "recording" || pendingCorrections.size) return;
-  calBusy = true;
-  renderChatStepBar();
-  $("calScriptFold").open = true;
-  promptsCollapsed = false;
-  renderPromptDock();
-  const btn = $("calRecBtn"), txt = $("calTxt"), bar = $("calBar"), hint = $("calScriptHint");
-  btn.disabled = true;
-  btn.classList.add("rec");
-  if (bar) bar.classList.add("rec-active");
-  $("scriptCueBox").closest(".acting-dock").classList.add("calibrating");
-  txt.textContent = "準備麥克風…";
-  if (hint) hint.innerHTML = VoiceCore.renderCalibrationScript("準備連續念完三句，約 10 秒。", {address:"self"});
-  if ($("scriptCueBox")) $("scriptCueBox").classList.add("rec-live");
-  if ($("cueBadge")) $("cueBadge").textContent = "10秒個人聲音校準中";
-  if ($("cueQuote")) $("cueQuote").innerHTML = VoiceCore.renderCalibrationScript(undefined, {address:"self"});
-  if ($("cueSub")) $("cueSub").textContent = voiceAddress(VoiceCore.CAL_INSTRUCTION, {address:"self"});
-  try {
-    const stream = await VoiceCore.getWarmMicStream();
-    updateMicReadyUI();
-    const chunks = [];
-    const mr = new MediaRecorder(stream);
-    mr.ondataavailable = e => { if (e.data?.size > 0) chunks.push(e.data); };
-    const stopped = new Promise(res => { mr.onstop = res; });
-    mr.start();
-    for (let left = VoiceCore.CAL_DURATION_SEC; left >= 1; left--) {
-      txt.textContent = `校準收音中… 剩 ${left} 秒`;
-
-      if ($("cueBadge")) $("cueBadge").textContent = `10秒個人聲音校準中（剩 ${left} 秒）`;
-      await new Promise(r => setTimeout(r, 1000));
-    }
-    mr.stop();
-    await stopped;
-    VoiceCore.pauseWarmMic();
-    const blob = new Blob(chunks, { type: mr.mimeType || "audio/webm" });
-    const actx = new (window.AudioContext || window.webkitAudioContext)();
-    try {
-      const audioBuf = await actx.decodeAudioData(await blob.arrayBuffer());
-      const prep = VoiceCore.prepareAudioForAI(audioBuf, 24000);
-      const ac = measureAudioAcoustics(prep.trimmedSamples, prep.sr, prep.rawMetrics);
-      const ref16k = VoiceCore.encodeWavBase64FromFloat(prep.trimmedSamples, prep.sr, 16000);
-      VoiceCore.saveVoiceBaseline(whoNow(), ac, ref16k);
-    } finally {
-      actx.close().catch(() => {});
-    }
-  } catch (e) {
-    $("dockErr").textContent = "校準沒有完成：" + VoiceCore.micErrorText(e);
-    $("dockErr").style.display = "block";
-  } finally {
-    btn.disabled = false;
-    btn.classList.remove("rec");
-    if (bar) bar.classList.remove("rec-active");
-    $("scriptCueBox").closest(".acting-dock").classList.remove("calibrating");
-    if ($("scriptCueBox")) $("scriptCueBox").classList.remove("rec-live");
-    calBusy = false;
-    renderCalUI();
-    renderPromptDock();
-    updateActingTip();
-  }
-}
+// 校準錄音只在 ① 聲音校準室；這個旗標保留給既有的判斷式，② 不會再進入校準狀態。
+const calBusy = false;
 
 function startNextChatLine(changeScene = false) {
   if (busy || calBusy || pendingCorrections.size) return;
@@ -2181,8 +2110,6 @@ $("cloudPullBtn").onclick = async () => {
     msgEl.textContent = `同步失敗：${e.message}`;
   }
 };
-$("calRecBtn").onclick = runQuickCalibration;
-$("calResetBtn").onclick = () => { VoiceCore.clearVoiceBaseline(whoNow()); renderCalUI(); };
 
 $("emoPickBar").onclick = e => {
   const b = e.target.closest(".emo-pick");
