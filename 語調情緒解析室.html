@@ -2104,7 +2104,16 @@ $("pullProsodyBtn").onclick = async () => {
 };
 
 const targetHints = ["嘴角放鬆，讓聲音明亮一點，句尾自然揚起。", "像平常說事情，音量與速度保持自然。", "聲音淡一點，關鍵字稍微拖長，留一點停頓。", "把重點說重一點，節奏緊一些，不必大吼。", "放慢一點，聲音慢慢往下，句尾輕輕收住。"];
-$("targetOptions").innerHTML = CalibrationFlow.targets.map((value, i) => `<button type="button" data-target-emotion="${value}" aria-pressed="false">${voiceTargetEmotion(value)}</button>`).join("");
+$("targetOptions").innerHTML = CalibrationFlow.targets.map((value, i) => `<button type="button" data-target-emotion="${value}" aria-pressed="false"><span>${voiceTargetEmotion(value)}</span><small data-target-state></small></button>`).join("");
+// 這一輪做過（錄音並完成自己校正）的語氣和還沒做的分開標示；做過的照樣可以再選、再錄。
+function markTargetProgress(progress) {
+  const missing = new Set(progress?.prosody?.missing || []);
+  document.querySelectorAll("[data-target-emotion]").forEach(btn => {
+    const done = !missing.has(voiceTargetEmotion(btn.dataset.targetEmotion));
+    btn.dataset.done = String(done);
+    btn.querySelector("[data-target-state]").textContent = done ? "✓ 這一輪做過・可以再錄一次" : "○ 這一輪還沒做";
+  });
+}
 $("targetOptions").onclick = e => {
   const btn = e.target.closest("button[data-target-emotion]");
   if (!btn || labLocked()) return;
@@ -2147,7 +2156,7 @@ if (records.length) renderReport(records[0]);
 VoiceCore.autoUpgradeFileOrigin();
 VoiceCore.probeLocalStt().then(() => renderProviderUI());
 VoiceCore.initMicPermissionWatcher(() => { updateMicReadyUI(); resetMicBtn(); });
-RoundProgressUI.mount({station:"prosody", who:() => labWho(), changePerson:() => $("labNextWho").click()});
+RoundProgressUI.mount({station:"prosody", onProgress:markTargetProgress, who:() => labWho(), changePerson:() => $("labNextWho").click()});
 </script>
 </body>
 </html>

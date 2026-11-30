@@ -2489,6 +2489,7 @@ if (typeof window !== "undefined") window.RoundProgressUI = (() => {
     const progress = RoundProgress.summarize({...data, ...identity, pendingUids});
     const count = stations.reduce((n,s) => n + progress[s.key].pending, 0);
     const delivery = !ClassroomCloud.isCloudEnabled() ? '只存在這台裝置' : count ? `${count} 筆還沒送到雲端` : '都已送到雲端';
+    options.onProgress?.(progress);
     const host = document.getElementById('roundProgress');
     if (!host) return;
     // 保留 details 的展開狀態與焦點，不因每次送達事件重建容器。

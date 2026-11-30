@@ -38,7 +38,12 @@
 .target-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
 .target-options button { min-width:0; padding:16px; border:1px solid #94a3b8; border-radius:10px; font:inherit; font-size:18px !important; font-weight:750; background:#fff; color:#17243b; cursor:pointer; }
 .target-options button[aria-pressed=true] { border:2px solid #1d4ed8; background:#eff6ff; padding:15px; }
-.target-options button[aria-pressed=true]::before { content:'✓ '; }
+.target-options button { display:flex; flex-direction:column; align-items:center; gap:4px; }
+.target-options button small { font-size:14px; font-weight:650; color:#92400e; }
+.target-options button small:empty { display:none; }
+.target-options button[data-done=true]:not([aria-pressed=true]) { border-color:#16a34a; background:#f0fdf4; }
+.target-options button[data-done=true] small { color:#166534; }
+.target-options button[aria-pressed=true] > span::before { content:'▶ '; color:#1d4ed8; }
 .calibration-page .btn-primary,.calibration-page .btn-mic { width:auto; min-height:44px; border-radius:9px; padding:10px 18px; font-size:17px; }
 .calibration-page .btn:disabled { background:#e2e8f0; color:#475569; opacity:1; border-color:#cbd5e1; cursor:default; }
 .calibration-page .btn-mic.rec { animation:none; }
