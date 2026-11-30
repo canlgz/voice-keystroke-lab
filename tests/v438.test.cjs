@@ -63,6 +63,8 @@ function fakeIDB(options = {}) {
   }};
 }
 
+// 錄音的本機儲存（v4.50）：測試用記憶體版，介面和 createAudioStore 一樣。
+function memoryAudioStore(){const m=new Map();return {m,put:async(uid,blob)=>{m.set(uid,blob);return true;},get:async uid=>m.get(uid)||null,delete:async uid=>{m.delete(uid);},clear:async()=>{m.clear();}};}
 function harness(rec = record(), store = Cache.createStore(fakeIDB())) {
   const nodes = new Map(), effects = {draws:0,decoded:0,prepared:0,analysis:0,uploads:0,saves:0};
   const context2d = {
@@ -80,6 +82,7 @@ function harness(rec = record(), store = Cache.createStore(fakeIDB())) {
     window:{AudioContext,PRESET_AUDIO_B64:{'音檔/學生S1-嘲諷.m4a':btoa('preset-audio')}},
     document:{querySelectorAll:()=>[{dataset:{label:'範例：反諷嘲弄',file:'音檔/學生S1-嘲諷.m4a'}}]},
     contourMap:new Map(),blobMap:new Map(),contourStore:store,contourLoads:new Map(),contourEpoch:0,
+    audioStore:memoryAudioStore(),ClassroomCloud:{isCloudEnabled:()=>false,hasAdminPin:()=>false},
     activeUid:rec.uid,records:[rec],labState:{record:rec,current:5},
     VoiceCore:{prepareAudioForAI(){effects.prepared++;return {trimmedSamples:[],sr:24000,rawMetrics:{},wavB64:'cloud-audio'};}},
     analyzePhysicalAcoustics:()=>({metrics:{},contour:contour()}),
@@ -134,7 +137,7 @@ for (const failWrite of [false,true]) test(`v4.38 真實 processAudioBlob 產生
   Object.assign(c,{busy:false,calBusy:false,micPending:false,mediaRecorder:null,labWho:()=> 'anonymous',labText:String,
     getDefaultEngineSpec:()=>({type:'local'}),uidGen:()=> 'new-uid',resetMicBtn(){},dispatchLab(){},
     executeEngine:async()=>{effects.analysis++;return {topEmo:'平靜中性'};},
-    ClassroomCloud:{getClassCode:()=>'',uploadRecord(type,rec){effects.uploads++;assert.equal(rec.inputMode,'microphone');}},
+    ClassroomCloud:{getClassCode:()=>'',isCloudEnabled:()=>false,hasAdminPin:()=>false,uploadRecord(type,rec){effects.uploads++;assert.equal(rec.inputMode,'microphone');}},
     renderReport(){},saveRecords(){effects.saves++;},
   });
   Object.assign(c.VoiceCore,{scoreContinuousProsody:()=>({evidence:{}}),getMicRerecordAdvice:()=>({shouldRerecord:false}),getVoiceBaseline:()=>null,
@@ -146,6 +149,8 @@ for (const failWrite of [false,true]) test(`v4.38 真實 processAudioBlob 產生
   assert.equal(c.records.length,1);assert.equal(c.busy,false);assert.equal($('errMsg').style.display,'none');
   assert.deepEqual(plain(c.contourMap.get('new-uid')),contour());
   assert.deepEqual(saved,failWrite?null:contour());assert.doesNotMatch(JSON.stringify(idb.writes),/secret|"blob"|"wav16kB64"/);
+  // v4.50：錄音另外留在這台裝置（和畫圖用的資料分開存）。
+  assert(c.audioStore.m.get('new-uid') instanceof Blob);
 });
 
 test('v4.38 清空與單筆刪除一併刪 IndexedDB／記憶體，排隊中的寫入不會復活',async()=>{
@@ -220,7 +225,7 @@ test('v4.38 示範解碼失敗或讀取失敗不丟例外，仍可畫出缺波�
 
 test('v4.38 重整後實錄只有波形也可安全點圖；播放顯示說明且不再抓雲端音檔',()=>{
   const rec=record(),{c,$}=harness(rec);const note={};$('repAudioBar').querySelector=()=>note;
-  c.showUnavailablePlayback(rec);assert.match(note.textContent,/重新整理或換頁之後.*只能看圖、不能播放/);
+  c.showUnavailablePlayback(rec);assert.match(note.textContent,/不在這台裝置上，只能看圖、不能播放/);
   c.activeUid='other';note.textContent='unchanged';c.showUnavailablePlayback(rec);assert.equal(note.textContent,'unchanged');
   const render=extract('renderReport');assert.doesNotMatch(render,/fetchDriveAudioUrl|alert\(/);
   assert.match(render,/disabled>這筆錄音無法在這裡播放/);assert.match(render,/onclick \|\|= \(\) => showUnavailablePlayback\(rec\)/);
@@ -315,4 +320,29 @@ test('v4.38 真實 DSP 管線量測單筆 5.64 秒 PCM contour 與長序列的�
   t.diagnostic(JSON.stringify({source:'5.64s generated PCM through prepareAudioForAI + extractProsodyFeatures',
     originalBytes:bytes(original),savedBytes:bytes(saved),rmsPoints:saved.rmsArr.length,
     longOriginalBytes:bytes(large),longSavedBytes:bytes(compact),longPoints:[compact.rmsArr.length,compact.f0Arr.length,compact.wavePeaks.length]}));
+});
+
+test('v4.50 重新整理後：自己錄的從這台裝置拿回錄音；拉回來的紀錄要輸入過通行碼才去雲端拿；刪除與清空一併刪',async()=>{
+  const rec=record(),{c,$}=harness(rec);
+  // 1. 這台裝置有存：還原後可以播。
+  await c.audioStore.put(rec.uid,new Blob(['kept']));
+  let ready=0;await c.restoreRecordVisuals(rec,()=>{ready++;});
+  assert(c.blobMap.get(rec.uid) instanceof Blob);
+  // 2. 這台裝置沒有、雲端有：沒輸入過通行碼不抓（也不跳輸入框）；輸入過才抓，抓到後存回這台裝置。
+  const pulled={...record('pulled'),driveFileId:'file-1'};c.records.push(pulled);
+  let fetched=0;c.fetch=async()=>({blob:async()=>new Blob(['cloud'])});
+  c.ClassroomCloud={isCloudEnabled:()=>true,hasAdminPin:()=>false,fetchDriveAudioUrl:async()=>{fetched++;return 'blob:x';}};
+  await c.restoreRecordVisuals(pulled,()=>{});
+  assert.equal(fetched,0);assert(!c.blobMap.has('pulled'));
+  c.contourLoads.clear();c.ClassroomCloud.hasAdminPin=()=>true;
+  await c.restoreRecordVisuals(pulled,()=>{});
+  assert.equal(fetched,1);assert(c.blobMap.get('pulled') instanceof Blob);assert(c.audioStore.m.has('pulled'));
+  // 3. 刪除單筆、清空，本機的錄音也一起刪。
+  c.deleteLabRecord('pulled');assert(!c.audioStore.m.has('pulled'));
+  c.labLocked=()=>false;c.confirm=()=>true;
+  vm.runInContext(html.match(/\$\("clearHistBtn"\)\.onclick = \(\) => \{[\s\S]*?\n\};/)[0],c);
+  $('clearHistBtn').onclick();assert.equal(c.audioStore.m.size,0);
+  // 4. 畫面有告知錄音會留在這台裝置；示範音檔不存。
+  assert.match(html,/自己的錄音也會留在這台裝置的瀏覽器裡/);
+  assert.match(html,/if \(!rec\.isPreset\) void audioStore\.put\(uid, blob/);
 });

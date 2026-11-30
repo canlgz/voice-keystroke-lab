@@ -1,4 +1,4 @@
-/* Only drawing data belongs here. Audio stays in memory / the existing cloud flow. */
+/* 畫圖用的數字放 createStore；2026-11-30 起老師決定錄音可以留在共用電腦，錄音本身另放 createAudioStore（分開的資料庫）。 */
 (function (root) {
   const MAX_BYTES = 200 * 1024, MAX_POINTS = 600, MAX_RECORDS = 200;
 
@@ -99,7 +99,61 @@
       clear() { return transaction('readwrite', store => store.clear()); }
     };
   }
-  const api = {prepare, createStore, MAX_BYTES, MAX_POINTS, MAX_RECORDS};
+  // 錄音留在這台裝置的瀏覽器裡，重新整理後紀錄清單裡的舊紀錄還能播放。
+  // 只留最近 MAX_AUDIO 筆；存不進去（空間不足、隱私模式）就當作沒存，不影響分析與上傳。
+  const MAX_AUDIO = 80;
+  function createAudioStore(indexedDB) {
+    let opening;
+    function open() {
+      if (!opening) opening = new Promise((resolve, reject) => {
+        const factory = indexedDB === undefined ? root.indexedDB : indexedDB;
+        if (!factory) { reject(new Error('IndexedDB unavailable')); return; }
+        const request = factory.open('voice-audio-v1', 1);
+        request.onupgradeneeded = () => request.result.createObjectStore('audio', {keyPath:'uid'});
+        request.onerror = () => reject(request.error);
+        request.onblocked = () => reject(new Error('IndexedDB blocked'));
+        request.onsuccess = () => {
+          const db = request.result;
+          db.onversionchange = () => { db.close(); opening = null; };
+          resolve(db);
+        };
+      });
+      return opening;
+    }
+    let queue = Promise.resolve();
+    function transaction(mode, work) {
+      const result = queue.then(async () => {
+        const db = await open();
+        return new Promise((resolve, reject) => {
+          const tx = db.transaction('audio', mode);
+          let value = null;
+          tx.oncomplete = () => resolve(value);
+          tx.onerror = tx.onabort = () => reject(tx.error);
+          work(tx.objectStore('audio'), x => { value = x; });
+        });
+      }).catch(() => null);
+      queue = result;
+      return result;
+    }
+    return {
+      put(uid, blob, savedAt = Date.now()) {
+        if (!uid || !blob) return Promise.resolve(null);
+        return transaction('readwrite', (store, done) => {
+          store.put({uid, savedAt, blob});
+          const all = store.getAll();
+          all.onsuccess = () => {
+            const rows = all.result.sort((a, b) => b.savedAt - a.savedAt || String(b.uid).localeCompare(String(a.uid)));
+            for (const row of rows.slice(MAX_AUDIO)) store.delete(row.uid);
+            done(true);
+          };
+        });
+      },
+      get(uid) { return transaction('readonly', (store, done) => { const r = store.get(uid); r.onsuccess = () => done(r.result?.blob || null); }); },
+      delete(uid) { return transaction('readwrite', store => store.delete(uid)); },
+      clear() { return transaction('readwrite', store => store.clear()); }
+    };
+  }
+  const api = {prepare, createStore, createAudioStore, MAX_BYTES, MAX_POINTS, MAX_RECORDS, MAX_AUDIO};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.VoiceContourCache = api;
 })(typeof window !== 'undefined' ? window : globalThis);

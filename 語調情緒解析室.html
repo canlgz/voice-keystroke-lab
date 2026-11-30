@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>聲音校準室</title>
-<link rel="stylesheet" href="共用.css?v=4.49">
-<script src="雲端設定.js?v=4.49"></script>
-<script src="共同模型.js?v=4.49"></script>
-<script src="語音校正.js?v=4.49"></script>
-<script src="聲波暫存.js?v=4.49"></script>
-<script src="共用.js?v=4.49"></script>
-<script src="音檔/預設音檔庫.js?v=4.49"></script>
+<link rel="stylesheet" href="共用.css?v=4.50">
+<script src="雲端設定.js?v=4.50"></script>
+<script src="共同模型.js?v=4.50"></script>
+<script src="語音校正.js?v=4.50"></script>
+<script src="聲波暫存.js?v=4.50"></script>
+<script src="共用.js?v=4.50"></script>
+<script src="音檔/預設音檔庫.js?v=4.50"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -143,14 +143,14 @@
     .ac-3 { grid-template-columns:repeat(3,1fr); }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.49">
-<link rel="stylesheet" href="聲音校準流程.css?v=4.49">
-<script src="聲音校準流程.js?v=4.49"></script>
+<link rel="stylesheet" href="編排.css?v=4.50">
+<link rel="stylesheet" href="聲音校準流程.css?v=4.50">
+<script src="聲音校準流程.js?v=4.50"></script>
 </head>
 <body class="calibration-page">
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">①</span><div class="page-heading-copy"><h1>聲音校準室</h1><span class="page-subtitle">機器認得你平常的聲音嗎？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.49</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.50</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="直接問AI.html"><i data-ic="ear"></i> ⓪ 直接問 AI</a>
     <a href="語調情緒解析室.html" aria-current="page"><i data-ic="wave"></i> ① 聲音校準室</a>
@@ -181,7 +181,7 @@
         <button type="button" class="btn btn-sm" id="labNextWho" style="min-height:26px;padding:2px 6px;font-size:11.5px;white-space:nowrap" title="共用電腦換下一位使用者">換人</button>
         <span class="mini-stat" data-cloud-room-label style="font-size:11px;background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:2px 6px;white-space:nowrap">課堂實測</span>
       </div>
-      <div style="font-size:11.5px;color:#1e40af;font-weight:700;margin-bottom:6px">錄音或上傳的聲音與分析會送到遠端的共同數據庫；示範音檔不會送。</div>
+      <div style="font-size:11.5px;color:#1e40af;font-weight:700;margin-bottom:6px">錄音或上傳的聲音與分析會送到遠端的共同數據庫；示範音檔不會送。自己的錄音也會留在這台裝置的瀏覽器裡方便重聽，按「刪除這筆」或「清空」會一起刪掉。</div>
 
     </section>
 
@@ -363,6 +363,8 @@ let records = [];
 const blobMap = new Map();
 const contourMap = new Map();
 const contourStore = VoiceContourCache.createStore();
+// 錄音留在這台裝置（老師 2026-11-30 決定）：重新整理後，紀錄清單裡的舊紀錄還能播放。
+const audioStore = VoiceContourCache.createAudioStore();
 const contourLoads = new Map();
 let contourEpoch = 0;
 let activeUid = null;
@@ -566,7 +568,7 @@ function syncProsodyServer() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.49 · ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.50 · ${j.count} 筆`;
     }).catch(() => {});
   }
 }
@@ -949,6 +951,7 @@ async function processAudioBlob(blob, sourceName, opts = {}) {
     };
     if (rec.isPreset && opts.presetPath) rec.presetPath = opts.presetPath;
     blobMap.set(uid, blob);
+    if (!rec.isPreset) void audioStore.put(uid, blob, Date.parse(rec.timestamp) || Date.now());
     const drawingContour = VoiceContourCache.prepare(contour);
     contourMap.set(uid, drawingContour);
     void contourStore.put(uid, drawingContour, Date.parse(rec.timestamp));
@@ -1060,6 +1063,17 @@ async function restoreRecordVisuals(rec, onReady) {
         }
         if (stillKept() && blob) blobMap.set(rec.uid, blob);
       }
+      // 自己錄的：從這台裝置拿回錄音。
+      if (!rec.isPreset && !blobMap.has(rec.uid)) {
+        const kept = await audioStore.get(rec.uid);
+        if (stillKept() && kept) blobMap.set(rec.uid, kept);
+      }
+      // 這台裝置沒有、但雲端有（例如老師用通行碼拉回來的全班紀錄）：這個分頁輸入過通行碼才去雲端拿，不會跳出通行碼輸入框。
+      if (!rec.isPreset && !blobMap.has(rec.uid) && rec.driveFileId && ClassroomCloud.isCloudEnabled() && ClassroomCloud.hasAdminPin()) {
+        const cloudUrl = await ClassroomCloud.fetchDriveAudioUrl(rec.driveFileId).catch(() => null);
+        const cloudBlob = cloudUrl ? await fetch(cloudUrl).then(r => r.blob()).catch(() => null) : null;
+        if (stillKept() && cloudBlob) { blobMap.set(rec.uid, cloudBlob); void audioStore.put(rec.uid, cloudBlob, Date.parse(rec.timestamp) || Date.now()); }
+      }
     })().catch(() => {});
     contourLoads.set(rec.uid, pending);
   }
@@ -1073,7 +1087,7 @@ async function restoreRecordVisuals(rec, onReady) {
 
 function unavailablePlaybackText(rec) {
   return rec.isPreset ? "這一筆找不到對應的示範音檔，這裡不能播放；再按一次示範就能聽。" :
-    "錄音只留在當下這個頁面，重新整理或換頁之後就不在這台裝置上了，所以這一筆只能看圖、不能播放；已上傳的錄音仍留在雲端。";
+    "這一筆的錄音不在這台裝置上，只能看圖、不能播放（可能是較早的版本錄的、清過瀏覽器資料、或超過這台裝置保留的筆數）；已上傳的錄音仍留在雲端，老師用通行碼拉回全班紀錄後可以播放。";
 }
 
 function showUnavailablePlayback(rec) {
@@ -1091,7 +1105,7 @@ function showUnavailablePlayback(rec) {
 function deleteLabRecord(uid) {
   records = records.filter(rec => rec.uid !== uid);
   contourLoads.delete(uid); contourMap.delete(uid); blobMap.delete(uid);
-  void contourStore.delete(uid);
+  void contourStore.delete(uid); void audioStore.delete(uid);
   if (activeUid === uid) { activeUid = null; startAnotherRecording(false); }
   saveRecords();
 }
@@ -1518,7 +1532,7 @@ function renderReport(rec) {
   void restoreRecordVisuals(rec, () => {
     if (activeUid !== rec.uid) return;
     drawSpectrogramPanel(rec);
-    // Preset audio is already bundled with this page; no cloud or file request is needed.
+    // 示範音檔在頁面裡；自己錄的從這台裝置拿回來；拉回來的全班紀錄在輸入過通行碼後從雲端拿。
     const restoredBlob = blobMap.get(rec.uid);
     if (!audioUrl && restoredBlob) {
       if (labAudioUrl) URL.revokeObjectURL(labAudioUrl);
@@ -1531,7 +1545,7 @@ function renderReport(rec) {
         </div>`;
       wireAudioEl($("repAudio"));
       if ($("specHint")) $("specHint").textContent = "點圖跳播";
-      $("stepSummary3").innerHTML = `<audio controls src="${labAudioUrl}" aria-label="重聽示範音檔"></audio><span>${Number(ac.totalDur || ac.speechSpanSec).toFixed(1)} 秒</span>`;
+      $("stepSummary3").innerHTML = `<audio controls src="${labAudioUrl}" aria-label="重聽這一筆的錄音"></audio><span>${Number(ac.totalDur || ac.speechSpanSec).toFixed(1)} 秒</span>`;
     }
   });
 
@@ -2014,7 +2028,7 @@ $("clearHistBtn").onclick = () => {
   if (records.length && confirm(`確定清空全部 ${records.length} 筆聲音校準室的紀錄？`)) {
     contourEpoch++;
     contourLoads.clear(); contourMap.clear(); blobMap.clear();
-    void contourStore.clear();
+    void contourStore.clear(); void audioStore.clear();
     records = []; activeUid = null; saveRecords();
     $("reportStageWrap").hidden = true;
     $("emptyState").hidden = false;

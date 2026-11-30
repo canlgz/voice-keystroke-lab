@@ -2553,6 +2553,8 @@ if (typeof window !== "undefined") (function () {
     uploadState,
     getUploadState: uid => uploadStates.get(uid),
     ensureAdminPin,
+    // 只回答這個分頁是不是已經輸入過通行碼，不回傳通行碼本身、也不會跳出輸入框。
+    hasAdminPin: () => Boolean(getSavedPin()),
     pullClassRecords,
     fetchCommunityModel,
     fetchCommunityScopes,
