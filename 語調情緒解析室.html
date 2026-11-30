@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>聲音校準室</title>
-<link rel="stylesheet" href="共用.css?v=4.48">
-<script src="雲端設定.js?v=4.48"></script>
-<script src="共同模型.js?v=4.48"></script>
-<script src="語音校正.js?v=4.48"></script>
-<script src="聲波暫存.js?v=4.48"></script>
-<script src="共用.js?v=4.48"></script>
-<script src="音檔/預設音檔庫.js?v=4.48"></script>
+<link rel="stylesheet" href="共用.css?v=4.49">
+<script src="雲端設定.js?v=4.49"></script>
+<script src="共同模型.js?v=4.49"></script>
+<script src="語音校正.js?v=4.49"></script>
+<script src="聲波暫存.js?v=4.49"></script>
+<script src="共用.js?v=4.49"></script>
+<script src="音檔/預設音檔庫.js?v=4.49"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -143,14 +143,14 @@
     .ac-3 { grid-template-columns:repeat(3,1fr); }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.48">
-<link rel="stylesheet" href="聲音校準流程.css?v=4.48">
-<script src="聲音校準流程.js?v=4.48"></script>
+<link rel="stylesheet" href="編排.css?v=4.49">
+<link rel="stylesheet" href="聲音校準流程.css?v=4.49">
+<script src="聲音校準流程.js?v=4.49"></script>
 </head>
 <body class="calibration-page">
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">①</span><div class="page-heading-copy"><h1>聲音校準室</h1><span class="page-subtitle">機器認得你平常的聲音嗎？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.48</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.49</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="直接問AI.html"><i data-ic="ear"></i> ⓪ 直接問 AI</a>
     <a href="語調情緒解析室.html" aria-current="page"><i data-ic="wave"></i> ① 聲音校準室</a>
@@ -566,7 +566,7 @@ function syncProsodyServer() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.48 · ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.49 · ${j.count} 筆`;
     }).catch(() => {});
   }
 }
@@ -1073,13 +1073,19 @@ async function restoreRecordVisuals(rec, onReady) {
 
 function unavailablePlaybackText(rec) {
   return rec.isPreset ? "這一筆找不到對應的示範音檔，這裡不能播放；再按一次示範就能聽。" :
-    "重新整理後，這一筆的錄音不在這台裝置，這裡不能播放；已上傳的錄音仍留在雲端。";
+    "錄音只留在當下這個頁面，重新整理或換頁之後就不在這台裝置上了，所以這一筆只能看圖、不能播放；已上傳的錄音仍留在雲端。";
 }
 
 function showUnavailablePlayback(rec) {
   if (activeUid !== rec.uid) return;
-  const note = $("repAudioBar")?.querySelector('[role="status"]');
+  const bar = $("repAudioBar"), note = bar?.querySelector('[role="status"]');
   if (note) note.textContent = unavailablePlaybackText(rec);
+  // 點了圖卻不能播時要看得出來：把說明捲到看得到的地方並框起來一下，不要像沒反應。
+  if (bar?.style) {
+    bar.scrollIntoView?.({behavior:labMotion(), block:"nearest"});
+    // 框線留到換看別筆紀錄為止（這一列每次都會重畫）。
+    bar.style.outline = "2px solid #d97706"; bar.style.outlineOffset = "2px";
+  }
 }
 
 function deleteLabRecord(uid) {
@@ -1391,7 +1397,7 @@ function renderReport(rec) {
       </section>
 
       <section class="r-card">
-        <h2><span>聲波・停頓與音高軌跡</span><span style="font-size:12px;color:var(--mute);font-weight:500">點圖跳播</span></h2>
+        <h2><span>聲波・停頓與音高軌跡</span><span id="specHint" style="font-size:12px;color:var(--mute);font-weight:500">${audioUrl ? "點圖跳播" : "這一筆只有圖，沒有錄音可以播放"}</span></h2>
         <div class="spec-wrap">
           <div class="spec-legend">
             <span><i style="background:#38bdf8"></i>振幅</span>
@@ -1524,6 +1530,7 @@ function renderReport(rec) {
           <button type="button" data-rate="0.5" aria-pressed="false">0.5× 極慢</button>
         </div>`;
       wireAudioEl($("repAudio"));
+      if ($("specHint")) $("specHint").textContent = "點圖跳播";
       $("stepSummary3").innerHTML = `<audio controls src="${labAudioUrl}" aria-label="重聽示範音檔"></audio><span>${Number(ac.totalDur || ac.speechSpanSec).toFixed(1)} 秒</span>`;
     }
   });

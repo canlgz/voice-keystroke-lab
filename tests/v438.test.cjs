@@ -220,7 +220,7 @@ test('v4.38 示範解碼失敗或讀取失敗不丟例外，仍可畫出缺波�
 
 test('v4.38 重整後實錄只有波形也可安全點圖；播放顯示說明且不再抓雲端音檔',()=>{
   const rec=record(),{c,$}=harness(rec);const note={};$('repAudioBar').querySelector=()=>note;
-  c.showUnavailablePlayback(rec);assert.match(note.textContent,/重新整理後.*這裡不能播放/);
+  c.showUnavailablePlayback(rec);assert.match(note.textContent,/重新整理或換頁之後.*只能看圖、不能播放/);
   c.activeUid='other';note.textContent='unchanged';c.showUnavailablePlayback(rec);assert.equal(note.textContent,'unchanged');
   const render=extract('renderReport');assert.doesNotMatch(render,/fetchDriveAudioUrl|alert\(/);
   assert.match(render,/disabled>這筆錄音無法在這裡播放/);assert.match(render,/onclick \|\|= \(\) => showUnavailablePlayback\(rec\)/);
@@ -288,7 +288,7 @@ for (const isPreset of [false,true]) test(`v4.38 實際 renderReport 非同步�
   } else {
     assert.equal(plays,0);assert.equal(c.blobMap.size,0);
     assert.match(stage.innerHTML,/disabled>這筆錄音無法在這裡播放/);
-    assert.match(stage.innerHTML,/這裡不能播放/);
+    assert.match(stage.innerHTML,/只能看圖、不能播放/);
   }
 });
 
