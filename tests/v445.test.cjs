@@ -19,3 +19,9 @@ test('v4.45 頁面自己的標示出錯時，進度列照樣更新；課堂標�
   // 標籤要在「已經掛過就離開」之前更新。
   assert(mount.indexOf('data-cloud-room-label') < mount.indexOf('document.getElementById("cloudPill")'));
 });
+test('五頁（含 ⓪ 直接問 AI）顯示同一個版本號，資源的快取版本也一致', () => {
+  const pages = ['直接問AI.html', 'index.html', '語調情緒解析室.html', '打字語氣測試.html', '情緒對話機器人.html'];
+  const versions = pages.map(f => read(f).match(/id="verPill"[^>]*>v([0-9.]+)</)?.[1]);
+  assert(versions[0]); assert.deepEqual(versions, pages.map(() => versions[0]));
+  for (const f of pages) for (const m of read(f).matchAll(/(?:src|href)="[^"?]+\.(?:js|css)\?v=([^"]+)"/g)) assert.equal(m[1], versions[0], f);
+});
