@@ -74,7 +74,7 @@ test('v4.36 input 即時改變中欄與合併判讀依據；左右端點、起�
   assert.notEqual(h.note(),evidence);
   assert.match(h.note(),/字面偏向『真心開心』，聲音偏向『冷淡嘲諷』/);
   const b=h.blend(10);
-  assert.match(h.note(),new RegExp(`現在＝字面 × ${100-b.vocalWeight}%＋語氣 × ${b.vocalWeight}%`));
+  assert.match(h.note(),new RegExp(`現在的比重：字面 ${100-b.vocalWeight}%／語氣 ${b.vocalWeight}%`));
   assert.doesNotMatch(h.card.innerHTML,/data-mini-bars/);
   assert.deepEqual(snapshot(),initial);
   assert.equal(h.rec.confirmedEmotion,'冷淡嘲諷');assert.equal(h.rec.sliderMoves,1);
@@ -122,13 +122,13 @@ test('v4.36 五列順序固定，最高列加粗且用文字標記，長條沿�
   assert.equal(h.rows().filter(r=>r.cls==='mix-top').length,1);
 });
 
-test('v4.36 白話公式使用 blend 的有效語氣權重；折扣說明即時出現與消失', () => {
+test('v4.36 白話說明顯示拉桿比重；五類合併不再依聲音可信度打折', () => {
   const h=harness({vocalEvidence:{valid:true,calibrated:true,reliability:0.55}});h.apply();
-  const actual=h.blend(65).vocalWeight;
-  assert.equal(actual,51);
-  assert.equal(h.note(),`字面偏向『真心開心』，聲音偏向『冷淡嘲諷』。現在＝字面 × 49%＋語氣 × 51%（這段聲音線索較弱，你拉到 65%，機器實際只算 51%）。`);
-  h.input(0);assert.match(h.note(),/現在＝字面 × 100%＋語氣 × 0%。$/);
-  h.input(100);assert.match(h.note(),/現在＝字面 × 0%＋語氣 × 100%。/);
+  assert.equal(h.blend(65).vocalWeight,65);
+  assert.match(h.note(),/^字面偏向『真心開心』，聲音偏向『冷淡嘲諷』。現在的比重：字面 35%／語氣 65%。/);
+  assert.doesNotMatch(h.note(),/機器實際只算/);
+  h.input(0);assert.match(h.note(),/現在的比重：字面 100%／語氣 0%。$/);
+  h.input(100);assert.match(h.note(),/現在的比重：字面 0%／語氣 100%。/);
 });
 
 test('v4.36 平坦語氣說明包含 15 百分點邊界，超過 15 不顯示；示範／上傳未校準另有提醒', () => {
@@ -152,7 +152,7 @@ test('v4.36 沒字面時仍顯示表格、中欄等於語氣欄、拉桿停用�
   assert.deepEqual(h.rows().map(r=>r.current),h.rows().map(r=>r.vocal));
   assert(h.rows().every(r=>r.lexical==='—'));
   assert.equal(h.node('[data-weight-unavailable]').hidden,false);
-  assert.match(h.note(),/^機器沒聽清楚字，只能聽語氣。現在＝字面 × 0%＋語氣 × 100%。/);
+  assert.match(h.note(),/^機器沒聽清楚字，只能聽語氣。現在的比重：字面 0%／語氣 100%。/);
   assert.doesNotMatch(h.note(),/字面偏向/);
   assert.match(h.card.innerHTML,/<p data-mix-note[^>]*><span data-weight-unavailable/);
   // 補字後沿用原本更新入口，表格和提示一併更新。

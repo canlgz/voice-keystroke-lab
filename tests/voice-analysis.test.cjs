@@ -32,46 +32,54 @@ test('20 clips: source flag and intended label cannot change a voice result',()=
   }
  }
 });
-test('uncalibrated clips and unchanged personal baselines prefer neutral without a positive merge bias',()=>{
+test('uncalibrated clips prefer neutral; a clip identical to its baseline never reads as raised',()=>{
  for(const f of fixtures){
+  const none=v.scoreContinuousProsody(f.ac);
+  assert(none.evidence.valid,f.file);
+  assert(none.emo5['平靜自然']>Math.max(...Object.entries(none.emo5).filter(([k])=>k!=='平靜自然').map(([,n])=>n)),f.file);
   for(const baseline of [undefined, f.ac, {...f.ac,meanF0:f.ac.meanF0*2**(0.5/12),sylPerSec:f.ac.sylPerSec*1.03}]){
    const s=v.scoreContinuousProsody(f.ac,{baseline});
-   assert(s.evidence.valid,f.file);
-   assert(s.emo5['平靜自然']>Math.max(...Object.entries(s.emo5).filter(([k])=>k!=='平靜自然').map(([,n])=>n)),f.file);
    assert.equal(s.top10,'平靜中性',f.file);
    assert(s.emo10['喜悅興奮']+s.emo10['真誠溫暖']<=s.emo10['平靜中性'],f.file);
+   assert(Math.max(s.emo5['真心開心'],s.emo5['激動生氣'])<s.emo5['平靜自然'],f.file);
   }
  }
 });
-test('relative pitch plus pace or movement changes group direction without choosing happiness over anger',()=>{
+test('five-class voice score compares pitch, pauses and loudness with the personal baseline',()=>{
  for(const f of fixtures){
-  const baseline=f.ac;
-  const high=v.scoreContinuousProsody({...baseline,meanF0:baseline.meanF0*2**(4/12),sylPerSec:baseline.sylPerSec*1.25},{baseline});
-  const moving=v.scoreContinuousProsody({...baseline,meanF0:baseline.meanF0*2**(4/12),semitones:baseline.semitones+4},{baseline});
-  const low=v.scoreContinuousProsody({...baseline,meanF0:baseline.meanF0*2**(-3/12),sylPerSec:baseline.sylPerSec*0.8},{baseline});
-  const neutral=v.scoreContinuousProsody(baseline,{baseline});
+  const baseline={...f.ac,pauseRatioPct:6};
+  const same={...baseline};
+  const high=v.scoreContinuousProsody({...same,meanF0:baseline.meanF0*2**(4/12)},{baseline});
+  const loud=v.scoreContinuousProsody({...same,meanF0:baseline.meanF0*2**(3/12),rawMeanDb:baseline.rawMeanDb+6},{baseline});
+  const low=v.scoreContinuousProsody({...same,meanF0:baseline.meanF0*2**(-3/12),pauseRatioPct:25,rawMeanDb:baseline.rawMeanDb-4},{baseline});
+  const dry=v.scoreContinuousProsody({...same,pauseRatioPct:25},{baseline});
+  const neutral=v.scoreContinuousProsody(same,{baseline});
   const raised=s=>s.emo5['真心開心']+s.emo5['激動生氣'];
   const lowered=s=>s.emo5['放棄委屈']+s.emo5['冷淡嘲諷'];
-  for(const s of [high,moving]){
-   assert(raised(s)>raised(neutral),f.file);
-   assert(raised(s)>s.emo5['平靜自然'],f.file);
-   assert(Math.abs(s.emo5['真心開心']-s.emo5['激動生氣'])<=8,f.file);
-  }
-  assert(lowered(low)>lowered(neutral),f.file);
-  assert(lowered(low)>low.emo5['平靜自然'],f.file);
-  for(const s of [neutral,high,moving,low]){
+  const top=s=>Object.keys(s.emo5).sort((a,b)=>s.emo5[b]-s.emo5[a])[0];
+  assert.equal(top(neutral),'平靜自然',f.file);
+  assert.equal(top(high),'真心開心',f.file);
+  assert.equal(top(loud),'激動生氣',f.file);
+  assert.equal(top(low),'放棄委屈',f.file);
+  assert.equal(top(dry),'冷淡嘲諷',f.file);
+  assert(raised(high)>raised(neutral)&&lowered(low)>lowered(neutral),f.file);
+  // 校準沒有存音量（舊資料）時不看音量：大聲不會單獨把開心推成生氣。
+  const {rawMeanDb,...oldBase}=baseline;
+  const loudOld=v.scoreContinuousProsody({...same,meanF0:baseline.meanF0*2**(4/12),rawMeanDb:baseline.rawMeanDb+6},{baseline:oldBase});
+  assert.deepEqual(plain(loudOld.emo5),plain(v.scoreContinuousProsody({...same,meanF0:baseline.meanF0*2**(4/12)},{baseline:oldBase}).emo5),f.file);
+  for(const s of [neutral,high,loud,low,dry]){
    assert(s.emo10['反諷嘲弄']<10,f.file);
    for(const probs of [s.emo5,s.emo10]) assert.equal(Object.values(probs).reduce((a,b)=>a+b,0),100);
   }
  }
 });
-test('isolated pitch or pace is insufficient for a directional emotion shift',()=>{
+test('pace or pitch range alone does not move the five-class score; no baseline means no guessing',()=>{
  const neutral=plain(v.scoreContinuousProsody(ac,{baseline:ac}).emo5);
- for(const change of [{meanF0:ac.meanF0*2**(4/12)},{sylPerSec:ac.sylPerSec*1.25},{semitones:ac.semitones+4}]){
+ for(const change of [{sylPerSec:ac.sylPerSec*1.25},{semitones:ac.semitones+4}]){
   assert.deepEqual(plain(v.scoreContinuousProsody({...ac,...change},{baseline:ac}).emo5),neutral);
  }
  // 沒有基準時，即使絕對音高、語速、起伏極端，也不猜正負向。
- assert.deepEqual(plain(v.scoreContinuousProsody({...ac,meanF0:400,sylPerSec:12,semitones:24}).emo5),neutral);
+ assert.deepEqual(plain(v.scoreContinuousProsody({...ac,meanF0:400,sylPerSec:12,semitones:24}).emo5),plain(v.scoreContinuousProsody(ac).emo5));
 });
 test('microphone rerecord advice is pure and names the actual quality problem in Traditional Chinese',()=>{
  for(const [change,reason] of [

@@ -123,8 +123,8 @@
     let text = b.hasLexical
       ? `字面偏向『${top(literal)}』，聲音偏向『${top(vocal)}』。`
       : '機器沒聽清楚字，只能聽語氣。';
-    text += `現在＝字面 × ${100-b.vocalWeight}%＋語氣 × ${b.vocalWeight}%`;
-    if (b.hasLexical && b.vocalWeight < requestedWeight) text += `（這段聲音線索較弱，你拉到 ${requestedWeight}%，機器實際只算 ${b.vocalWeight}%）`;
+    text += `現在的比重：字面 ${100-b.vocalWeight}%／語氣 ${b.vocalWeight}%`;
+    if (b.hasLexical && b.vocalWeight < requestedWeight) text += `（這段聲音不能用，你拉到 ${requestedWeight}%，機器實際只算 ${b.vocalWeight}%）`;
     text += '。';
     const values = emotions.map(e => vocal.probs[e]);
     if (Math.max(...values) - Math.min(...values) <= 15) text += '這段聲音的五種語氣差不多（線索弱），所以往語氣那邊拉，機器會越來越說不準。';

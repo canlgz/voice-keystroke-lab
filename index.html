@@ -747,7 +747,8 @@ function getRecordBlended(rec, w) {
     mode: "emo5",
     hintMismatch: Boolean(rec.hintMismatch ?? rec.conflict),
     vocalEvidence: rec.vocalEvidence,
-    hasLexical
+    hasLexical,
+    matchedKeyword: VoiceCore.analyzeChineseLexical(rec.lexicalText || rec.transcript || "", "emo5").matchedKeyword
   });
 }
 
@@ -771,7 +772,8 @@ function normalizeAiJson(parsed, engineLabel, deltaSummary, scene) {
     mode: "emo5",
     hintMismatch: Boolean(parsed.lexical_conflict),
     vocalEvidence: parsed.vocal_evidence,
-    hasLexical
+    hasLexical,
+    matchedKeyword: lexFallback.matchedKeyword
   });
 
   const awareReply = parsed.aware_reply || parsed.reply || (blended.aware

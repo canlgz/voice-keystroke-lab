@@ -1362,7 +1362,8 @@ function renderTurnEmoAndReply(turn) {
     vocalProbs: analysis.vocalProbs,
     vocalWeightPct: w,
     mode: "emo5",
-    hasLexical: lexFb.hasLexical
+    hasLexical: lexFb.hasLexical,
+    matchedKeyword: lexFb.matchedKeyword
   });
   turn.blended = blended;
 

@@ -1182,6 +1182,27 @@ if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded
   }
 
   // v4.9：所有聲音來源使用相同規則。這是可檢視的線索估計，不是已校準的情緒機率。
+  // 五種語氣「和自己平常比」的典型樣子（手訂級距，用 考卷/評分.cjs 驗證）：
+  // 音高＝比校準高或低幾個半音；停頓＝句中停頓佔的比例；音量＝比校準大聲或小聲幾 dB。
+  // 校準綁同一支麥克風，所以可以比音量；校準沒有存音量（舊資料）時不看這一項。
+  const VOICE_PROTOTYPES = {
+    "真心開心": { pitch: 3.5, pause: 0.08, loud: 2 },
+    "平靜自然": { pitch: 0.3, pause: 0.06, loud: 0 },
+    "冷淡嘲諷": { pitch: -0.3, pause: 0.20, loud: -0.5 },
+    "激動生氣": { pitch: 2.5, pause: 0.06, loud: 5 },
+    "放棄委屈": { pitch: -2.4, pause: 0.20, loud: -3.5 }
+  };
+  const VOICE_PROTOTYPE_SCALE = { pitch: 2.5, pause: 0.12, loud: 4.5 };
+  function prototypeEmo5(ac, baseline) {
+    const cues = { pitch: 12 * Math.log2(Math.max(50, ac.meanF0) / baseline.meanF0), pause: (ac.pauseRatioPct ?? 0) / 100 };
+    if (Number.isFinite(baseline.rawMeanDb) && Number.isFinite(ac.rawMeanDb)) cues.loud = ac.rawMeanDb - baseline.rawMeanDb;
+    return Object.fromEntries(Object.entries(VOICE_PROTOTYPES).map(([emo, proto]) => {
+      let d = 0;
+      for (const k of Object.keys(cues)) d += ((cues[k] - proto[k]) / VOICE_PROTOTYPE_SCALE[k]) ** 2;
+      return [emo, Math.exp(-0.5 * Math.min(d, 60)) + 0.01];
+    }));
+  }
+
   function scoreContinuousProsody(ac, opts = {}) {
     const clamp = (x, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, Number.isFinite(x) ? x : lo));
     const baseline = opts.baseline?.meanF0 > 50 ? opts.baseline : null;
@@ -1193,7 +1214,7 @@ if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded
     const rate = clamp(ac.sylPerSec, 0, 12);
     const pitchDelta = baseline ? 12 * Math.log2(Math.max(50, ac.meanF0) / baseline.meanF0) : 0;
     const rateRatio = baseline?.sylPerSec > 0 ? rate / baseline.sylPerSec : 1;
-    // 收音距離與增益會改變絕對 dB；不把它當作憤怒／委屈的證據。
+    // 十類不看絕對 dB；五類只在有校準音量時，比較「比自己平常大聲多少」。
     // 停頓按時間正規化，句長及句尾下降本身不作為反諷證據。
     const pauseDensity = (ac.pauseCount ?? ac.pauses ?? 0) / Math.max(1, duration);
     // 音高差 1 半音、語速差 5% 內視為近似基準；超過後連續增加線索。
@@ -1236,7 +1257,8 @@ if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded
       Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, v * 1000])), Object.keys(raw), fallback);
     const emo10 = valid ? normalizeWeights(raw10, "平靜中性")
       : Object.fromEntries(Object.keys(raw10).map(k => [k, 10]));
-    const emo5 = valid ? normalizeWeights(raw5, "平靜自然")
+    // 十類（① 聲音校準室）沿用上面的高昂／低落規則；五類（② ④）有個人校準時改比典型樣子。
+    const emo5 = valid ? normalizeWeights(baseline ? prototypeEmo5(ac, baseline) : raw5, "平靜自然")
       : Object.fromEntries(Object.keys(raw5).map(k => [k, 20]));
     const top10 = Object.keys(emo10).sort((a,b) => emo10[b] - emo10[a])[0];
     const reasons = [];
@@ -1295,7 +1317,26 @@ if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded
       alpha = (alpha * reliability) / ((1 - alpha) + alpha * reliability);
     }
     const available = (!evidence || evidence.valid) || (hasLexical && w < 100);
-    const raw = Object.fromEntries(keys.map(k => [k, available ? (hasLexical ? (1-alpha)*lex[k]+alpha*voc[k] : voc[k]) : 1]));
+    let raw;
+    if (mode === "emo5") {
+      // 五類不取平均，改成「兩邊都說得通才勝出」：
+      // 1. 稱讚的字可能其實是嘲諷、「沒關係」這類字可能其實是委屈，先把這個可能留給字面。
+      // 2. 句子裡沒有任何情緒字眼時，字面沒有線索，只讓平靜略占優勢。
+      // 3. 字面與聲音依拉桿比重相乘；聲音五種差不多時，結果仍是字面的第一名。
+      alpha = !hasLexical ? 1 : (evidence && !evidence.valid) ? 0 : w / 100;
+      const lexAdj = opts.matchedKeyword === false
+        ? { "真心開心": 17, "平靜自然": 32, "冷淡嘲諷": 17, "激動生氣": 17, "放棄委屈": 17 } : { ...lex };
+      if (opts.matchedKeyword !== false) {
+        lexAdj["冷淡嘲諷"] = Math.max(lexAdj["冷淡嘲諷"], 0.6 * lexAdj["真心開心"]);
+        lexAdj["放棄委屈"] = Math.max(lexAdj["放棄委屈"], 0.6 * lexAdj["平靜自然"]);
+      }
+      const mixed = keys.map(k => !available ? 1 : alpha <= 0 ? lex[k] : alpha >= 1 ? voc[k]
+        : Math.pow(lexAdj[k] + 3, 1 - alpha) * Math.pow(voc[k] + 1, alpha));
+      const total = mixed.reduce((a, b) => a + b, 0) || 1;
+      raw = Object.fromEntries(keys.map((k, i) => [k, mixed[i] / total * 1000]));
+    } else {
+      raw = Object.fromEntries(keys.map(k => [k, available ? (hasLexical ? (1-alpha)*lex[k]+alpha*voc[k] : voc[k]) : 1]));
+    }
     const probs = normalizeProbMap(raw, keys, fallback);
     const sorted = keys.slice().sort((a,b) => probs[b] - probs[a]);
     const topEmo = sorted[0], secondEmo = probs[sorted[1]] >= 12 ? sorted[1] : null;
@@ -1314,7 +1355,7 @@ if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded
       : !hasLexical ? "尚無實際逐字稿，目前只有聲音線索；不能單憑停頓與音高確認心情或反諷。"
       : w === 0 ? `僅依文字內容，候選傾向「${lexTopEmo}」。`
       : w === 100 ? "目前僅看聲音線索，未使用文字；細緻情緒及反諷仍需語境確認。"
-      : `文字傾向「${lexTopEmo}」，聲音候選為「${vocTopEmo}」；實際融合為文字 ${100-actualW}%、語調 ${actualW}%。${evidence ? "已依聲音證據強弱調整權重。" : ""}`;
+      : `文字傾向「${lexTopEmo}」，聲音候選為「${vocTopEmo}」；實際融合為文字 ${100-actualW}%、語調 ${actualW}%。${evidence && actualW !== w ? "已依聲音證據強弱調整權重。" : ""}`;
     explain += " 比例是線索占比，並非正確率。";
     return {probs,topEmo,secondEmo,lexTopEmo,vocTopEmo,vocalWeight:actualW,lexicalWeight:100-actualW,
       requestedVocalWeight:w,hasLexical,conflictType:mismatch ? "unresolved" : "none",mismatch,
