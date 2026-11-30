@@ -2378,6 +2378,8 @@ if (typeof window !== "undefined") (function () {
   }
 
   function mountHeaderCloudUI(opts = {}) {
+    // 頁面上寫死的課堂標籤（預設「課堂實測」）換成現在真正在用的課堂代碼。
+    document.querySelectorAll("[data-cloud-room-label]").forEach(el => { el.textContent = getClassCode(); });
     const header = document.querySelector("header.top");
     if (!header || document.getElementById("cloudPill")) return;
 
@@ -2547,7 +2549,8 @@ if (typeof window !== "undefined") window.RoundProgressUI = (() => {
     const progress = RoundProgress.summarize({...data, ...identity, pendingUids});
     const count = stations.reduce((n,s) => n + progress[s.key].pending, 0);
     const delivery = !ClassroomCloud.isCloudEnabled() ? '只存在這台裝置' : count ? `${count} 筆還沒送到雲端` : '都已送到雲端';
-    options.onProgress?.(progress);
+    // 頁面自己的標示出錯時，不能連進度列都停在舊數字。
+    try { options.onProgress?.(progress); } catch (e) { console.error(e); }
     const host = document.getElementById('roundProgress');
     if (!host) return;
     // 保留 details 的展開狀態與焦點，不因每次送達事件重建容器。
