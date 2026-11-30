@@ -1432,7 +1432,8 @@ if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded
     try { participantId ||= localStorage.getItem(key); if (!participantId) { participantId = "u-" + uuid(); localStorage.setItem(key, participantId); } } catch (e) { participantId ||= "u-" + uuid(); }
     identityMemory[key] = participantId;
     try { sessionId = sessionStorage.getItem("emotion-session-v1"); if (!sessionId) { sessionId = "s-" + uuid(); sessionStorage.setItem("emotion-session-v1", sessionId); } } catch(e) { sessionId = "temporary"; }
-    const fields = ["featureVersion", "meanF0", "semitones", "sylPerSec", "hfTiltDb", "updatedAt"];
+    // rawMeanDb：校準時的平常音量。目前判讀沒有使用，只是一起存下來，之後才能驗證「比平常大聲」這條線索。
+    const fields = ["featureVersion", "meanF0", "semitones", "sylPerSec", "hfTiltDb", "rawMeanDb", "updatedAt"];
     const personalBaseline = baseline ? Object.fromEntries(fields.map(k=>[k,baseline[k]])) : null;
     const roundNo = Number(String(who || "").trim().match(/#R(\d+)$/i)?.[1] || 1);
     return { participantId, sessionId, roundNo, personalBaseline, analysisVersion: "voice-evidence-v2" };
