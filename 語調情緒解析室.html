@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>聲音校準室</title>
-<link rel="stylesheet" href="共用.css?v=4.50">
-<script src="雲端設定.js?v=4.50"></script>
-<script src="共同模型.js?v=4.50"></script>
-<script src="語音校正.js?v=4.50"></script>
-<script src="聲波暫存.js?v=4.50"></script>
-<script src="共用.js?v=4.50"></script>
-<script src="音檔/預設音檔庫.js?v=4.50"></script>
+<link rel="stylesheet" href="共用.css?v=4.51">
+<script src="雲端設定.js?v=4.51"></script>
+<script src="共同模型.js?v=4.51"></script>
+<script src="語音校正.js?v=4.51"></script>
+<script src="聲波暫存.js?v=4.51"></script>
+<script src="共用.js?v=4.51"></script>
+<script src="音檔/預設音檔庫.js?v=4.51"></script>
 <style>
   [hidden] { display:none !important; }
 
@@ -143,14 +143,14 @@
     .ac-3 { grid-template-columns:repeat(3,1fr); }
   }
 </style>
-<link rel="stylesheet" href="編排.css?v=4.50">
-<link rel="stylesheet" href="聲音校準流程.css?v=4.50">
-<script src="聲音校準流程.js?v=4.50"></script>
+<link rel="stylesheet" href="編排.css?v=4.51">
+<link rel="stylesheet" href="聲音校準流程.css?v=4.51">
+<script src="聲音校準流程.js?v=4.51"></script>
 </head>
 <body class="calibration-page">
 <header class="top">
   <div class="page-heading"><span class="page-step-badge" aria-hidden="true">①</span><div class="page-heading-copy"><h1>聲音校準室</h1><span class="page-subtitle">機器認得你平常的聲音嗎？</span></div></div>
-  <span class="ver-pill" id="verPill" title="網頁版本號">v4.50</span>
+  <span class="ver-pill" id="verPill" title="網頁版本號">v4.51</span>
   <nav class="tabs" aria-label="實驗四支線切換">
     <a href="直接問AI.html"><i data-ic="ear"></i> ⓪ 直接問 AI</a>
     <a href="語調情緒解析室.html" aria-current="page"><i data-ic="wave"></i> ① 聲音校準室</a>
@@ -568,7 +568,7 @@ function syncProsodyServer() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(records)
     }).then(r => r.ok ? r.json() : null).then(j => {
-      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.50 · ${j.count} 筆`;
+      if (j && j.ok && $("verPill")) $("verPill").textContent = `v4.51 · ${j.count} 筆`;
     }).catch(() => {});
   }
 }
@@ -1047,32 +1047,29 @@ async function restoreRecordVisuals(rec, onReady) {
       let contour = contourMap.get(rec.uid) || await contourStore.get(rec.uid);
       if (!stillKept()) return;
       if (contour) contourMap.set(rec.uid, contour);
+      // 1. 找錄音：示範在頁面裡；自己錄的在這台裝置；拉回來的全班紀錄在雲端（這個分頁輸入過通行碼才去拿，不會跳出通行碼輸入框）。
+      let blob = blobMap.get(rec.uid) || null;
       const path = resolvePresetPath(rec);
-      if (path && (!contour || !blobMap.has(rec.uid))) {
-        const blob = bundledPresetBlob(path);
-        if (!contour && blob) {
-          const ctx = new (window.AudioContext || window.webkitAudioContext)();
-          try {
-            const audio = await ctx.decodeAudioData(await blob.arrayBuffer());
-            const prep = VoiceCore.prepareAudioForAI(audio, 24000);
-            contour = VoiceContourCache.prepare(analyzePhysicalAcoustics(prep.trimmedSamples, prep.sr, prep.rawMetrics).contour);
-          } finally { await ctx.close().catch(() => {}); }
-          if (!stillKept()) return;
-          contourMap.set(rec.uid, contour);
-          void contourStore.put(rec.uid, contour, Date.parse(rec.timestamp) || 0);
-        }
-        if (stillKept() && blob) blobMap.set(rec.uid, blob);
-      }
-      // 自己錄的：從這台裝置拿回錄音。
-      if (!rec.isPreset && !blobMap.has(rec.uid)) {
-        const kept = await audioStore.get(rec.uid);
-        if (stillKept() && kept) blobMap.set(rec.uid, kept);
-      }
-      // 這台裝置沒有、但雲端有（例如老師用通行碼拉回來的全班紀錄）：這個分頁輸入過通行碼才去雲端拿，不會跳出通行碼輸入框。
-      if (!rec.isPreset && !blobMap.has(rec.uid) && rec.driveFileId && ClassroomCloud.isCloudEnabled() && ClassroomCloud.hasAdminPin()) {
+      if (!blob && path) blob = bundledPresetBlob(path);
+      if (!blob && !rec.isPreset) blob = await audioStore.get(rec.uid);
+      if (!blob && !rec.isPreset && rec.driveFileId && ClassroomCloud.isCloudEnabled() && ClassroomCloud.hasAdminPin()) {
         const cloudUrl = await ClassroomCloud.fetchDriveAudioUrl(rec.driveFileId).catch(() => null);
-        const cloudBlob = cloudUrl ? await fetch(cloudUrl).then(r => r.blob()).catch(() => null) : null;
-        if (stillKept() && cloudBlob) { blobMap.set(rec.uid, cloudBlob); void audioStore.put(rec.uid, cloudBlob, Date.parse(rec.timestamp) || Date.now()); }
+        blob = cloudUrl ? await fetch(cloudUrl).then(r => r.blob()).catch(() => null) : null;
+        if (blob && stillKept()) void audioStore.put(rec.uid, blob, Date.parse(rec.timestamp) || Date.now());
+      }
+      if (!stillKept()) return;
+      if (blob) blobMap.set(rec.uid, blob);
+      // 2. 沒有波形、但拿到錄音：用錄音把聲波圖補畫出來並存起來（拉回來的紀錄本來只有數字）。
+      if (!contour && blob) {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        try {
+          const audio = await ctx.decodeAudioData(await blob.arrayBuffer());
+          const prep = VoiceCore.prepareAudioForAI(audio, 24000);
+          contour = VoiceContourCache.prepare(analyzePhysicalAcoustics(prep.trimmedSamples, prep.sr, prep.rawMetrics).contour);
+        } catch (e) { contour = null; }
+        finally { await ctx.close().catch(() => {}); }
+        if (!stillKept()) return;
+        if (contour) { contourMap.set(rec.uid, contour); void contourStore.put(rec.uid, contour, Date.parse(rec.timestamp) || 0); }
       }
     })().catch(() => {});
     contourLoads.set(rec.uid, pending);
@@ -1086,8 +1083,11 @@ async function restoreRecordVisuals(rec, onReady) {
 }
 
 function unavailablePlaybackText(rec) {
-  return rec.isPreset ? "這一筆找不到對應的示範音檔，這裡不能播放；再按一次示範就能聽。" :
-    "這一筆的錄音不在這台裝置上，只能看圖、不能播放（可能是較早的版本錄的、清過瀏覽器資料、或超過這台裝置保留的筆數）；已上傳的錄音仍留在雲端，老師用通行碼拉回全班紀錄後可以播放。";
+  if (rec.isPreset) return "這一筆找不到對應的示範音檔，這裡不能播放；再按一次示範就能聽。";
+  const needPin = rec.driveFileId && ClassroomCloud.isCloudEnabled?.() && !ClassroomCloud.hasAdminPin?.();
+  return needPin
+    ? "這一筆的錄音不在這台裝置上，但雲端有：老師按左邊「遠端同步數據庫」輸入通行碼後，再點這一筆就能播放。"
+    : "這一筆的錄音不在這台裝置上，所以不能播放（可能是較早的版本錄的、清過瀏覽器資料、超過這台裝置保留的筆數，或雲端沒有這一筆的音檔）。";
 }
 
 function showUnavailablePlayback(rec) {
@@ -1133,7 +1133,7 @@ function drawSpectrogramPanel(rec, playProgress = -1) {
     ctx.fillStyle = "#94a3b8";
     ctx.font = "600 12.5px -apple-system, 'PingFang TC', sans-serif";
     ctx.textAlign = "center";
-    const message = "這一筆是之前留下的，這台裝置沒有存它的波形；數字分析仍然看得到。重新錄一次或再按一次示範，就會有波形。";
+    const message = "這一筆沒有聲波圖（這台裝置沒有存它的波形，也還沒拿到它的錄音）；數字分析仍然看得到。拿到錄音後會自動補畫。";
     const lines = []; let line = "";
     for (const char of message) {
       if (ctx.measureText(line + char).width > w - 32 && line) { lines.push(line); line = ""; }
@@ -1411,7 +1411,7 @@ function renderReport(rec) {
       </section>
 
       <section class="r-card">
-        <h2><span>聲波・停頓與音高軌跡</span><span id="specHint" style="font-size:12px;color:var(--mute);font-weight:500">${audioUrl ? "點圖跳播" : "這一筆只有圖，沒有錄音可以播放"}</span></h2>
+        <h2><span>聲波・停頓與音高軌跡</span><span id="specHint" style="font-size:12px;color:var(--mute);font-weight:500">${audioUrl ? "點圖跳播" : "正在找這一筆的錄音…"}</span></h2>
         <div class="spec-wrap">
           <div class="spec-legend">
             <span><i style="background:#38bdf8"></i>振幅</span>
@@ -1534,6 +1534,8 @@ function renderReport(rec) {
     drawSpectrogramPanel(rec);
     // 示範音檔在頁面裡；自己錄的從這台裝置拿回來；拉回來的全班紀錄在輸入過通行碼後從雲端拿。
     const restoredBlob = blobMap.get(rec.uid);
+    // 找完了還是沒有錄音：講清楚是沒有錄音，不說「有圖」（拉回來的舊紀錄可能連圖都沒有）。
+    if (!audioUrl && !restoredBlob && $("specHint")) $("specHint").textContent = "這一筆沒有錄音可以播放";
     if (!audioUrl && restoredBlob) {
       if (labAudioUrl) URL.revokeObjectURL(labAudioUrl);
       labAudioUrl = URL.createObjectURL(restoredBlob);

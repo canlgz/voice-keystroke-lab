@@ -63,7 +63,7 @@ function fakeIDB(options = {}) {
   }};
 }
 
-// 錄音的本機儲存（v4.50）：測試用記憶體版，介面和 createAudioStore 一樣。
+// 錄音的本機儲存（v4.51）：測試用記憶體版，介面和 createAudioStore 一樣。
 function memoryAudioStore(){const m=new Map();return {m,put:async(uid,blob)=>{m.set(uid,blob);return true;},get:async uid=>m.get(uid)||null,delete:async uid=>{m.delete(uid);},clear:async()=>{m.clear();}};}
 function harness(rec = record(), store = Cache.createStore(fakeIDB())) {
   const nodes = new Map(), effects = {draws:0,decoded:0,prepared:0,analysis:0,uploads:0,saves:0};
@@ -149,7 +149,7 @@ for (const failWrite of [false,true]) test(`v4.38 真實 processAudioBlob 產生
   assert.equal(c.records.length,1);assert.equal(c.busy,false);assert.equal($('errMsg').style.display,'none');
   assert.deepEqual(plain(c.contourMap.get('new-uid')),contour());
   assert.deepEqual(saved,failWrite?null:contour());assert.doesNotMatch(JSON.stringify(idb.writes),/secret|"blob"|"wav16kB64"/);
-  // v4.50：錄音另外留在這台裝置（和畫圖用的資料分開存）。
+  // v4.51：錄音另外留在這台裝置（和畫圖用的資料分開存）。
   assert(c.audioStore.m.get('new-uid') instanceof Blob);
 });
 
@@ -196,7 +196,7 @@ test('v4.38 未校正、撤回校正、切到別筆：即使讀回 contour 也�
 test('v4.38 讀不到 contour 畫出完整白話說明，窄圖會換行',async()=>{
   const rec=record(),{c,$,context2d}=harness(rec,{get:async()=>null});$('specCanvas').clientWidth=300;
   await c.restoreRecordVisuals(rec,()=>c.drawSpectrogramPanel(rec));
-  assert.equal(context2d.texts.join(''),'這一筆是之前留下的，這台裝置沒有存它的波形；數字分析仍然看得到。重新錄一次或再按一次示範，就會有波形。');
+  assert.equal(context2d.texts.join(''),'這一筆沒有聲波圖（這台裝置沒有存它的波形，也還沒拿到它的錄音）；數字分析仍然看得到。拿到錄音後會自動補畫。');
   assert(context2d.texts.length>1);assert.equal(c.contourMap.size,0);
 });
 
@@ -225,7 +225,7 @@ test('v4.38 示範解碼失敗或讀取失敗不丟例外，仍可畫出缺波�
 
 test('v4.38 重整後實錄只有波形也可安全點圖；播放顯示說明且不再抓雲端音檔',()=>{
   const rec=record(),{c,$}=harness(rec);const note={};$('repAudioBar').querySelector=()=>note;
-  c.showUnavailablePlayback(rec);assert.match(note.textContent,/不在這台裝置上，只能看圖、不能播放/);
+  c.showUnavailablePlayback(rec);assert.match(note.textContent,/不在這台裝置上，所以不能播放/);
   c.activeUid='other';note.textContent='unchanged';c.showUnavailablePlayback(rec);assert.equal(note.textContent,'unchanged');
   const render=extract('renderReport');assert.doesNotMatch(render,/fetchDriveAudioUrl|alert\(/);
   assert.match(render,/disabled>這筆錄音無法在這裡播放/);assert.match(render,/onclick \|\|= \(\) => showUnavailablePlayback\(rec\)/);
@@ -293,7 +293,7 @@ for (const isPreset of [false,true]) test(`v4.38 實際 renderReport 非同步�
   } else {
     assert.equal(plays,0);assert.equal(c.blobMap.size,0);
     assert.match(stage.innerHTML,/disabled>這筆錄音無法在這裡播放/);
-    assert.match(stage.innerHTML,/只能看圖、不能播放/);
+    assert.match(stage.innerHTML,/不在這台裝置上/);
   }
 });
 
@@ -337,6 +337,11 @@ test('v4.50 重新整理後：自己錄的從這台裝置拿回錄音；拉回�
   c.contourLoads.clear();c.ClassroomCloud.hasAdminPin=()=>true;
   await c.restoreRecordVisuals(pulled,()=>{});
   assert.equal(fetched,1);assert(c.blobMap.get('pulled') instanceof Blob);assert(c.audioStore.m.has('pulled'));
+  assert(c.contourMap.has('pulled'),'拿到錄音後補畫聲波圖');
+  c.ClassroomCloud.hasAdminPin=()=>false;
+  assert.match(c.unavailablePlaybackText({driveFileId:'file-2'}),/雲端有.*遠端同步數據庫.*輸入通行碼/);
+  assert.match(c.unavailablePlaybackText({}),/不在這台裝置上，所以不能播放/);
+  c.ClassroomCloud.hasAdminPin=()=>true;
   // 3. 刪除單筆、清空，本機的錄音也一起刪。
   c.deleteLabRecord('pulled');assert(!c.audioStore.m.has('pulled'));
   c.labLocked=()=>false;c.confirm=()=>true;
