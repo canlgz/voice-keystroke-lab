@@ -924,6 +924,7 @@ if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded
       meanF0: acMetrics.meanF0 || 0,
       medianF0: acMetrics.medianF0 || 0,
       semitones: acMetrics.semitones || 0,
+      pauseRatioPct: acMetrics.pauseRatioPct ?? 0,
       rawMeanDb: acMetrics.rawMeanDb ?? acMetrics.meanDb ?? -20,
       sylPerSec: acMetrics.sylPerSec || 3.5,
       updatedAt: new Date().toISOString()
@@ -1212,7 +1213,10 @@ if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded
     if (baseline.sylPerSec > 0 && ac.sylPerSec > 0) cues.rate = lim("rate", Math.log2(ac.sylPerSec / baseline.sylPerSec));
     if (Number.isFinite(baseline.semitones) && Number.isFinite(ac.semitones)) cues.span = lim("span", ac.semitones - baseline.semitones);
     if (Number.isFinite(baseline.hfTiltDb) && Number.isFinite(ac.hfTiltDb)) cues.tilt = lim("tilt", ac.hfTiltDb - baseline.hfTiltDb);
-    const pause = (ac.pauseRatioPct ?? 0) / 100;
+    // 校準有存停頓比例時，比的是「比自己平常多停多少」（平常就常停頓的人不會因此被當成嘲諷）；
+    // 舊校準沒有這一項，就直接看這一句的停頓。
+    const basePause = Number.isFinite(baseline.pauseRatioPct) ? baseline.pauseRatioPct / 100 - VOICE_PROTOTYPES["平靜自然"].pause : 0;
+    const pause = (ac.pauseRatioPct ?? 0) / 100 - basePause;
     if (pause >= VOICE_PAUSE_FLOOR) cues.pause = pause;
     return cues;
   }
@@ -1309,12 +1313,27 @@ if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded
     // normalizeProbMap 先取整，放大原始權重以保留相對量的小數精度。
     const normalizeWeights = (raw, fallback) => normalizeProbMap(
       Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, v * 1000])), Object.keys(raw), fallback);
-    const emo10 = valid ? normalizeWeights(raw10, "平靜中性")
-      : Object.fromEntries(Object.keys(raw10).map(k => [k, 10]));
-    // 十類（① 聲音校準室）沿用上面的高昂／低落規則；五類（② ④）有個人校準時改比典型樣子。
+    // 有個人校準時，五類（② ④）和十類（① 聲音校準室）都改成「和自己平常比，最像哪一種典型樣子」；
+    // 沒有校準才用上面保守的高昂／低落規則。
     const personalUsed = baseline ? personalPrototypes(baseline, opts.personal).used : 0;
     const emo5 = valid ? normalizeWeights(baseline ? prototypeEmo5(ac, baseline, opts.personal) : raw5, "平靜自然")
       : Object.fromEntries(Object.keys(raw5).map(k => [k, 20]));
+    // 十類：每一組把八成給最典型的那一種，其餘分給同組的另外幾種。
+    // 以前是組內平分，平靜只有一種不用分，結果別組明明比較像，拆開後卻輸給平靜。
+    // 十類不看本人校正過的句子（① 是認識自己聲音的地方，不拿校正來改答案）。
+    let calibrated10 = null;
+    if (valid && baseline) {
+      const p = prototypeEmo5(ac, baseline);
+      calibrated10 = {
+        "喜悅興奮": p["真心開心"] * 0.8, "真誠溫暖": p["真心開心"] * 0.2,
+        "平靜中性": p["平靜自然"] * 0.8,
+        "冷淡敷衍": p["冷淡嘲諷"] * 0.8, "反諷嘲弄": p["冷淡嘲諷"] * 0.2, // 反諷仍需文字與語境確認，聲音只說到「冷淡」。
+        "憤怒激動": p["激動生氣"] * 0.8, "壓抑不滿": p["激動生氣"] * 0.2,
+        "委屈難過": p["放棄委屈"] * 0.8, "疲倦無奈": p["放棄委屈"] * 0.13, "焦慮猶豫": p["放棄委屈"] * 0.07
+      };
+    }
+    const emo10 = valid ? normalizeWeights(calibrated10 || raw10, "平靜中性")
+      : Object.fromEntries(Object.keys(raw10).map(k => [k, 10]));
     const top10 = Object.keys(emo10).sort((a,b) => emo10[b] - emo10[a])[0];
     const reasons = [];
     if (duration < 0.8) reasons.push("有效片段太短");
@@ -1531,7 +1550,7 @@ if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded
     identityMemory[key] = participantId;
     try { sessionId = sessionStorage.getItem("emotion-session-v1"); if (!sessionId) { sessionId = "s-" + uuid(); sessionStorage.setItem("emotion-session-v1", sessionId); } } catch(e) { sessionId = "temporary"; }
     // rawMeanDb：校準時的平常音量。目前判讀沒有使用，只是一起存下來，之後才能驗證「比平常大聲」這條線索。
-    const fields = ["featureVersion", "meanF0", "medianF0", "semitones", "sylPerSec", "hfTiltDb", "rawMeanDb", "updatedAt"];
+    const fields = ["featureVersion", "meanF0", "medianF0", "semitones", "pauseRatioPct", "sylPerSec", "hfTiltDb", "rawMeanDb", "updatedAt"];
     const personalBaseline = baseline ? Object.fromEntries(fields.map(k=>[k,baseline[k]])) : null;
     const roundNo = Number(String(who || "").trim().match(/#R(\d+)$/i)?.[1] || 1);
     return { participantId, sessionId, roundNo, personalBaseline, analysisVersion: "voice-evidence-v2" };
