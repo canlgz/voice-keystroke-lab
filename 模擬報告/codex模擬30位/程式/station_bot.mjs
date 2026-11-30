@@ -23,7 +23,8 @@ export async function run(ctx){
  const after=process.argv.find(a=>a.startsWith('--after-rebuild='))?.slice(16);
  if(!DEV){
   if(!after||!Number.isFinite(Date.parse(after)))throw Error('④ 請提供 --after-rebuild=第一輪開始前的ISO時間；用來核對兩模型確已重算');
-  if(!models?.ok||models.scope!==''||!models.status?.passed||!models.typing?.status?.passed||models.model?.validation?.users<63||models.typing?.model?.validation?.users<61||!(Date.parse(models.model?.version)>=Date.parse(after))||!(Date.parse(models.typing?.model?.version)>=Date.parse(after)))throw Error('④ 共同模型尚未證實加入新30位重算成功；禁止先考試');
+  const scopeWanted=process.env.BOT_SCOPE||'',minV=scopeWanted?30:63,minT=scopeWanted?30:61; // 老師把範圍切到單一課堂時，用 BOT_SCOPE 指明照那個範圍考
+  if(!models?.ok||(scopeWanted!=='any'&&models.scope!==scopeWanted)||!models.status?.passed||!models.typing?.status?.passed||models.model?.validation?.users<minV||models.typing?.model?.validation?.users<minT||!(Date.parse(models.model?.version)>=Date.parse(after))||!(Date.parse(models.typing?.model?.version)>=Date.parse(after)))throw Error('④ 共同模型尚未證實加入新30位重算成功；禁止先考試');
  }
  const tag=process.env.BOT_TAG?'-'+process.env.BOT_TAG:'';
  fs.mkdirSync(path.join(WORK,'logs'),{recursive:true});const log=path.join(WORK,'logs',pid+'-bot'+tag+(DEV?'-dev':'')+'.jsonl');
@@ -45,7 +46,7 @@ export async function run(ctx){
   if(mode==='typing'&&typed?.clean&&(preLatencyDeltaMs===null||Math.abs(preLatencyDeltaMs)>200))throw Error('④ 起手等待與時間表差距超過200ms '+JSON.stringify({planned,actual:record.preLatency,preLatencyDeltaMs,omitted:record.preLatencyOmitted}));
   ctx.checkIdentity(record.participantId);
   if(!DEV)await B.waitFor(`ClassroomCloud.getUploadState(${JSON.stringify(uid)})?.state==='sent'`,{timeout:360000,label:'④ 回饋送達'});
-  const result={pid,mode,target,uid,...shot,feedback,confirmed:record.confirmedEmotion,participantId:record.participantId,preLatency:record.preLatency??null,maxPauseMs:record.maxPauseMs??null,preLatencyOmitted:record.preLatencyOmitted??null,plannedPreLatency:planned??null,preLatencyDeltaMs,startClean:typed?.clean??null,at:new Date().toISOString(),models:{voice:models?.model?.version||null,typing:models?.typing?.model?.version||null}};
+  const result={pid,mode,target,uid,...shot,feedback,confirmed:record.confirmedEmotion,participantId:record.participantId,preLatency:record.preLatency??null,maxPauseMs:record.maxPauseMs??null,preLatencyOmitted:record.preLatencyOmitted??null,plannedPreLatency:planned??null,preLatencyDeltaMs,startClean:typed?.clean??null,at:new Date().toISOString(),models:{voice:models?.model?.version||null,typing:models?.typing?.model?.version||null,scope:models?.scope??null}};
   fs.appendFileSync(log,JSON.stringify(result)+'\n');done.push(result);note('④ 已記錄',mode,target,uid,feedback,mode==='typing'?`起手 ${record.preLatency??'未採用'}／計畫 ${Math.round(planned)}`:'');
  }
  // 打字：五則連著打、中間不離開輸入框（像真的在聊天），全部打完才回頭逐則回饋。
@@ -65,14 +66,16 @@ export async function run(ctx){
   typedTurns.push({before,uid,mode:'typing',target,shot:await snapshot(before),planned:m.preLatency,typed});
  }
  for(const t of typedTurns)await finish(t);
- for(const target of EMOS){
+ const typingOnly=process.env.BOT_ONLY==='typing'; // 重考時只考打字，不重錄語音
+ for(const target of typingOnly?[]:EMOS){
   if(isDone('voice',target))continue;
   const before=await B.ev('botTurns.length');
   const c=clip('bot_'+target);if(!c?.transcript)throw Error('④ 缺少這句已辨識的假人聲 '+target);await recordTake(c);
   const uid=await waitTurn(before,'voice');
   await finish({before,uid,mode:'voice',target,shot:await snapshot(before)});
  }
- if(done.length!==10||new Set(done.map(r=>r.mode+':'+r.target)).size!==10)throw Error('④ 未完成10則');
+ const need=typingOnly?5:10;
+ if(done.length!==need||new Set(done.map(r=>r.mode+':'+r.target)).size!==need)throw Error('④ 未完成'+need+'則');
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const args=process.argv.slice(2);const r=spawnSync(process.execPath,[path.join(path.dirname(fileURLToPath(import.meta.url)),'run_tester.mjs'),...args,'--only=bot'],{stdio:'inherit'});process.exitCode=r.status??1;
