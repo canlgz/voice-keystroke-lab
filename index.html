@@ -948,9 +948,8 @@ async function callOpenAIAudio(wavB64, scene, ac, baseline, useDualAudio) {
 function localFallbackAnalyze(ac, scene, baseline, presetLine, isPreset = false, sttText = "") {
   const scored = VoiceCore.scoreContinuousProsody(ac, {
     baseline,
-    isPreset,
-    who: whoNow(),
-    recordSample: !isPreset
+    // 自己校正過的句子會讓機器往這個人的聲音靠（只看同一次校準之後的現場錄音）。
+    personal: isPreset || !baseline ? [] : VoiceCore.personalVoiceSamples(records, VoiceCore.sampleIdentity(whoNow(), baseline).participantId, baseline)
   });
   const probs = scored.emo5;
   const neg = probs["冷淡嘲諷"] + probs["激動生氣"] + probs["放棄委屈"];
@@ -1643,7 +1642,8 @@ function mountChatTurn(ecard, rec, sc) {
       ecard.querySelector("[data-conflict]").textContent = replies.conclusion;
       if (!previewOnly) ecard.querySelector("[data-baseline-comparison]").textContent = CalibrationFlow.example(rec) || !VoiceCore.hasPersonalVoiceBaseline(rec.personalBaseline)
         ? "跟自己平常比：沒有個人校準，無法比較"
-        : "跟自己平常比：" + CalibrationFlow.comparison(rec.acoustics, rec.personalBaseline).map((value,i)=>`${["音高","語速","起伏"][i]} ${value}`).join("・");
+        : "跟自己平常比：" + CalibrationFlow.comparison(rec.acoustics, rec.personalBaseline).map((value,i)=>`${["音高","語速","起伏"][i]} ${value}`).join("・")
+          + (rec.vocalEvidence?.personalSamples ? `｜已參考你校正過的 ${rec.vocalEvidence.personalSamples} 句` : "");
       const rng = ecard.querySelector("[data-turn-range]"); rng.value = clamped; rng.style.background = VoiceCore.rangeTrackStyle(clamped);
       ecard.querySelector("[data-weight-label]").textContent = `現在：字面 ${100-clamped}%／語氣 ${clamped}%`;
       ecard.querySelector("[data-reset-weight]").hidden = clamped === MACHINE_INITIAL_WEIGHT;

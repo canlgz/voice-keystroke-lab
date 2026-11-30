@@ -49,9 +49,11 @@ test('five-class voice score compares pitch, pauses and loudness with the person
  for(const f of fixtures){
   const baseline={...f.ac,pauseRatioPct:6};
   const same={...baseline};
-  const high=v.scoreContinuousProsody({...same,meanF0:baseline.meanF0*2**(4/12)},{baseline});
-  const loud=v.scoreContinuousProsody({...same,meanF0:baseline.meanF0*2**(3/12),rawMeanDb:baseline.rawMeanDb+6},{baseline});
-  const low=v.scoreContinuousProsody({...same,meanF0:baseline.meanF0*2**(-3/12),pauseRatioPct:25,rawMeanDb:baseline.rawMeanDb-4},{baseline});
+  // 音高有中位數時比中位數，所以平均和中位數一起移。
+  const at=st=>({meanF0:baseline.meanF0*2**(st/12),medianF0:baseline.medianF0*2**(st/12)});
+  const high=v.scoreContinuousProsody({...same,...at(4)},{baseline});
+  const loud=v.scoreContinuousProsody({...same,...at(2),rawMeanDb:baseline.rawMeanDb+6},{baseline});
+  const low=v.scoreContinuousProsody({...same,...at(-3),pauseRatioPct:25,rawMeanDb:baseline.rawMeanDb-4},{baseline});
   const dry=v.scoreContinuousProsody({...same,pauseRatioPct:25},{baseline});
   const neutral=v.scoreContinuousProsody(same,{baseline});
   const raised=s=>s.emo5['真心開心']+s.emo5['激動生氣'];
@@ -65,21 +67,50 @@ test('five-class voice score compares pitch, pauses and loudness with the person
   assert(raised(high)>raised(neutral)&&lowered(low)>lowered(neutral),f.file);
   // 校準沒有存音量（舊資料）時不看音量：大聲不會單獨把開心推成生氣。
   const {rawMeanDb,...oldBase}=baseline;
-  const loudOld=v.scoreContinuousProsody({...same,meanF0:baseline.meanF0*2**(4/12),rawMeanDb:baseline.rawMeanDb+6},{baseline:oldBase});
-  assert.deepEqual(plain(loudOld.emo5),plain(v.scoreContinuousProsody({...same,meanF0:baseline.meanF0*2**(4/12)},{baseline:oldBase}).emo5),f.file);
+  const loudOld=v.scoreContinuousProsody({...same,...at(4),rawMeanDb:baseline.rawMeanDb+6},{baseline:oldBase});
+  assert.deepEqual(plain(loudOld.emo5),plain(v.scoreContinuousProsody({...same,...at(4)},{baseline:oldBase}).emo5),f.file);
   for(const s of [neutral,high,loud,low,dry]){
    assert(s.emo10['反諷嘲弄']<10,f.file);
    for(const probs of [s.emo5,s.emo10]) assert.equal(Object.values(probs).reduce((a,b)=>a+b,0),100);
   }
  }
 });
-test('pace or pitch range alone does not move the five-class score; no baseline means no guessing',()=>{
- const neutral=plain(v.scoreContinuousProsody(ac,{baseline:ac}).emo5);
- for(const change of [{sylPerSec:ac.sylPerSec*1.25},{semitones:ac.semitones+4}]){
-  assert.deepEqual(plain(v.scoreContinuousProsody({...ac,...change},{baseline:ac}).emo5),neutral);
- }
+test('短句沒有停頓也認得出嘲諷與委屈：拖長變慢算線索，一口氣念完不扣分；沒有基準不猜',()=>{
+ const base={...ac,pauseRatioPct:6};
+ const top=s=>Object.keys(s.emo5).sort((a,b)=>s.emo5[b]-s.emo5[a])[0];
+ const lowered=s=>s.emo5['放棄委屈']+s.emo5['冷淡嘲諷'];
+ const at=st=>({meanF0:base.meanF0*2**(st/12),medianF0:base.medianF0*2**(st/12)});
+ const neutral=v.scoreContinuousProsody({...base,pauseRatioPct:0},{baseline:base});
+ assert.equal(top(neutral),'平靜自然');
+ // 沒有停頓：平平拖長 → 嘲諷；低、小聲、悶、慢 → 委屈。
+ const drawl=v.scoreContinuousProsody({...base,...at(-0.5),pauseRatioPct:0,sylPerSec:base.sylPerSec*0.75,semitones:base.semitones-1},{baseline:base});
+ const sigh=v.scoreContinuousProsody({...base,...at(-2),pauseRatioPct:0,sylPerSec:base.sylPerSec*0.85,rawMeanDb:base.rawMeanDb-3,hfTiltDb:base.hfTiltDb-2},{baseline:base});
+ assert.equal(top(drawl),'冷淡嘲諷');assert.equal(top(sigh),'放棄委屈');
+ assert(lowered(drawl)>lowered(neutral));
+ // 停頓比例很低時不拿停頓來比：0% 和 6% 結果一樣。
+ assert.deepEqual(plain(v.scoreContinuousProsody({...base,pauseRatioPct:6},{baseline:base}).emo5),plain(neutral.emo5));
  // 沒有基準時，即使絕對音高、語速、起伏極端，也不猜正負向。
  assert.deepEqual(plain(v.scoreContinuousProsody({...ac,meanF0:400,sylPerSec:12,semitones:24}).emo5),plain(v.scoreContinuousProsody(ac).emo5));
+});
+test('自己校正過的句子只會讓五種典型樣子一起平移，而且只收同一次校準後、明確校正過的現場錄音',()=>{
+ const base={...ac,pauseRatioPct:0,updatedAt:'t1'};
+ const at=st=>({meanF0:base.meanF0*2**(st/12),medianF0:base.medianF0*2**(st/12)});
+ const top=s=>Object.keys(s.emo5).sort((a,b)=>s.emo5[b]-s.emo5[a])[0];
+ // 這個人講短句本來就比校準高 2 個半音：沒學過會被當成開心，校正過兩句平靜後就知道那是他的平常。
+ const calmShort={...base,...at(2)};
+ const rec=(patch)=>({participantId:'u-1',inputMode:'microphone',personalBaseline:{updatedAt:'t1'},emotionFeedback:'fits',confirmedEmotion:'平靜自然',acoustics:calmShort,...patch});
+ const records=[rec({}),rec({}),rec({emotionFeedback:'unsure'}),rec({personalBaseline:{updatedAt:'t0'}}),rec({inputMode:'upload'}),rec({isPreset:true}),rec({participantId:'u-2'}),rec({confirmedEmotion:''})];
+ const personal=v.personalVoiceSamples(records,'u-1',base);
+ assert.equal(personal.length,2);
+ assert.deepEqual(plain(v.personalVoiceSamples(records,'u-1',{...base,updatedAt:undefined})),[]);
+ const before=v.scoreContinuousProsody(calmShort,{baseline:base}), after=v.scoreContinuousProsody(calmShort,{baseline:base,personal});
+ assert.notEqual(top(before),'平靜自然');assert.equal(top(after),'平靜自然');
+ assert.equal(before.evidence.personalSamples,0);assert.equal(after.evidence.personalSamples,2);
+ // 平移之後，比他的短句再低一截的句子仍然認得出委屈（間距沒有被弄亂）。
+ const low=v.scoreContinuousProsody({...base,...at(0),rawMeanDb:base.rawMeanDb-3,hfTiltDb:base.hfTiltDb-2,sylPerSec:base.sylPerSec*0.85},{baseline:base,personal});
+ assert.equal(top(low),'放棄委屈');
+ // 十類不受個人校正影響。
+ assert.deepEqual(plain(after.emo10),plain(before.emo10));
 });
 test('microphone rerecord advice is pure and names the actual quality problem in Traditional Chinese',()=>{
  for(const [change,reason] of [

@@ -922,6 +922,7 @@ if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded
       deviceId: warmStream?.getAudioTracks?.()[0]?.getSettings?.().deviceId || null,
       hfTiltDb: acMetrics.hfTiltDb,
       meanF0: acMetrics.meanF0 || 0,
+      medianF0: acMetrics.medianF0 || 0,
       semitones: acMetrics.semitones || 0,
       rawMeanDb: acMetrics.rawMeanDb ?? acMetrics.meanDb ?? -20,
       sylPerSec: acMetrics.sylPerSec || 3.5,
@@ -1184,24 +1185,76 @@ if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded
 
   // v4.9：所有聲音來源使用相同規則。這是可檢視的線索估計，不是已校準的情緒機率。
   // 五種語氣「和自己平常比」的典型樣子（手訂級距，用 考卷/評分.cjs 驗證）：
-  // 音高＝比校準高或低幾個半音；停頓＝句中停頓佔的比例；音量＝比校準大聲或小聲幾 dB。
-  // 校準綁同一支麥克風，所以可以比音量；校準沒有存音量（舊資料）時不看這一項。
+  // 音高＝比校準高或低幾個半音（兩邊都有中位數就比中位數）；音量＝比校準大聲或小聲幾 dB；
+  // 語速＝比校準快或慢（2 的幾次方）；起伏＝比校準多或少幾個半音；尖亮＝高頻比低頻多幾 dB（緊繃變尖、氣音變悶）；
+  // 停頓＝句中停頓佔的比例，短句一口氣念完沒有停頓時不看這一項（沒停頓不代表不是嘲諷或委屈）。
+  // 校準綁同一支麥克風，所以可以比音量；校準沒有存某一項（舊資料）時不看那一項。
   const VOICE_PROTOTYPES = {
-    "真心開心": { pitch: 3.5, pause: 0.08, loud: 2 },
-    "平靜自然": { pitch: 0.3, pause: 0.06, loud: 0 },
-    "冷淡嘲諷": { pitch: -0.3, pause: 0.20, loud: -0.5 },
-    "激動生氣": { pitch: 2.5, pause: 0.06, loud: 5 },
-    "放棄委屈": { pitch: -2.4, pause: 0.20, loud: -3.5 }
+    "真心開心": { pitch: 2.2, loud: 1.5, rate: 0.12, span: 1.2, tilt: 0.8, pause: 0.04 },
+    "平靜自然": { pitch: 0, loud: 0, rate: 0, span: 0, tilt: 0, pause: 0.04 },
+    "冷淡嘲諷": { pitch: -0.7, loud: -0.8, rate: -0.22, span: -0.8, tilt: -0.5, pause: 0.16 },
+    "激動生氣": { pitch: 1.4, loud: 2.8, rate: 0.12, span: 0.5, tilt: 2.5, pause: 0.04 },
+    "放棄委屈": { pitch: -1.8, loud: -2.5, rate: -0.18, span: -1.0, tilt: -2.0, pause: 0.16 }
   };
-  const VOICE_PROTOTYPE_SCALE = { pitch: 2.5, pause: 0.12, loud: 4.5 };
-  function prototypeEmo5(ac, baseline) {
-    const cues = { pitch: 12 * Math.log2(Math.max(50, ac.meanF0) / baseline.meanF0), pause: (ac.pauseRatioPct ?? 0) / 100 };
-    if (Number.isFinite(baseline.rawMeanDb) && Number.isFinite(ac.rawMeanDb)) cues.loud = ac.rawMeanDb - baseline.rawMeanDb;
+  const VOICE_PROTOTYPE_SCALE = { pitch: 1.7, loud: 3.2, rate: 0.4, span: 4, tilt: 3, pause: 0.14 };
+  const VOICE_SHARPNESS = 0.5;
+  // 停頓比例低於這個值，就當作「一口氣念完」，不拿停頓來比。
+  const VOICE_PAUSE_FLOOR = 0.08;
+  // 自己校正過的句子：只學「這個人的短句整體比校準偏多少」，五種典型樣子一起平移、彼此的間距不變。
+  // （試過讓單一語氣各自往本人的聲音靠，句數少時反而弄亂順序，所以不做。）每種語氣最多看最近幾句。
+  const VOICE_SHIFT_PRIOR = 1.5, VOICE_PERSONAL_MAX = 5;
+  const VOICE_CUE_LIMIT = { pitch: 6, loud: 10, rate: 1, span: 8, tilt: 8 };
+  function voiceCues(ac, baseline) {
+    const lim = (k, v) => Math.max(-VOICE_CUE_LIMIT[k], Math.min(VOICE_CUE_LIMIT[k], v));
+    const useMedian = baseline.medianF0 > 50 && ac.medianF0 > 50;
+    const cues = { pitch: lim("pitch", 12 * Math.log2(Math.max(50, useMedian ? ac.medianF0 : ac.meanF0) / (useMedian ? baseline.medianF0 : baseline.meanF0))) };
+    if (Number.isFinite(baseline.rawMeanDb) && Number.isFinite(ac.rawMeanDb)) cues.loud = lim("loud", ac.rawMeanDb - baseline.rawMeanDb);
+    if (baseline.sylPerSec > 0 && ac.sylPerSec > 0) cues.rate = lim("rate", Math.log2(ac.sylPerSec / baseline.sylPerSec));
+    if (Number.isFinite(baseline.semitones) && Number.isFinite(ac.semitones)) cues.span = lim("span", ac.semitones - baseline.semitones);
+    if (Number.isFinite(baseline.hfTiltDb) && Number.isFinite(ac.hfTiltDb)) cues.tilt = lim("tilt", ac.hfTiltDb - baseline.hfTiltDb);
+    const pause = (ac.pauseRatioPct ?? 0) / 100;
+    if (pause >= VOICE_PAUSE_FLOOR) cues.pause = pause;
+    return cues;
+  }
+  // personal：同一個人、同一次校準之後，本人校正過的句子 [{ emotion, acoustics }]。
+  function personalPrototypes(baseline, personal) {
+    const mine = {}; let used = 0;
+    for (const emo of Object.keys(VOICE_PROTOTYPES)) {
+      mine[emo] = (personal || []).filter(s => s && s.emotion === emo && s.acoustics?.meanF0 > 50)
+        .slice(-VOICE_PERSONAL_MAX).map(s => voiceCues(s.acoustics, baseline));
+      used += mine[emo].length;
+    }
+    // 共同偏移：十秒連念的校準和兩秒短句本來就不一樣高、不一樣快；平靜句最能說明這件事，算兩份。停頓不平移。
+    const shift = {};
+    for (const k of Object.keys(VOICE_PROTOTYPE_SCALE)) {
+      if (k === "pause") { shift[k] = 0; continue; }
+      let sum = 0, weight = 0;
+      for (const [emo, list] of Object.entries(mine)) for (const c of list) if (Number.isFinite(c[k])) {
+        const w = emo === "平靜自然" ? 2 : 1;
+        sum += w * Math.max(-2 * VOICE_PROTOTYPE_SCALE[k], Math.min(2 * VOICE_PROTOTYPE_SCALE[k], c[k] - VOICE_PROTOTYPES[emo][k])); weight += w;
+      }
+      shift[k] = sum / (VOICE_SHIFT_PRIOR + weight);
+    }
+    const protos = Object.fromEntries(Object.entries(VOICE_PROTOTYPES).map(([emo, proto]) =>
+      [emo, Object.fromEntries(Object.keys(proto).map(k => [k, proto[k] + shift[k]]))]));
+    return { protos, used };
+  }
+  // 從這台裝置的紀錄挑出可以拿來微調的句子：同一個人、同一次校準之後的現場錄音，而且本人明確校正過。
+  function personalVoiceSamples(records, participantId, baseline) {
+    if (!participantId || !baseline?.updatedAt) return [];
+    return (records || []).filter(r => r && r.participantId === participantId && !r.isPreset && r.inputMode === "microphone" &&
+      r.personalBaseline?.updatedAt === baseline.updatedAt && r.emotionFeedback && r.emotionFeedback !== "unsure" &&
+      VOICE_PROTOTYPES[r.confirmedEmotion] && r.acoustics?.meanF0 > 50)
+      .map(r => ({ emotion: r.confirmedEmotion, acoustics: r.acoustics }));
+  }
+  function prototypeEmo5(ac, baseline, personal) {
+    const cues = voiceCues(ac, baseline);
+    const { protos } = personalPrototypes(baseline, personal);
     // 離每一種典型樣子有多遠；和最近的那一種比，避免「離誰都很遠」時五種變成一樣。
-    const dist = Object.fromEntries(Object.entries(VOICE_PROTOTYPES).map(([emo, proto]) =>
+    const dist = Object.fromEntries(Object.entries(protos).map(([emo, proto]) =>
       [emo, Object.keys(cues).reduce((n, k) => n + ((cues[k] - proto[k]) / VOICE_PROTOTYPE_SCALE[k]) ** 2, 0)]));
     const nearest = Math.min(...Object.values(dist));
-    return Object.fromEntries(Object.entries(dist).map(([emo, d]) => [emo, Math.exp(-0.5 * (d - nearest)) + 0.01]));
+    return Object.fromEntries(Object.entries(dist).map(([emo, d]) => [emo, Math.exp(-VOICE_SHARPNESS * (d - nearest)) + 0.01]));
   }
 
   function scoreContinuousProsody(ac, opts = {}) {
@@ -1259,7 +1312,8 @@ if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded
     const emo10 = valid ? normalizeWeights(raw10, "平靜中性")
       : Object.fromEntries(Object.keys(raw10).map(k => [k, 10]));
     // 十類（① 聲音校準室）沿用上面的高昂／低落規則；五類（② ④）有個人校準時改比典型樣子。
-    const emo5 = valid ? normalizeWeights(baseline ? prototypeEmo5(ac, baseline) : raw5, "平靜自然")
+    const personalUsed = baseline ? personalPrototypes(baseline, opts.personal).used : 0;
+    const emo5 = valid ? normalizeWeights(baseline ? prototypeEmo5(ac, baseline, opts.personal) : raw5, "平靜自然")
       : Object.fromEntries(Object.keys(raw5).map(k => [k, 20]));
     const top10 = Object.keys(emo10).sort((a,b) => emo10[b] - emo10[a])[0];
     const reasons = [];
@@ -1270,6 +1324,8 @@ if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded
     if (!baseline) reasons.push("尚無個人平靜基準");
     const evidence = {
       version: "voice-evidence-v2", valid, calibrated: Boolean(baseline),
+      // 這次判讀參考了幾句本人校正過的句子（0＝只用手訂的典型樣子）。
+      personalSamples: personalUsed,
       // 用於融合的工程權重，並非辨識準確率或統計信心水準。
       reliability: valid ? (baseline ? 0.55 : 0.35) * Math.min(1, duration / 2) * Math.min(1, voicedFraction / 0.4) : 0,
       reasons,
@@ -1475,7 +1531,7 @@ if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded
     identityMemory[key] = participantId;
     try { sessionId = sessionStorage.getItem("emotion-session-v1"); if (!sessionId) { sessionId = "s-" + uuid(); sessionStorage.setItem("emotion-session-v1", sessionId); } } catch(e) { sessionId = "temporary"; }
     // rawMeanDb：校準時的平常音量。目前判讀沒有使用，只是一起存下來，之後才能驗證「比平常大聲」這條線索。
-    const fields = ["featureVersion", "meanF0", "semitones", "sylPerSec", "hfTiltDb", "rawMeanDb", "updatedAt"];
+    const fields = ["featureVersion", "meanF0", "medianF0", "semitones", "sylPerSec", "hfTiltDb", "rawMeanDb", "updatedAt"];
     const personalBaseline = baseline ? Object.fromEntries(fields.map(k=>[k,baseline[k]])) : null;
     const roundNo = Number(String(who || "").trim().match(/#R(\d+)$/i)?.[1] || 1);
     return { participantId, sessionId, roundNo, personalBaseline, analysisVersion: "voice-evidence-v2" };
@@ -1577,6 +1633,7 @@ if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded
 
   if (typeof window !== "undefined") window.VoiceCore = {
     hasPersonalVoiceBaseline,
+    personalVoiceSamples,
     communityEligibility,
     communityProgress,
     communityMap,

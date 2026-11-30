@@ -51,7 +51,7 @@ test('新校準提高長度與品質門檻，基準欄位不變並可保存十�
   const wav='A'.repeat(426668);
   v.saveVoiceBaseline('同學甲',ac,wav);
   const profile=JSON.parse(data.get('voice-cal-profile-v1'))['同學甲'];
-  assert.deepEqual(Object.keys(profile).sort(),['who','featureVersion','deviceId','hfTiltDb','meanF0','semitones','rawMeanDb','sylPerSec','updatedAt'].sort());
+  assert.deepEqual(Object.keys(profile).sort(),['who','featureVersion','deviceId','hfTiltDb','meanF0','medianF0','semitones','rawMeanDb','sylPerSec','updatedAt'].sort());
   assert.equal(JSON.parse(session.get('voice-cal-wav-v1'))['同學甲'],wav);
   assert(v.hasPersonalVoiceBaseline(v.getVoiceBaseline('同學甲')));
 });
