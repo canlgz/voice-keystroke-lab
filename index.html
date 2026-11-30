@@ -170,6 +170,11 @@ if (/^https?:$/.test(location.protocol) && !/index\.html$/.test(location.pathnam
   .emo-pick { border:1px solid var(--line); background:var(--surface-2); color:var(--ink); border-radius:99px;
               padding:3px 11px; font-size:13px; font-weight:600; cursor:pointer; transition:transform .08s; }
   .emo-pick:hover { background:#e6eaf0; }
+  .emo-pick small { margin-left:6px; font-size:12px; font-weight:650; }
+  .emo-pick[data-mark=done]:not([aria-pressed=true]) { border-color:#16a34a; background:#f0fdf4; }
+  .emo-pick[data-mark=done]:not([aria-pressed=true]) small { color:#166534; }
+  .emo-pick[data-mark=todo]:not([aria-pressed=true]) { border-color:#d97706; border-style:dashed; background:#fffbeb; }
+  .emo-pick[data-mark=todo]:not([aria-pressed=true]) small { color:#92400e; }
   .emo-pick[aria-pressed=true] { color:#fff; border-color:transparent; box-shadow:0 2px 5px rgba(0,0,0,.15); }
   .emo-pick[data-emo="真心開心"][aria-pressed=true] { background:#b45309; }
   .emo-pick[data-emo="平靜自然"][aria-pressed=true] { background:#4b5563; }
@@ -998,6 +1003,7 @@ function renderSceneGrid() {
       <div class="sc-sub">${esc(s.shortDesc)}</div>
     </button>`;
   }).join("");
+  markEmoPicks(identity);
 }
 
 // 取得預錄音檔 Blob（優先從內嵌 Base64 庫秒讀，即使直接點開 file:// 也不會失敗！）
@@ -1128,6 +1134,19 @@ function updateActingTip() {
   }
   renderPresetList();
   renderChatStepBar();
+}
+
+// 語氣按鈕標出：這個情境要做的兩種、這一輪做過的（錄音並完成自己校正才算）。做過的照樣可以再錄。
+function markEmoPicks(identity) {
+  const need = RoundProgress.voiceRequirements.find(r => r.sceneId === curSceneId)?.emotions || [];
+  const done = new Set(records.filter(r => RoundProgress.belongs(r, identity.participantId, identity.roundNo) && RoundProgress.corrected(r) &&
+    r.inputMode === "microphone" && !r.isPreset && r.sceneId === curSceneId).map(r => r.intendedEmo));
+  document.querySelectorAll("#emoPickBar .emo-pick").forEach(b => {
+    const emo = b.dataset.emo, required = need.includes(emo), did = done.has(emo);
+    b.dataset.mark = did ? "done" : required ? "todo" : "";
+    const note = did ? (required ? "✓ 做過" : "✓ 做過・加選") : required ? "● 這個情境要做" : "";
+    b.innerHTML = `${esc(emo)}${note ? `<small>${note}</small>` : ""}`;
+  });
 }
 
 function setPickedEmo(emo) {
