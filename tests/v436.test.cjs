@@ -194,7 +194,7 @@ for (const inputMode of ['preset','upload']) test(`v4.37 ${inputMode} 實際更�
   assert.equal(h.node('[data-mix-note]').title,h.note());
 });
 
-test('v4.43 合併依據保留額外品質理由，去掉已解釋的融合、準確率與個人基準重複',()=>{
+test('v4.44 合併依據保留額外品質理由，去掉已解釋的融合、準確率與個人基準重複',()=>{
   const h=harness({inputMode:'preset',vocalEvidence:{valid:false,calibrated:false,reliability:0,
     reasons:['尚無個人平靜基準','有效片段太短','收音過弱','錄音嚴重削波','有效片段太短']}});
   h.apply();
@@ -210,7 +210,7 @@ test('v4.43 合併依據保留額外品質理由，去掉已解釋的融合、�
   assert.doesNotMatch(note,/尚無個人平靜基準/);assert.equal(JSON.stringify(b),before);
 });
 
-test('v4.43 基準比較只更新一行文字，有校準列三項，示範或無基準用一句話',()=>{
+test('v4.44 基準比較只更新一行文字，有校準列三項，示範或無基準用一句話',()=>{
   const h=harness({personalBaseline:{featureVersion:'prosody-v2',meanF0:170,sylPerSec:4,semitones:5},
     acoustics:{meanF0:340,sylPerSec:6,semitones:7}});
   h.apply();
@@ -224,7 +224,7 @@ test('v4.43 基準比較只更新一行文字，有校準列三項，示範或�
   }
 });
 
-test('v4.43 貼切度按鈕保留 fitRating 欄位，按下立即存檔與上傳',()=>{
+test('v4.44 貼切度按鈕保留 fitRating 欄位，按下立即存檔與上傳',()=>{
   const h=harness();let saved=0;h.ctx.saveRecords=()=>saved++;h.apply();
   const button={dataset:{v:'mid'},setAttribute(k,v){this[k]=v;}};
   h.card.querySelectorAll=selector=>selector==='.fit-btn'?[button]:[];

@@ -239,8 +239,8 @@ test('v4.34 後台三站拉取需 PIN、篩選與 CSV 只用記憶體，窄版�
 test('v4.34 兩個 GENERATED 區塊逐字一致，四頁版本與資源一致，所有 inline JS 可解析',()=>{
  for(const [file,marker] of [['共同模型.js','COMMUNITY MODEL'],['打字共同模型.js','TYPING COMMUNITY MODEL']])assert.equal(gas.split(`// BEGIN GENERATED ${marker} — source: ${file}\n`)[1].split(`// END GENERATED ${marker}`)[0],read(file));
  for(const file of ['index.html','語調情緒解析室.html','打字語氣測試.html','情緒對話機器人.html']) {
-  const html=read(file);assert.match(html,/id="verPill"[^>]*>v4\.43</);
-  for(const [,url] of html.matchAll(/(?:src|href)="([^"]+\.(?:css|js)(?:\?[^"]*)?)"/g))assert.match(url,/\?v=4\.43$/);
+  const html=read(file);assert.match(html,/id="verPill"[^>]*>v4\.44</);
+  for(const [,url] of html.matchAll(/(?:src|href)="([^"]+\.(?:css|js)(?:\?[^"]*)?)"/g))assert.match(url,/\?v=4\.44$/);
   for(const [,script] of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g))new vm.Script(script,{filename:file});
  }
 });
