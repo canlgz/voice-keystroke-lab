@@ -36,7 +36,9 @@ var TypingJourney = (() => {
     const state = {cleanCount:0, cleanSamples:[], speakerBaselines:base ? {
       [String(record.who || '同學').trim().replace(/#R\d+$/i, '').trim() || '同學']:{refSpd:base.msPerChar,refDw:base.meanDwell}
     } : {}};
-    const probs = shared?.probs || TypingCalibrationEngine.analyzeTypingWithClassModel(record, {who:record.who, text:record.typed}, state).rhythmProbs;
+    // 手寫規則：有個人基準就比「和自己平常差多少」；沒有基準才退回舊的固定規則。
+    const own = !shared && base ? TypingCalibrationEngine.rhythmFromBaseline(model.features(record, base)) : null;
+    const probs = shared?.probs || own || TypingCalibrationEngine.analyzeTypingWithClassModel(record, {who:record.who, text:record.typed}, state).rhythmProbs;
     const machine = shared?.top || model.labels.slice().sort((a,b)=>probs[b]-probs[a])[0];
     const target = targetEmotion(record);
     const correction = record.emotionFeedback === 'unsure' ? '說不準／只是照打' : record.confirmedEmotion || '未校正';

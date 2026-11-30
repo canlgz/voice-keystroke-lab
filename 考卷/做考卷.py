@@ -6,7 +6,11 @@
   python3 考卷/做考卷.py 匯出檔.xlsx 資料/真人考卷.json --課程 1201對話機器人課程
   python3 考卷/做考卷.py 匯出檔.xlsx 資料/真人考卷.json --排除模擬
 
+  加上第三個路徑，會另外做一份打字考卷：
+  python3 考卷/做考卷.py 匯出檔.xlsx 資料/真人考卷.json 資料/真人打字考卷.json --排除模擬
+
 接著：node 考卷/評分.cjs --考卷 資料/真人考卷.json
+      node 考卷/評分打字.cjs --考卷 資料/真人打字考卷.json
 
 注意：
 - 真人資料的考卷請放在「資料」資料夾（不會進公開倉庫）。
@@ -59,17 +63,44 @@ def 是模擬(r):
     return str(r.get('classCode', '')).startswith('AI模擬') or str(r.get('who', '')).startswith('AI模擬') or '模擬' in str(r.get('classCode', ''))
 
 
+def 做打字考卷(全部, 輸出, 課程, 排除模擬):
+    """③ 打字節奏站：整筆紀錄留著（評分時要用同一個人的校準回合算平常節奏），拿掉逐鍵明細與可辨識的欄位。"""
+    丟掉 = {'keys', 'snaps', 'commits', 'compSpans', 'pauses', 'who', 'sessionId', 'driveFileId', 'driveViewUrl', 'simProfile'}
+    列, 流水 = {}, {}
+    for 頁籤, 列們 in 全部.items():
+        if not 頁籤.startswith('③'):
+            continue
+        for r in 列們:
+            if (課程 and r.get('classCode') != 課程) or (排除模擬 and 是模擬(r)):
+                continue
+            if r.get('isDemo') or not r.get('uid') or not r.get('participantId') or not r.get('g'):
+                continue
+            q = {k: v for k, v in r.items() if k not in 丟掉}
+            q['participantId'] = 流水.setdefault(r['participantId'], f'P{len(流水) + 1:02d}')
+            q['who'] = q['participantId']
+            列[r['uid']] = q
+    題 = sorted(列.values(), key=lambda q: (q.get('classCode') or '', q['participantId'], q.get('timestamp') or ''))
+    json.dump({'說明': f'由 做考卷.py 產生的打字考卷。課程：{課程 or "全部"}；排除模擬：{"是" if 排除模擬 else "否"}。', '題數': len(題), '題目': 題},
+              open(輸出, 'w', encoding='utf-8'), ensure_ascii=False, indent=0)
+    print(f'寫入 {輸出}：{len(題)} 筆打字紀錄、{len(流水)} 人。')
+
+
 def main():
     參數 = [a for a in sys.argv[1:] if not a.startswith('--')]
     if len(參數) < 2:
         sys.exit(__doc__)
     來源, 輸出 = 參數[:2]
+    打字輸出 = 參數[2] if len(參數) > 2 else None
     課程 = sys.argv[sys.argv.index('--課程') + 1] if '--課程' in sys.argv else None
     排除模擬 = '--排除模擬' in sys.argv
     if 課程 and 課程 in 參數:
         參數.remove(課程)
+        打字輸出 = 參數[2] if len(參數) > 2 else None
     題目, 略過 = [], collections.Counter()
-    for 頁籤, 列們 in 讀完整紀錄(來源).items():
+    全部 = 讀完整紀錄(來源)
+    if 打字輸出:
+        做打字考卷(全部, 打字輸出, 課程, 排除模擬)
+    for 頁籤, 列們 in 全部.items():
         站 = '①' if 頁籤.startswith('①') else '②' if 頁籤.startswith('②') else None
         if not 站:
             continue

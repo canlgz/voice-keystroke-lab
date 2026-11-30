@@ -214,12 +214,37 @@ const TypingCalibrationEngine = (() => {
     return { rel: x, rhythmProbs };
   }
 
+  // ③ 沒有全班共同模型時的手寫規則：這一句的節奏「和自己平常比」，最像哪一種打法。
+  // x 的順序同 TypingCommunityModel.features：
+  //   [每字耗時（對數比）, 按鍵停留（對數比）, 節奏變異差, 每 10 字長停頓差, 刪改比例差, 起手等待（對數比）, 最長停頓（對數比）]
+  // 一種語氣可以有兩種打法（例如冷淡嘲諷：慢慢酸，或很快地敷衍）。數字是手訂級距，用 考卷/評分打字.cjs 驗證。
+  // 節奏只分得出「比平常急／差不多／比平常慢又猶豫、修改多」，所以這裡給的是可能性，不是確定的心情。
+  const RHYTHM_USE = [0, 1, 3, 4, 5];
+  const RHYTHM_SCALE = { 0: 0.2, 1: 0.1, 3: 1.2, 4: 3.5, 5: 0.5 };
+  const RHYTHM_PROTOTYPES = {
+    "真心開心": [{ 0: -0.15, 1: -0.05, 3: -0.3, 4: 0, 5: -0.05 }],
+    "平靜自然": [{ 0: 0, 1: 0, 3: 0, 4: 0, 5: 0.05 }],
+    "冷淡嘲諷": [{ 0: 0.35, 1: 0.07, 3: 1.5, 4: 1, 5: 0.27 }, { 0: -0.32, 1: -0.1, 3: -0.6, 4: -2, 5: -0.23 }],
+    "激動生氣": [{ 0: -0.25, 1: -0.17, 3: -0.3, 4: 0, 5: -0.16 }],
+    "放棄委屈": [{ 0: 0.38, 1: 0, 3: 1.0, 4: 4.5, 5: 0.26 }, { 0: 0.5, 1: 0.08, 3: 2.5, 4: 1, 5: 0.62 }]
+  };
+  function rhythmFromBaseline(x) {
+    if (!Array.isArray(x) || !RHYTHM_USE.every(i => Number.isFinite(x[i]))) return null;
+    // 離每一種打法有多遠；和最近的那一種比，避免「離誰都很遠」時全部變成一樣。
+    const dist = Object.fromEntries(EMOS.map(emo => [emo, Math.min(...RHYTHM_PROTOTYPES[emo].map(proto =>
+      RHYTHM_USE.reduce((n, i) => n + ((x[i] - proto[i]) / RHYTHM_SCALE[i]) ** 2, 0)))]));
+    const nearest = Math.min(...Object.values(dist));
+    const raw = Object.fromEntries(EMOS.map(emo => [emo, 1000 * (0.01 + Math.exp(-0.5 * (dist[emo] - nearest)))]));
+    return VoiceCore.normalizeProbMap(raw, EMOS, "平靜自然");
+  }
+
   return {
     EMO_MAP,
     TYPING_SEED_BANK,
     buildTypingModel,
     speakerBaseline,
-    analyzeTypingWithClassModel
+    analyzeTypingWithClassModel,
+    rhythmFromBaseline
   };
 })();
 window.TypingCalibrationEngine = TypingCalibrationEngine;

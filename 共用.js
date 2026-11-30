@@ -1196,11 +1196,11 @@ if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded
   function prototypeEmo5(ac, baseline) {
     const cues = { pitch: 12 * Math.log2(Math.max(50, ac.meanF0) / baseline.meanF0), pause: (ac.pauseRatioPct ?? 0) / 100 };
     if (Number.isFinite(baseline.rawMeanDb) && Number.isFinite(ac.rawMeanDb)) cues.loud = ac.rawMeanDb - baseline.rawMeanDb;
-    return Object.fromEntries(Object.entries(VOICE_PROTOTYPES).map(([emo, proto]) => {
-      let d = 0;
-      for (const k of Object.keys(cues)) d += ((cues[k] - proto[k]) / VOICE_PROTOTYPE_SCALE[k]) ** 2;
-      return [emo, Math.exp(-0.5 * Math.min(d, 60)) + 0.01];
-    }));
+    // 離每一種典型樣子有多遠；和最近的那一種比，避免「離誰都很遠」時五種變成一樣。
+    const dist = Object.fromEntries(Object.entries(VOICE_PROTOTYPES).map(([emo, proto]) =>
+      [emo, Object.keys(cues).reduce((n, k) => n + ((cues[k] - proto[k]) / VOICE_PROTOTYPE_SCALE[k]) ** 2, 0)]));
+    const nearest = Math.min(...Object.values(dist));
+    return Object.fromEntries(Object.entries(dist).map(([emo, d]) => [emo, Math.exp(-0.5 * (d - nearest)) + 0.01]));
   }
 
   function scoreContinuousProsody(ac, opts = {}) {
