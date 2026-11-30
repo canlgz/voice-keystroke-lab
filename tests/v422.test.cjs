@@ -87,8 +87,8 @@ test('v4.22 ②③ 明細表有時間與來源兩欄', () => {
 test('v4.22 四頁版本與快取網址', () => {
   for (const file of ['index.html','語調情緒解析室.html','打字語氣測試.html','情緒對話機器人.html']) {
     const page = read(file);
-    assert.match(page, /id="verPill"[^>]*>v4\.47</);
-    for (const [, url] of page.matchAll(/(?:src|href)="([^"]+\.(?:css|js)(?:\?[^"]*)?)"/g)) assert.match(url, /\?v=4\.47$/);
+    assert.match(page, /id="verPill"[^>]*>v4\.48</);
+    for (const [, url] of page.matchAll(/(?:src|href)="([^"]+\.(?:css|js)(?:\?[^"]*)?)"/g)) assert.match(url, /\?v=4\.48$/);
   }
 });
 

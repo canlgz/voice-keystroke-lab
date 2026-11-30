@@ -2042,10 +2042,20 @@ if (typeof window !== "undefined") (function () {
     return genStudentCode();
   }
 
+  // 換了一個人（代號去掉輪次後不同）就開一個新的工作階段代碼，前一位同學的不沿用。
+  // 校準、進度、參考的校正句數本來就跟著代號走，換代號後自然從頭開始。
+  function startFreshSessionIfPersonChanged(prev, next) {
+    const base = w => String(w || "").trim().replace(/#R\d+$/i, "").trim();
+    if (base(prev) && base(next) && base(prev) !== base(next)) {
+      try { sessionStorage.removeItem("emotion-session-v1"); } catch (e) {}
+    }
+  }
   function setSharedWho(w) {
     const clean = String(w || "").trim();
     if (!clean) return;
-    try { localStorage.setItem(WHO_KEY, clean); } catch (e) {}
+    let prev = "";
+    try { prev = localStorage.getItem(WHO_KEY) || ""; localStorage.setItem(WHO_KEY, clean); } catch (e) {}
+    startFreshSessionIfPersonChanged(prev, clean);
   }
 
   function parseRoundWho(cur) {
@@ -2078,6 +2088,7 @@ if (typeof window !== "undefined") (function () {
       localStorage.setItem(DEVICE_WHO_KEY, next);
       localStorage.setItem(WHO_KEY, next);
     } catch (e) {}
+    startFreshSessionIfPersonChanged(cur, next);
     return next;
   }
 
