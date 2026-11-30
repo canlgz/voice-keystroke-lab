@@ -956,7 +956,7 @@ function localFallbackAnalyze(ac, scene, baseline, presetLine, isPreset = false,
     || "（尚未取得實際逐字稿；可補填剛說的話）";
   const lexRes = VoiceCore.analyzeChineseLexical(presetLine || cleanStt, "emo5");
   const lexTop = EMOS.slice().sort((a, b) => lexRes.probs[b] - lexRes.probs[a])[0];
-  const engLabel = (cleanStt && !isPreset) ? "本機 Whisper＋聲學（v4.9）" : "內建聲學＋音高（DSP v4.9）";
+  const engLabel = (cleanStt && !isPreset) ? "本機 Whisper＋聲學（1130 版）" : "內建聲學＋音高（DSP 1130 版）";
   const hasConflict = lexRes.hasLexical && !["真心開心", "平靜自然"].includes(top) && neg >= 48 && (lexTop === "真心開心" || lexTop === "平靜自然");
 
   return normalizeAiJson({
