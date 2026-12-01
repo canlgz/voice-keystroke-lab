@@ -59,6 +59,17 @@ test('v4.53 ③ 頁面：自由打字六題（暖身在頭尾）、先點位置�
   assert.deepEqual(ids, ['FB-1','FQ-1','FQ-2','FQ-3','FQ-4','FB-2']);
   assert.match(html, /不要寫出別人的名字/);
   const affect = html.slice(html.indexOf('function showFreeAffect('), html.indexOf('function freeBaseOf('));
-  assert.doesNotMatch(affect.slice(0, affect.indexOf('showFreeSavedTurn(record)')), /lexicalTop/);
+  // 點位置的那張卡（畫面文字）裡不能出現系統讀到的字面結果。
+  assert.doesNotMatch(affect.slice(0, affect.indexOf('const pad =')), /lexical/);
   assert.match(html, /id="startFreeBtn"/);
+});
+
+test('v4.53 自由打字的字面交給雲端 AI 讀整句；讀不到就退回只認情緒字眼，並在畫面說明', () => {
+  const shared = fs.readFileSync(path.join(__dirname, '..', '共用.js'), 'utf8');
+  assert.match(shared, /async function readTextEmotion\(/);
+  assert.match(shared, /action:"direct_ai", kind:"typing"/);
+  assert.match(html, /record\.textReading = ClassroomCloud\.readTextEmotion\(typed\)/);
+  assert.match(html, /lexicalSource:"ai"/);
+  assert.match(html, /只認情緒字眼/);
+  assert.match(html, /也會交給雲端 AI 讀/);
 });

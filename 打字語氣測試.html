@@ -642,7 +642,7 @@ const SCRIPTS = {
 };
 
 // 自由打字（v4.53）：不照台詞。開頭、結尾各一題暖身當「平常」，中間四題各引出一種心情；心情以同學自己點的位置為準。
-const FREE_NOTE = "請用自己的話回答，至少打 12 個字。不要寫出別人的名字，也不要寫不想讓老師看到的事。";
+const FREE_NOTE = "請用自己的話回答，至少打 12 個字。你寫的字會存到老師的試算表，也會交給雲端 AI 讀。不要寫出別人的名字，也不要寫不想讓老師看到的事。";
 const FREE_SCRIPT = {
   name: "自由打字（自己的話）", partner: "小聆", av: "聆", avColor: "#7c3aed",
   turns: [
@@ -1375,7 +1375,9 @@ function submitReply() {
     const lexTop = Object.keys(lex.probs).sort((a, b) => lex.probs[b] - lex.probs[a])[0];
     Object.assign(record, { free:true, matchRatio:null, promptId:turn.id, promptRole:turn.role, promptAffect:turn.promptAffect || "",
       promptText:turn.incoming.join(" "), fine:TypingJourney.fineRhythm(keys, PAUSE_MS),
-      lexicalMatched:Boolean(lex.matchedKeyword), lexicalTop:lex.matchedKeyword ? lexTop : "", lexicalProbs:lex.probs });
+      lexicalMatched:Boolean(lex.matchedKeyword), lexicalTop:lex.matchedKeyword ? lexTop : "", lexicalProbs:lex.probs, lexicalSource:"keyword" });
+    // 同時請雲端 AI 讀整句（同學點心情位置的這段時間它在背景讀）；讀不到就留著上面的關鍵字結果。
+    record.textReading = ClassroomCloud.readTextEmotion(typed);
   }
 
   // 自己校正後才保存與送出，不把劇本心情直接當成本人的標註。
@@ -1422,8 +1424,9 @@ function showFreeAffect(record, turn, sc) {
       </div>
     </div></section>`;
   const pad = $("replyDock").querySelector("[data-affect-pad]");
-  let point = null;
+  let point = null, confirming = false;
   const place = (v, a) => {
+    if (confirming) return;
     const clamp = x => Math.round(Math.max(-1, Math.min(1, x)) * 100) / 100;
     point = { v: clamp(v), a: clamp(a) };
     pad.querySelector(".affect-dot")?.remove();
@@ -1435,8 +1438,15 @@ function showFreeAffect(record, turn, sc) {
     const box = pad.getBoundingClientRect();
     place((e.clientX - box.left) / box.width * 2 - 1, 1 - (e.clientY - box.top) / box.height * 2);
   };
-  const confirm = () => {
-    if (!point) return;
+  const confirm = async () => {
+    if (!point || confirming) return;
+    confirming = true;
+    $("affectConfirm").disabled = true;
+    $("affectConfirm").textContent = "系統正在讀你寫的字…";
+    const reading = await record.textReading;
+    delete record.textReading;
+    if (reading?.ok) Object.assign(record, { lexicalSource:"ai", lexicalMatched:true, lexicalTop:reading.top, lexicalProbs:reading.probs, lexicalCues:reading.cues });
+    else record.lexicalNote = reading?.reason || "";
     const mismatch = Boolean($("freeMismatch")?.checked);
     Object.assign(record, { selfValence:point.v, selfArousal:point.a, selfMismatch:mismatch, labelBlind:true,
       confirmedEmotion:TypingJourney.affectToEmotion(point.v, point.a, mismatch), confirmedFrom:"quadrant", emotionFeedback:"self",
@@ -1466,7 +1476,7 @@ function showFreeSavedTurn(record) {
   const base = record.promptRole === "base" ? null : freeBaseOf(record);
   $("replyDock").innerHTML = `
     <p><b>你點的位置：</b>${esc(TypingJourney.describeAffect(record.selfValence, record.selfArousal))}${record.selfMismatch ? "（你說字面和心情不一樣）" : ""}</p>
-    <p><b>系統只看字，讀到：</b>${record.lexicalMatched ? esc(record.lexicalTop) : "沒有明顯的情緒字，說不準"}</p>
+    <p><b>系統只看字，讀到：</b>${record.lexicalMatched ? esc(record.lexicalTop) : "沒有明顯的情緒字，說不準"}<small>（${record.lexicalSource === "ai" ? "雲端 AI 讀整句" : `只認情緒字眼${record.lexicalNote ? "；" + esc(record.lexicalNote) : ""}`}）</small>${record.lexicalCues?.length ? `<br><small>它的理由：${esc(record.lexicalCues.join("；"))}</small>` : ""}</p>
     <p data-typing-comparison><b>打字節奏：</b>${record.promptRole === "base" ? "這一題是暖身，當作你平常的節奏。" : base ? `跟暖身那一題比：${esc(TypingJourney.comparison(record, base))}` : "沒有暖身題可以比"}<br><small>${esc(TypingJourney.fineText(record.fine))}</small></p>
     ${VoiceCorrection.saveStatus(record)}
     <button type="button" class="btn btn-primary" id="typingContinueBtn">${simIndex + 1 >= simQueue.length ? "⑤ 看結果" : "下一題"}（Enter）</button>`;
@@ -1484,7 +1494,7 @@ function renderFreeAnalysis() {
     <div class="affect-result">${affectPadHtml(points, false)}
     <div class="typing-analysis-scroll" role="region" aria-label="每一題的結果，可左右捲動" tabindex="0">
     <table><thead><tr><th scope="col">題</th><th scope="col">題目</th><th scope="col">我點的位置</th><th scope="col">系統只看字</th><th scope="col">跟暖身比</th><th scope="col">更細的節奏</th></tr></thead>
-    <tbody>${recs.map((r, i) => `<tr><th scope="row">${i + 1}</th><td>${esc(TURN_FREE.get(r.promptId)?.cue || "")}</td><td>${esc(TypingJourney.describeAffect(r.selfValence, r.selfArousal))}${r.selfMismatch ? "<small>字面和心情不一樣</small>" : ""}</td><td>${r.lexicalMatched ? esc(r.lexicalTop) : "說不準"}</td><td>${r.promptRole === "base" ? "（暖身）" : esc(TypingJourney.comparison(r, base))}</td><td>${esc(TypingJourney.fineText(r.fine))}</td></tr>`).join("")}</tbody></table></div></div>
+    <tbody>${recs.map((r, i) => `<tr><th scope="row">${i + 1}</th><td>${esc(TURN_FREE.get(r.promptId)?.cue || "")}</td><td>${esc(TypingJourney.describeAffect(r.selfValence, r.selfArousal))}${r.selfMismatch ? "<small>字面和心情不一樣</small>" : ""}</td><td>${r.lexicalMatched ? esc(r.lexicalTop) : "說不準"}<small>${r.lexicalSource === "ai" ? "AI 讀整句" : "只認字眼"}</small></td><td>${r.promptRole === "base" ? "（暖身）" : esc(TypingJourney.comparison(r, base))}</td><td>${esc(TypingJourney.fineText(r.fine))}</td></tr>`).join("")}</tbody></table></div></div>
     <p class="note">「跟暖身比」用的是開頭和結尾兩題暖身的中間值。這些紀錄另外存，先不拿去教小聆；等全班累積夠多，再看節奏和心情位置有沒有關係。</p>`;
 }
 const TURN_FREE = new Map(FREE_SCRIPT.turns.map(t => [t.id, t]));

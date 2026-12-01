@@ -2362,6 +2362,29 @@ if (typeof window !== "undefined") (function () {
     return data?.ok ? data : {ok:false,reason:"雲端共同模型服務尚未啟用"};
   }
 
+  // 請雲端的 AI 只看字面讀一句話（沿用「直接問 AI」那條路，不帶打字節奏）。
+  // 不丟錯：回傳 {ok:true, top, probs, cues} 或 {ok:false, reason}；逾時也算失敗。
+  async function readTextEmotion(text, timeoutMs = 12000) {
+    const labels = ["真心開心", "平靜自然", "冷淡嘲諷", "激動生氣", "放棄委屈"];
+    if (!isCloudEnabled()) return {ok:false, reason:"目前沒有連到雲端"};
+    try {
+      const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      let j;
+      try {
+        const r = await fetch(getGasUrl(), {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, signal:ctrl.signal,
+          body:JSON.stringify({action:"direct_ai", kind:"typing", text:String(text || "").slice(0, 300)})});
+        j = await r.json();
+      } finally { clearTimeout(timer); }
+      if (!j?.ok || !j.result?.emotions) return {ok:false, reason:j?.code === "off" ? "老師目前沒有開雲端 AI" : j?.error || "雲端 AI 沒有回應"};
+      const probs = Object.fromEntries(labels.map(k => [k, Math.max(0, Math.round(Number(j.result.emotions[k]) || 0))]));
+      const guess = labels.includes(j.result.literal_guess) ? j.result.literal_guess : labels.slice().sort((x, y) => probs[y] - probs[x])[0];
+      const cues = (Array.isArray(j.result.cues) ? j.result.cues : []).map(c => String(c).slice(0, 80)).slice(0, 3);
+      return {ok:true, top:guess, probs, cues};
+    } catch (e) {
+      return {ok:false, reason:e?.name === "AbortError" ? "雲端 AI 等太久沒有回應" : "連不到雲端 AI"};
+    }
+  }
+
   // 管理者動作：通行碼錯誤時清掉已存的通行碼，下次會再問一次。
   async function adminCommunityCall(query, pin = "") {
     const url = getGasUrl();
@@ -2557,6 +2580,7 @@ if (typeof window !== "undefined") (function () {
     hasAdminPin: () => Boolean(getSavedPin()),
     pullClassRecords,
     fetchCommunityModel,
+    readTextEmotion,
     fetchCommunityScopes,
     setCommunityScope,
     rebuildCommunity,
