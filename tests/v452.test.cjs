@@ -187,7 +187,7 @@ test('v4.52 模擬程式：待在輸入框時把時間表對齊到起點；不�
 
 test('v4.52 五個頁面的版本與資源版本一致', ()=>{
   for(const file of ['index.html','語調情緒解析室.html','打字語氣測試.html','情緒對話機器人.html','直接問AI.html']) {
-    const source=read(file);assert.match(source,/title="網頁版本號">v4\.52</,file);
-    for(const m of source.matchAll(/(?:src|href)="[^"?]+\.(?:js|css)\?v=([^"]+)"/g)) assert.equal(m[1],'4.52',file);
+    const source=read(file);assert.match(source,/title="網頁版本號">v4\.53</,file);
+    for(const m of source.matchAll(/(?:src|href)="[^"?]+\.(?:js|css)\?v=([^"]+)"/g)) assert.equal(m[1],'4.53',file);
   }
 });
